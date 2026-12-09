@@ -1,0 +1,119 @@
+---
+# Dental Clinic — self-hosted stack for the VPS (see README.md in this folder).
+#
+# Exposure rule: no service publishes host ports. Caddy (separate stack)
+# reaches the frontend through the external Docker network `web`; MySQL and
+# the backend live only on the internal network, which has no outbound access.
+#
+# Secrets come from deploy/vps/.env (never committed); `:?` makes compose fail
+# fast when a required value is missing.
+name: dental-clinic
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: dental-clinic-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dental_clinic}
+      MYSQL_USER: ${MYSQL_USER:-dental}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required in .env}
+    # Sized for a small demo on a shared 4 GB host.
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=OFF
+      - --max-connections=50
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # TCP ping succeeds only once the real server is up
+      # (the init-time server skips networking).
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_ROOT_PASSWORD"
+          mysqladmin ping -h 127.0.0.1 -uroot --silent
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    mem_limit: 640m
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: ../../backend
+    image: dental-clinic-backend:local
+    container_name: dental-clinic-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: "8080"
+      DB_URL: >-
+        jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-dental_clinic}?sslMode=REQUIRED
+      DB_USER: ${MYSQL_USER:-dental}
+      DB_PASS: ${MYSQL_PASSWORD:?required in .env}
+      JWT_SECRET: ${JWT_SECRET:?required in .env}
+      BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:?required in .env}
+      CORS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:?required in .env}
+      APP_DEMO_ENABLED: ${APP_DEMO_ENABLED:-true}
+      APP_AUTH_RATE_LIMIT_MAX_REQUESTS: ${APP_AUTH_RATE_LIMIT_MAX_REQUESTS:-60}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - -o
+        - /dev/null
+        - http://127.0.0.1:8080/api/actuator/health
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+    mem_limit: 768m
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ../../frontend
+    image: dental-clinic-frontend:local
+    # Fixed name: Caddy proxies to dental-clinic-frontend:3000 on `web`.
+    container_name: dental-clinic-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # Unique container name, not the service name: other stacks on `web`
+      # may also have a service called "backend".
+      BACKEND_URL: http://dental-clinic-backend:8080
+      ORIGIN: ${PUBLIC_ORIGIN:?required in .env}
+      BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:?required in .env}
+      APP_DEMO_ENABLED: ${APP_DEMO_ENABLED:-true}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 256m
+    networks:
+      - internal
+      - web
+
+networks:
+  internal:
+    internal: true
+  web:
+    external: true
+    # Overridable only to test the stack locally on a disposable network.
+    name: ${CADDY_NETWORK:-web}
+
+volumes:
+  mysql-data:
