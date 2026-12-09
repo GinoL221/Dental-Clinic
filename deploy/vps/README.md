@@ -108,7 +108,13 @@ Las migraciones Flyway nuevas se aplican solas al arrancar el backend (`ddl-auto
 ~/stacks/dental-clinic/deploy/vps/backup.sh
 ```
 
-Para programarlo todos los días a las 03:15, agregá esta línea con `crontab -e`:
+Para programarlo todos los días a las 03:15, primero creá la carpeta del log (cron redirige la salida antes de que el script la cree):
+
+```bash
+mkdir -p ~/stacks/dental-clinic/deploy/vps/backups
+```
+
+Después agregá esta línea con `crontab -e`, en el crontab de un usuario del grupo `docker`:
 
 ```cron
 15 3 * * * $HOME/stacks/dental-clinic/deploy/vps/backup.sh >>$HOME/stacks/dental-clinic/deploy/vps/backups/backup.log 2>&1
@@ -118,11 +124,13 @@ Variables opcionales: `BACKUP_DIR` (destino) y `BACKUP_RETENTION_DAYS` (default 
 
 ### Restaurar
 
+El dump incluye `DROP DATABASE` y `CREATE DATABASE`: restaurar reemplaza la base completa. Eso evita que tablas creadas por migraciones posteriores sobrevivan a un rollback y hagan fallar Flyway. Los permisos del usuario de la aplicación se conservan.
+
 ```bash
 cd ~/stacks/dental-clinic/deploy/vps
 docker compose stop frontend backend
 gunzip -c backups/<archivo>.sql.gz |
-  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
 docker compose start backend frontend
 ```
 
@@ -139,7 +147,7 @@ docker compose start backend frontend
 
 ## Probar el stack en local
 
-El stack no publica puertos, así que no choca con nada de tu equipo. Para probarlo sin Caddy, usá una red descartable en lugar de `web`:
+El stack no publica puertos, así que no choca con nada de tu equipo. Para probarlo sin Caddy, usá una red descartable en lugar de `web`. Las variables obligatorias tienen que estar exportadas en la shell (o en un `.env` descartable). **No** corras esta receta en la VPS: los `container_name` fijos chocarían con el stack real.
 
 ```bash
 docker network create dental-clinic-local-test

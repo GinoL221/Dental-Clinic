@@ -23,11 +23,15 @@ partial="$target.partial"
 trap 'rm -f "$partial"' EXIT
 
 # The password is read inside the container, so it never appears in host process lists.
+# --databases + --add-drop-database: a restore drops and recreates the whole schema,
+# so tables added by newer Flyway migrations cannot survive a rollback.
 docker compose -f "$script_dir/compose.yaml" exec -T mysql sh -c \
-  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces "$MYSQL_DATABASE"' |
+  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces --add-drop-database --databases "$MYSQL_DATABASE"' |
   gzip >"$partial"
 
 mv "$partial" "$target"
 find "$backup_dir" -maxdepth 1 -type f -name 'dental-clinic-*.sql.gz' -mtime "+$retention_days" -delete
+# Leftovers from runs killed before the trap could clean up.
+find "$backup_dir" -maxdepth 1 -type f -name 'dental-clinic-*.sql.gz.partial' -mmin +60 -delete
 
 echo "$target"
