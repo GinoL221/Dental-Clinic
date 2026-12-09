@@ -40,6 +40,15 @@ class DataInitializerProfileTest {
         applicationContext.getBeansOfType(DemoModeInitializer.class).isEmpty(),
         "DemoModeInitializer must be absent unless app.demo.enabled=true");
     assertTrue(
+        applicationContext.getBeansOfType(DemoResetSchedulingConfig.class).isEmpty(),
+        "DemoResetSchedulingConfig must be absent unless demo and reset flags are true");
+    assertTrue(
+        applicationContext.getBeansOfType(DemoResetService.class).isEmpty(),
+        "DemoResetService must be absent unless demo and reset flags are true");
+    assertTrue(
+        applicationContext.getBeansOfType(DemoResetScheduler.class).isEmpty(),
+        "DemoResetScheduler must be absent unless demo and reset flags are true");
+    assertTrue(
         userRepository.findByEmail(SEEDED_ADMIN_EMAIL).isEmpty(),
         "The dev-only seeded admin must not exist under the prod profile");
   }

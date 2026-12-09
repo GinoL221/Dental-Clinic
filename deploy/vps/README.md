@@ -43,6 +43,9 @@ Crear `deploy/vps/.env` **solo en la VPS** (está ignorado por git) con permisos
 | `MYSQL_DATABASE`                   | No          | Default `dental_clinic`                                                                |
 | `MYSQL_USER`                       | No          | Default `dental`                                                                       |
 | `APP_DEMO_ENABLED`                 | No          | Default `true`; poner `false` para un despliegue sin cuentas demo                      |
+| `APP_DEMO_RESET_ENABLED`           | No          | Default `false`; poner `true` para resetear el dataset demo una vez al día (requiere `APP_DEMO_ENABLED=true`) |
+| `APP_DEMO_RESET_CRON`              | No          | Default `0 0 4 * * *` (cron de Spring para el reset diario; corre después del backup de las 03:15) |
+| `APP_DEMO_RESET_ZONE`              | No          | Default `America/Argentina/Buenos_Aires`; zona horaria IANA para `APP_DEMO_RESET_CRON` |
 | `APP_AUTH_RATE_LIMIT_MAX_REQUESTS` | No          | Default `60` pedidos por ventana en los endpoints de auth                              |
 
 Para generar los secretos, usá valores hexadecimales en las contraseñas: un `$` dentro del `.env` se interpreta como interpolación.
