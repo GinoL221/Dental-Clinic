@@ -28,7 +28,7 @@ Su objetivo es demostrar criterio de ingeniería y diseño mediante un producto 
 Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entre su superficie y su implementación:
 
 - **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
-- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V4`, incluyendo consistencia `user_type`↔`role`), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, y restricción única de colisión de turnos activos por odontólogo, fecha y hora.
+- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V5`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, y restricción única de colisión de turnos activos por odontólogo, fecha y hora.
 - **Calidad verificable:** suites automatizadas en backend (JUnit 5 + MockMvc), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
 ## 2. Alcance
@@ -74,7 +74,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 
 Fuentes: `PatientController.java:32-115`, `DentistController.java:32-124`, `AppointmentController.java:55-232`, `SpecialtyController.java:25-85`, `DashboardController.java:24-38`.
 
-**Rutas públicas de la API:** `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/check-email` (`SecurityConfiguration.java:65-92`). `GET /api/auth/me` y `POST /api/auth/change-password` exigen sesión autenticada (`AuthenticationController.java:36-61`).
+**Rutas públicas de la API:** `POST /api/auth/register` y `POST /api/auth/login` (`SecurityConfiguration.java`). `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java:70-71`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada (`AuthenticationController.java:76-107`).
 
 **Guards del frontend** (`hooks.server.js:4-57`): `/dashboard`, `/patients`, `/dentists`, `/appointments` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me` y, si falla, se borran las cookies y se redirige con `303` a `/login`. Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave (`hooks.server.js:48-54`). `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js:37`).
 
