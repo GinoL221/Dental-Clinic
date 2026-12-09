@@ -121,7 +121,7 @@ Todos los DTOs de request y response utilizan `camelCase` de forma uniforme.
 - H2 en memoria: `jdbc:h2:mem:dental1`, usuario `sa`, password `sa`.
 - Consola H2: `http://localhost:8080/api/h2-console` (hereda `/api` del `context-path`; requiere estar autenticado según `SecurityConfiguration`, no es de acceso libre).
 - `DataInitializer` siembra especialidades, 1 admin, 4 dentistas y 10 pacientes con citas en distintos estados en el perfil `dev` — solo si `admin@dentalclinic.com` no existe todavía; no está disponible en `prod`.
-- Perfil `prod`: MySQL (Railway), Flyway habilitado (`V1` a `V4`), `ddl-auto=validate`, Swagger deshabilitado. El seed de `DataInitializer` no corre ahí; para un despliegue de demo pública opt-in se puede activar `APP_DEMO_ENABLED=true`, que ejecuta `DemoModeInitializer` (idempotente) y protege las 3 cuentas demo del landing contra borrado y cambio de contraseña.
+- Perfil `prod`: MySQL 8.4 en Docker sobre la VPS (ver [`deploy/vps/README.md`](deploy/vps/README.md)), Flyway habilitado (`V1` a `V5`), `ddl-auto=validate`, Swagger deshabilitado. El seed de `DataInitializer` no corre ahí; para un despliegue de demo pública opt-in se puede activar `APP_DEMO_ENABLED=true`, que ejecuta `DemoModeInitializer` (idempotente) y protege las 3 cuentas demo del landing contra borrado y cambio de contraseña.
 - Un despliegue de producción debe seleccionar explícitamente `SPRING_PROFILES_ACTIVE=prod`; la provisión del ADMIN de producción queda fuera de este quick path salvo en modo demo opt-in (`APP_DEMO_ENABLED=true`).
 
 ## Solución de problemas
