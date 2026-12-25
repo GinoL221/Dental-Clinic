@@ -8,6 +8,7 @@ Project-wide guidance for coding agents. Keep changes scoped to the user's reque
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Product scope, user roles, implemented capabilities, and remediated gaps           | [docs/product.md](docs/product.md)                                                    |
 | Visual identity, token architecture, WCAG AA accessibility, and component patterns | [docs/design.md](docs/design.md) and [design/system.md](design/system.md)             |
+| API error envelope (`ErrorResponse`) and HTTP status contract                      | [docs/api-errors.md](docs/api-errors.md)                                              |
 | Available backend and frontend commands                                            | [backend/pom.xml](backend/pom.xml) and [frontend/package.json](frontend/package.json) |
 | Required CI checks                                                                 | [.github/workflows/ci.yml](.github/workflows/ci.yml)                                  |
 | Frontend package lockfile                                                          | [frontend/package-lock.json](frontend/package-lock.json)                              |
@@ -20,7 +21,7 @@ Repository requirements and approved decisions remain authoritative. Keep reusab
 
 - Before dependency installation, updates, or package-manager configuration changes in `frontend/`, read `01-Conocimiento/Tecnologías/Herramientas/npm-pnpm-security-hardening.md` through Obsidian MCP when available. Confirm the actual package manager (`npm` with `frontend/package-lock.json`), version, configuration scope, and active host policy; the note is context, not authorization to bypass security gates or modify `.npmrc`.
 - Before visual frontend work, read `01-Conocimiento/Tecnologías/Herramientas/Adoptar el flujo de diseño en un proyecto avanzado.md` and `01-Conocimiento/Conceptos/Frontend responsive guiado por contenido.md` through Obsidian MCP when available, alongside `docs/design.md` and `design/system.md`. Choose a bounded process: refine existing UI using the official CSS custom properties in `frontend/static/css/base/tokens.css`, preserve WCAG AA contrast, and avoid hardcoded hex values or `!important` overrides in component styles; reserve new artboards under `design/` (self-contained HTML/CSS/SVG without external URLs or CDNs) for new or structurally redesigned flows. Do not install tools or redesign stable screens merely to adopt a workflow.
-- For a concrete unresolved technical or architectural question, optionally consult Gentleman Book MCP. Search the relevant chapter, read sufficient section context, cite the chapter and section, and contrast the recommendation with repository conventions and current official documentation for the versions in use (Spring Boot 4.1, Java 21, SvelteKit 2). Do not consult it for routine tasks or treat examples as universal rules.
+- For a concrete unresolved technical or architectural question, optionally consult Gentleman Book MCP. Search the relevant chapter, read sufficient section context, cite the chapter and section, and contrast the recommendation with repository conventions and current official documentation for the versions in use (Spring Boot 4.1, Java 21, SvelteKit 3). Do not consult it for routine tasks or treat examples as universal rules.
 
 If a referenced note or MCP is unavailable, state that limitation and continue from repository evidence and official documentation where sufficient. Ask for missing context only when the proposed change depends on it; never invent note contents or assume access. Shared project rules must remain usable without the personal vault. Verify host-specific instruction and skill discovery before relying on automatic loading.
 
@@ -62,8 +63,8 @@ If a referenced note or MCP is unavailable, state that limitation and continue f
 - Use `const` and `let`, never `var`
 - Read deployment configuration such as `BACKEND_URL` from the server environment; keep private values out of browser code and expose only explicitly public configuration
 - Keep `+page.server.js` loaders/actions focused on request orchestration; extract complex or reusable logic into appropriately scoped modules
-- Resolve session/auth in `hooks.server.js` into `event.locals.user` (including mandatory password-change enforcement via `mustChangePassword`) — never trust client-side state for authorization
-- Backend calls go through `src/lib/api.js` (`apiFetch` → `BACKEND_URL`, default `http://localhost:8080`) — there is no Vite dev-server proxy
+- Resolve session/auth in `hooks.server.js` into `event.locals.user` (including mandatory password-change enforcement via `mustChangePassword` and sanitized `redirectTo` via `src/lib/validation/redirectTo.js`) — never trust client-side state for authorization. Preserve valid session cookies during transient backend outages (`5xx`/timeout/network) and enforce recoverable `503` in guarded leaf loaders via `requireSession(locals, url)` (`src/lib/sessionGuard.js`) — never throw `error(503)` from root `+layout.server.js` in SvelteKit 3
+- Backend calls go through `src/lib/api.js` (`apiFetch` → `BACKEND_URL`, default `http://localhost:8080`, with bounded default timeout and error classification) — there is no Vite dev-server proxy; centralize server loader/action error handling in `src/lib/serverErrors.js` (`resolveMutationError`, `handleLoaderError`)
 - Avoid `console.log` in production code paths
 - Run `npm run check` (svelte-check) and `npm run typecheck` (`tsc -p jsconfig.json`) before committing frontend changes — JSDoc types and accessibility checks must stay valid with 0 errors and 0 warnings
 
@@ -78,7 +79,8 @@ If a referenced note or MCP is unavailable, state that limitation and continue f
 
 - Use the existing Maven and npm scripts and `.github/workflows/ci.yml` to determine applicable checks:
   - Backend (`backend/`): `./mvnw spotless:check`, `./mvnw checkstyle:check`, `./mvnw test`, and `./mvnw verify` (runs Error Prone + NullAway on main compile, Checkstyle, full tests, and enforces JaCoCo coverage gate)
-  - Frontend (`frontend/`): `npm run format:check`, `npm run lint`, `npm run check`, `npm run typecheck`, `npm test`, `npm run test:coverage` (enforces Vitest coverage gate), and `npm run build`
+  - Frontend (`frontend/`): `npm audit --audit-level=high`, `npm run format:check`, `npm run lint`, `npm run check`, `npm run typecheck`, `npm test`, `npm run test:coverage` (enforces Vitest coverage gate), and `npm run build`
+  - Repo tooling (`tools/`): `TEST_SH=dash dash tools/tests/pre-commit.test.sh` and `TEST_SH=bash bash tools/tests/pre-commit.test.sh` when modifying `tools/`
   - Full-stack runner unit tests (`frontend/`): `npm run test:e2e:process`
   - Full-stack Playwright suite (`frontend/`): `npm run test:e2e:fullstack` (requires explicit `JWT_SECRET`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`, `E2E_NON_ADMIN_EMAIL`, `E2E_NON_ADMIN_PASSWORD`; binds `8080`/`4173` by default — override with `E2E_BACKEND_PORT`/`E2E_FRONTEND_PORT` when those are taken; never reuses existing servers)
 - Report what actually ran, what passed or failed, and what remains unverified. An interrupted run is not a PASS.
@@ -100,7 +102,9 @@ If a referenced note or MCP is unavailable, state that limitation and continue f
 
 ## Skills
 
-| Skill           | Description                                                      | File                                                         |
-| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------------ |
-| `spring-boot-3` | Spring Boot 3 / JPA / Security 6 + JWT patterns for this project | [SKILL.md](~/.config/opencode/skills/spring-boot-3/SKILL.md) |
-| `java-21`       | Java 21 language and runtime patterns for modern, safe code      | [SKILL.md](~/.config/opencode/skills/java-21/SKILL.md)       |
+When installed in the active agent harness, prefer project-relevant skills while keeping official documentation for the active stack versions (**Spring Boot 4.1 / Spring Security 7**, **Java 21**, **SvelteKit 3 / Svelte 5**) authoritative:
+
+| Skill           | Description                                                                           |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `spring-boot-3` | General JPA / Spring Security / JWT reference (verify against Spring Boot 4.1 docs)   |
+| `java-21`       | Java 21 language and runtime patterns for modern, safe code                           |
