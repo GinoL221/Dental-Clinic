@@ -132,7 +132,8 @@ class OpenApiDocsSmokeTest {
         new String[][] {
           {"/auth/login", "post"},
           {"/auth/register", "post"},
-          {"/auth/check-email", "get"}
+          {"/auth/check-email", "get"},
+          {"/auth/change-password", "post"}
         }) {
       String path = op[0];
       String method = op[1];

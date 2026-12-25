@@ -7,10 +7,10 @@
   const canonicalUrl = $derived(`${origin}/`);
   const ogImageUrl = $derived(`${origin}/assets/og-preview.png`);
   const metaDescription =
-    "Sistema full-stack de gestión odontológica con Spring Boot 4 (Java 21), SvelteKit 2, MySQL/Flyway, autenticación JWT en cookies httpOnly y control de acceso por rol.";
+    "Sistema full-stack de gestión odontológica con Spring Boot 4 (Java 21), SvelteKit 3, MySQL/Flyway, autenticación JWT en cookies httpOnly y control de acceso por rol.";
   const ogTitle = "Dental Clinic — Gestión clínica de turnos sin colisiones";
   const ogDescription =
-    "Demo interactiva full-stack (Spring Boot 4 + SvelteKit 2 + MySQL) con roles ADMIN, DENTIST y PATIENT, seguridad JWT httpOnly y dashboard analítico.";
+    "Demo interactiva full-stack (Spring Boot 4 + SvelteKit 3 + MySQL) con roles ADMIN, DENTIST y PATIENT, seguridad JWT httpOnly y dashboard analítico.";
 </script>
 
 <svelte:head>

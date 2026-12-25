@@ -88,6 +88,13 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "429",
+      description = "Demasiadas solicitudes desde la misma IP",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/change-password")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> changePassword(

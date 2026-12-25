@@ -17,25 +17,25 @@ Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten u
 | Campo         | Tipo                | Siempre presente | Descripción                                                                             |
 | ------------- | ------------------- | ---------------- | --------------------------------------------------------------------------------------- |
 | `error`       | string              | sí               | Categoría del error (ej. `Datos inválidos`, `Acceso denegado`).                         |
-| `message`     | string              | sí               | Mensaje legible; el frontend lo muestra tal cual (`frontend/src/lib/api.js:36`).        |
+| `message`     | string              | sí               | Mensaje legible; `apiFetch` (`frontend/src/lib/api.js`) lo extrae en respuestas JSON.   |
 | `path`        | string              | sí               | Ruta solicitada.                                                                        |
 | `status`      | int                 | sí               | Código HTTP, redundante con el status de la respuesta.                                  |
 | `timestamp`   | string (date-time)  | sí               | Momento del error.                                                                      |
 | `fieldErrors` | map campo → mensaje | solo validación  | **Aditivo:** presente únicamente en 400 por `@Valid`; los demás cuerpos no lo incluyen. |
 
-Reglas de compatibilidad: `message` es la única clave que el frontend consume; agregar campos es seguro, cambiar los valores de `error`/`message` exige revisar los textos esperados en `+page.server.js`.
+Reglas de compatibilidad: el frontend consume `message` (para mensajes de dominio `4xx` tras sanitizar errores de transporte/5xx) y `fieldErrors` (para errores por campo en respuestas `400` de validación); agregar campos nuevos es seguro, mientras que cambiar `error`/`message` exige revisar los textos esperados en `+page.server.js` y tests.
 
 ## Códigos HTTP y cuándo se usan
 
-| Código | Cuándo                                                                                                                                                 | Ejemplos de `error`                                                               |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `400`  | Validación `@Valid` fallida, JSON malformado, tipo de path variable incorrecto, argumentos inválidos, violación de integridad **no** de unicidad.      | `Datos inválidos`, `Cuerpo de solicitud inválido`, `Error de integridad de datos` |
-| `401`  | Sin token, token inválido/expirado, principal sin fila de respaldo (stale principal), credenciales incorrectas (login).                                | `No autenticado`, `Credenciales inválidas`                                        |
-| `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                      | `Acceso denegado`                                                                 |
-| `404`  | Ruta inexistente o recurso no encontrado.                                                                                                              | `Recurso no encontrado`                                                           |
-| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación) y conflictos de negocio (turno duplicado, transición de estado inválida). | `Recurso duplicado`, `Transición de estado inválida`                              |
-| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register` o `GET /api/auth/check-email` (incluye header `Retry-After`).          | `Demasiadas solicitudes`                                                          |
-| `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                               | `Error interno del servidor`                                                      |
+| Código | Cuándo                                                                                                                                                                     | Ejemplos de `error`                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `400`  | Validación `@Valid` fallida, JSON malformado, tipo de path variable incorrecto, argumentos inválidos, violación de integridad **no** de unicidad.                          | `Datos inválidos`, `Cuerpo de solicitud inválido`, `Error de integridad de datos`                   |
+| `401`  | Sin token, token inválido/expirado, principal sin fila de respaldo (stale principal), credenciales incorrectas (login).                                                    | `No autenticado`, `Credenciales inválidas`                                                          |
+| `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
+| `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
+| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno duplicado, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
+| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
+| `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 
