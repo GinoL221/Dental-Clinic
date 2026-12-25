@@ -13,19 +13,8 @@
 /* === FROM style.css: LÍNEAS 1518-1546 — ANIMACIONES === */
 
 /* ================================
-   ANIMACIONES
+   ANIMACIONES & REDUCED MOTION
    ================================ */
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(50px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
 /* ================================================================
    Reduced motion (audit A-P1: prefers-reduced-motion support)
@@ -105,7 +94,8 @@
   .auth-specialty-remove.auth-specialty-remove,
   .auth-specialty-remove.auth-specialty-remove:hover {
     transform: none;
-    transition: none;
+    transition-property:
+      background-color, color, border-color, box-shadow, outline-color;
   }
 
   .auth-card.auth-card {

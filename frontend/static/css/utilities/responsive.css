@@ -96,6 +96,7 @@
 
   .role-creds {
     text-align: left;
+    align-items: flex-start;
   }
 
   .feature-card,
@@ -149,9 +150,30 @@
 @media (max-width: 767.98px) {
   .auth-card,
   .error-card {
-    margin: 1rem;
+    margin: 1rem auto;
     padding: 2rem;
-    min-width: 350px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .upcoming-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .appointment-actions .btn,
+  .nav-link,
+  .dropdown-item,
+  .navbar .btn-primary,
+  .navbar .btn-outline-primary {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .appointment-actions .btn {
+    min-width: 44px;
+    justify-content: center;
   }
 
   .auth-title {
@@ -199,12 +221,9 @@
   .error-card {
     padding: 2rem 1.5rem;
     margin: 1rem auto;
-    min-width: 320px;
-    max-width: calc(100vw - 2rem);
-  }
-
-  .error-card {
     min-width: 0;
+    width: 100%;
+    max-width: calc(100vw - 2rem);
   }
 
   .auth-title {
@@ -243,17 +262,31 @@
 @media (max-width: 400px) {
   .auth-card,
   .error-card {
-    min-width: 300px;
-    padding: 1.5rem 1rem;
-  }
-
-  .error-card {
     min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 1.5rem 1rem;
   }
 
   .auth-container,
   .error-container {
     padding: 0.5rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .appointment-actions .btn,
+  .dropdown-item,
+  .nav-link,
+  .navbar .btn-primary,
+  .navbar .btn-outline-primary {
+    min-height: 44px;
+  }
+
+  .auth-specialty-remove,
+  .btn-copy-cred {
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 

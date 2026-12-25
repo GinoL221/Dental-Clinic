@@ -18,8 +18,11 @@
 
   /* Typography & Neutral colors */
   --color-texto: #212529;
-  --color-texto-muted: #6c757d;
+  /* #59626a: 6.21:1 on #fff, 5.89:1 on #f8f9fa, 5.70:1 on #f5f5f5 (WCAG AA on all light surfaces) */
+  --color-texto-muted: #59626a;
   --color-borde-suave: #e9ecef;
+  /* #848e99: 3.33:1 on #fff, 3.16:1 on #f8f9fa, 3.05:1 on #f5f5f5 (WCAG 1.4.11 non-text AA for controls) */
+  --color-borde-control: #848e99;
 
   /* Semantic feedback & WCAG AA status colors */
   --color-peligro: #dc3545;
@@ -34,12 +37,34 @@
   --color-acento-texto: #2c5d8f;
   --color-fondo-input: #f8f9fa;
 
-  /* Status chips (solid, white text): computed AA pairs from existing palette — scheduled #2b6cb0 5.42:1 · in-progress #0e7490 5.36:1 · completed #1b4332 11.08:1 · cancelled #c82333 5.61:1 · neutral #6c757d 4.69:1 */
+  /* Status chips (solid, white text): scheduled #2b6cb0 5.42:1 · in-progress #0e7490 5.36:1 · completed #1b4332 11.08:1 · cancelled #c82333 5.61:1 · neutral #59626a 6.21:1 */
   --color-status-scheduled: var(--color-primario-dark);
   --color-status-in-progress: var(--color-info-dark);
   --color-status-completed: var(--color-exito-texto);
   --color-status-cancelled: var(--color-peligro-hover);
   --color-status-neutral: var(--color-texto-muted);
+
+  /* Elevation, focus rings & surface tints */
+  --shadow-control: 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 4px 6px rgba(0, 0, 0, 0.08);
+  --shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.16);
+  --shadow-hover-soft: 0 6px 16px rgba(0, 0, 0, 0.12);
+  --shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.1);
+  --shadow-elevated: 0 20px 40px rgba(0, 0, 0, 0.08);
+  --ring-focus: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+  --ring-danger: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
+  --surface-tint-hover: rgba(74, 144, 226, 0.08);
+  --surface-tint-soft: linear-gradient(
+    135deg,
+    rgba(74, 144, 226, 0.1) 0%,
+    rgba(164, 226, 194, 0.24) 100%
+  );
+  --surface-tint-active: linear-gradient(
+    135deg,
+    rgba(74, 144, 226, 0.14) 0%,
+    rgba(164, 226, 194, 0.28) 100%
+  );
+  --border-tint-active: rgba(74, 144, 226, 0.25);
 
   /* Gradients */
   --gradient-brand-aa: linear-gradient(

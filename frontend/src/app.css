@@ -6,8 +6,7 @@
    with content-hashing into a single optimized CSS asset.
    ================================================================ */
 
-/* Base */
-@import "../static/css/base/normalize.css";
+/* Base (Bootstrap 5.3 Reboot already normalizes before app.css) */
 @import "../static/css/base/tokens.css";
 @import "../static/css/base/typography.css";
 @import "../static/css/base/layout.css";

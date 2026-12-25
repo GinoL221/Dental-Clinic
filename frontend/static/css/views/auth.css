@@ -23,22 +23,17 @@
 }
 
 .auth-card {
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--color-blanco);
   border: 1px solid var(--color-borde-suave);
   border-radius: 20px;
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-elevated);
   padding: 3rem;
   width: 100%;
   max-width: 500px;
-  min-width: 400px;
+  min-width: 0;
   position: relative;
   overflow: hidden;
   margin: 2rem auto;
-  animation: slideUp 0.6s ease-out;
 }
 
 .auth-header {
@@ -76,28 +71,25 @@
 }
 
 .auth-input {
-  border: 2px solid var(--color-borde-suave);
+  border: 2px solid var(--color-borde-control);
   border-radius: 10px;
   padding: 0.875rem 1rem;
   font-size: 1rem;
   transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    transform 0.3s ease;
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
   background-color: var(--color-fondo-input);
 }
 
 .auth-input:focus {
-  border-color: var(--color-primario);
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+  border-color: var(--color-primario-dark);
+  box-shadow: var(--ring-focus);
   background-color: var(--color-blanco);
-  transform: translateY(-2px);
 }
 
 .auth-input:hover {
-  border-color: var(--color-acento);
+  border-color: var(--color-primario-dark);
   background-color: var(--color-blanco);
 }
 
@@ -108,13 +100,13 @@
 
 .auth-input:is(:user-invalid, .is-invalid):focus {
   border-color: var(--color-peligro);
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
+  box-shadow: var(--ring-danger);
 }
 
 .auth-input:disabled {
   background-color: var(--color-fondo-claro);
   color: var(--color-texto-muted);
+  border-color: var(--color-borde-suave);
   cursor: not-allowed;
 }
 
@@ -186,9 +178,8 @@
 .auth-form input[type="date"].auth-input:focus,
 .auth-form input[type="time"].auth-input:focus,
 .auth-form textarea.auth-input:focus {
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
-  border-color: var(--color-primario);
+  box-shadow: var(--ring-focus);
+  border-color: var(--color-primario-dark);
 }
 
 /* ================================================================
@@ -275,7 +266,6 @@
   align-items: center;
   gap: 0.45rem;
   background-color: var(--color-primario-dark);
-  background-image: var(--gradient-brand-aa);
   color: var(--color-blanco);
   padding: 0.4rem 0.85rem;
   border-radius: 50px;
@@ -341,7 +331,7 @@
 }
 
 .field-error {
-  color: var(--color-peligro);
+  color: var(--color-peligro-hover);
   font-size: 0.85rem;
   margin-top: 0.35rem;
   margin-bottom: 0;
@@ -352,8 +342,7 @@
   align-items: center;
   gap: 0.5rem;
   background-color: var(--color-acento);
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  border: 1px solid rgba(74, 144, 226, 0.25);
+  border: 1px solid var(--border-tint-active);
   border-radius: 10px;
   padding: 0.85rem 1rem;
   margin-top: 1.5rem;
