@@ -19,7 +19,7 @@ footer {
     var(--color-primario-dark) 100%
   );
   color: var(--color-blanco);
-  padding: 0.5rem 0;
+  padding: 0.85rem 0;
 }
 
 footer .text-muted {
@@ -27,7 +27,8 @@ footer .text-muted {
 }
 
 .footer-logo-img {
-  height: 100px;
+  height: 44px;
+  width: auto;
   filter: brightness(0) invert(1);
   transition:
     transform 0.3s ease,

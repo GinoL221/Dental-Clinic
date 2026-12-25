@@ -2,6 +2,7 @@
   import ListPageHeader from "#lib/components/ListPageHeader.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+  import { formatLocalDate } from "#lib/utils/formatters.js";
 
   /** @type {import('./$types').PageData} */
   export let data;
@@ -85,6 +86,11 @@
       {#if form?.error}
         <!-- Surface the delete action's structured 409 (e.g. blocked deletion) -->
         <div class="alert alert-danger" role="alert">{form.error}</div>
+      {:else if form?.success}
+        <div class="alert alert-success" role="status">
+          <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+          Paciente eliminado correctamente.
+        </div>
       {/if}
 
       <!-- Tabla de pacientes -->
@@ -118,7 +124,7 @@
                   >
                   <td data-label="Email" role="cell">{patient.email}</td>
                   <td data-label="Fecha Admisión" role="cell"
-                    >{patient.admissionDate || "N/A"}</td
+                    >{formatLocalDate(patient.admissionDate) || "N/A"}</td
                   >
                   <td data-label="Acciones" role="cell" class="text-center">
                     <div class="d-flex justify-content-center gap-2">
@@ -163,7 +169,9 @@
       {:else}
         <EmptyState
           title="No se encontraron pacientes"
-          message="Agregá un paciente o modificá tu búsqueda."
+          message={data.user?.role === "ADMIN"
+            ? "Agregá un paciente o modificá tu búsqueda."
+            : "Modificá tu búsqueda para ver otros pacientes."}
         />
       {/if}
     </div>

@@ -28,8 +28,9 @@ Los tokens están implementados en `frontend/static/css/base/tokens.css` (unidad
 | `--color-fondo-claro`                            | `#f5f5f5`                                                             | hoy    | Fondo de filtros y estados vacíos.                                                          |
 | `--color-blanco`                                 | `#ffffff`                                                             | hoy    | Superficies.                                                                                |
 | `--color-texto`                                  | `#212529`                                                             | nuevo  | Texto de cuerpo (color de cuerpo de Bootstrap, ya heredado).                                |
-| `--color-texto-muted`                            | `#6c757d`                                                             | hoy    | Texto secundario (4,69:1).                                                                  |
-| `--color-borde-suave`                            | `#e9ecef`                                                             | hoy    | Bordes de inputs y separadores.                                                             |
+| `--color-texto-muted`                            | `#59626a`                                                             | actualizado | Texto secundario (6,21:1 sobre blanco; ≥ 5,70:1 sobre superficies tintadas).                |
+| `--color-borde-suave`                            | `#e9ecef`                                                             | hoy         | Divisores decorativos y bordes de tarjetas.                                                 |
+| `--color-borde-control`                          | `#848e99`                                                             | nuevo       | Bordes de controles interactivos (≥ 3,05:1 WCAG 1.4.11 sobre blanco y fondos claros).       |
 | `--color-peligro`                                | `#dc3545`                                                             | hoy    | Eliminar, errores de campo (4,53:1).                                                        |
 | `--color-peligro-hover`                          | `#c82333`                                                             | hoy    | Hover de peligro y estado «Cancelada» (5,61:1).                                             |
 | `--color-info-dark`                              | `#0e7490`                                                             | nuevo  | Editar y estado «En curso» con texto blanco (5,36:1).                                       |
@@ -143,7 +144,7 @@ Cada pantalla indica su acción principal, su contenido y sus estados. Los permi
 
 Lista de verificación mínima para cada pantalla antes de darla por terminada:
 
-- [x] Un solo `h1`; jerarquía de encabezados sin saltos en vistas nuevas/remediadas (salvo `h4` en `#stats-cards` por selector E2E); un único `<main>` y landmarks `header`, `nav`, `footer`.
+- [x] Un solo `h1`; jerarquía de encabezados sin saltos (incluyendo `<h2 class="visually-hidden">Resumen de métricas</h2>` en `#stats-cards`); un único `<main id="main-content">`, skip link, `<header>`, `<nav aria-label="Principal">` y `<footer>`.
 - [x] Todo texto cumple AA (4,5:1 normal, 3:1 grande); ningún texto sobre `--color-secundario` ni `--color-acento` salvo `--color-exito-texto` y `--color-acento-texto`.
 - [x] Todo control tiene nombre accesible; los íconos solos llevan `aria-label` y `aria-hidden` en el ícono; toggles de clave usan `aria-pressed`.
 - [x] Foco visible de 3 px en todo elemento interactivo; orden de tabulación lógico; `ConfirmDialog` atrapa `Tab`, cierra con `Escape` y restaura foco.

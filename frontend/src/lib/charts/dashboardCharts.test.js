@@ -105,7 +105,7 @@ describe("dashboardCharts", () => {
       expect(createMonthlyLineChart(container, undefined)).toBeNull();
     });
 
-    it("creates spline chart from monthly stats", () => {
+    it("creates linear chart from monthly stats without spline overshoot", () => {
       const container = document.createElement("div");
       const stats = [
         { monthName: "Enero", appointmentCount: 15 },
@@ -122,7 +122,6 @@ describe("dashboardCharts", () => {
             expect.objectContaining({
               label: "Citas",
               stroke: "rgb(14, 116, 144)",
-              paths: "mock-spline-path",
             }),
           ],
         }),
@@ -132,6 +131,7 @@ describe("dashboardCharts", () => {
         ],
         container,
       );
+      expect(mockUPlotConstructor.paths.spline).not.toHaveBeenCalled();
     });
 
     it("configures integer-only Y axis incrs and values for small appointment counts", () => {

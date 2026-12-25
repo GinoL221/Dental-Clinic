@@ -122,4 +122,30 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onCancel).not.toHaveBeenCalled();
   });
+
+  it("renders primary button styling when variant is primary and danger by default", () => {
+    const { unmount } = render(ConfirmDialog, {
+      props: {
+        open: true,
+        variant: "primary",
+        title: "Cambiar estado",
+        message: "¿Confirmar?",
+      },
+    });
+    expect(screen.getByRole("button", { name: "Confirmar" })).toHaveClass(
+      "btn-primary",
+    );
+    unmount();
+
+    render(ConfirmDialog, {
+      props: {
+        open: true,
+        title: "Eliminar",
+        message: "¿Seguro?",
+      },
+    });
+    expect(screen.getByRole("button", { name: "Confirmar" })).toHaveClass(
+      "btn-danger",
+    );
+  });
 });

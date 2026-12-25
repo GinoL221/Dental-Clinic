@@ -24,6 +24,9 @@ describe("ListPageHeader", () => {
     expect(searchInput).toHaveAttribute("autocapitalize", "none");
     expect(searchInput).toHaveAttribute("spellcheck", "false");
     expect(searchInput).toHaveValue("");
+    expect(
+      screen.queryByRole("button", { name: "Limpiar búsqueda" }),
+    ).not.toBeInTheDocument();
 
     expect(container.querySelector(".list-title-rule")).toHaveAttribute(
       "aria-hidden",
@@ -100,6 +103,9 @@ describe("ListPageHeader", () => {
     const clearBtn = screen.getByRole("button", { name: "Limpiar búsqueda" });
     await user.click(clearBtn);
     expect(searchInput).toHaveValue("");
+    expect(
+      screen.queryByRole("button", { name: "Limpiar búsqueda" }),
+    ).not.toBeInTheDocument();
   });
 
   it("formats singular and plural resultCount inside role=status", async () => {

@@ -17,7 +17,11 @@ export class DashboardPage {
 
   /** @param {number} index */
   statsCard(index) {
-    return this.page.locator("#stats-cards .card").nth(index).locator("h4");
+    return this.page
+      .locator("#stats-cards .card")
+      .nth(index)
+      .locator(".stat-card-value, h4")
+      .first();
   }
 
   async stats() {

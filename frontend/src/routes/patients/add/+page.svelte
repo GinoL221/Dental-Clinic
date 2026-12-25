@@ -257,7 +257,7 @@
       </div>
 
       <div class="mb-3">
-        <h2 class="auth-section-heading mt-2 mb-3">Dirección</h2>
+        <h2 class="auth-section-heading mt-2 mb-3">Dirección (opcional)</h2>
 
         <div class="row">
           <div class="col-md-8 mb-2">

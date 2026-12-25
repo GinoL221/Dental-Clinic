@@ -34,14 +34,10 @@
 }
 
 .error-card {
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--color-blanco);
   border: 1px solid var(--color-borde-suave);
   border-radius: 20px;
-  /* no token equivalent; kept as literal (design/system.md allows alpha literals pending token addition) */
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-elevated);
   padding: 3rem;
   width: 100%;
   max-width: 600px;
@@ -124,13 +120,6 @@
   line-height: 1.6;
 }
 
-.error-subtitle {
-  color: var(--color-texto-muted);
-  font-size: 1rem;
-  margin-bottom: 2rem;
-  font-style: italic;
-}
-
 .error-actions {
   display: flex;
   gap: 1rem;
@@ -163,17 +152,4 @@
 .error-help p {
   color: var(--color-texto-muted);
   font-size: 0.9rem;
-}
-
-.error-link {
-  color: var(--color-primario-dark);
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 0.3s ease;
-}
-
-.error-link:hover {
-  color: var(--color-primario-dark);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

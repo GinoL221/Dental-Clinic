@@ -15,6 +15,25 @@
   let isSubmitting = false;
   const handleEnhance = createSubmitEnhance((v) => (isSubmitting = v));
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  /**
+   * @param {any} dentist
+   * @returns {string}
+   */
+  function formatDentistOption(dentist) {
+    const specs = Array.isArray(dentist.specialties)
+      ? dentist.specialties
+          .map((/** @type {any} */ s) => s?.name)
+          .filter(Boolean)
+          .join(", ")
+      : "";
+    const base = `Dr/a. ${dentist.firstName} ${dentist.lastName}`;
+    return specs
+      ? `${base} — ${specs} (Mat. ${dentist.registrationNumber})`
+      : `${base} (Mat. ${dentist.registrationNumber})`;
+  }
+
   $: fieldErrors = form?.fieldErrors;
 
   let selectedPatientId = form?.oldData?.patientId
@@ -138,8 +157,7 @@
           <option value="" disabled>Elegí un odontólogo</option>
           {#each data.dentists as dentist (dentist.id)}
             <option value={String(dentist.id)}>
-              Dr/a. {dentist.firstName}
-              {dentist.lastName} (Mat. {dentist.registrationNumber})
+              {formatDentistOption(dentist)}
             </option>
           {/each}
         </select>
@@ -163,6 +181,7 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "date"))}
           id="appointmentDate"
           name="appointmentDate"
+          min={todayIso}
           value={form?.oldData?.appointmentDate ?? ""}
           aria-invalid={fieldErrorFor(fieldErrors, "date") ? "true" : undefined}
           aria-describedby={fieldErrorFor(fieldErrors, "date")
@@ -186,6 +205,8 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "time"))}
           id="appointmentTime"
           name="appointmentTime"
+          min="08:00"
+          max="18:00"
           value={form?.oldData?.appointmentTime ?? ""}
           aria-invalid={fieldErrorFor(fieldErrors, "time") ? "true" : undefined}
           aria-describedby={fieldErrorFor(fieldErrors, "time")

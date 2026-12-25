@@ -11,6 +11,58 @@
   const ogTitle = "Dental Clinic — Gestión clínica de turnos sin colisiones";
   const ogDescription =
     "Demo interactiva full-stack (Spring Boot 4 + SvelteKit 3 + MySQL) con roles ADMIN, DENTIST y PATIENT, seguridad JWT httpOnly y dashboard analítico.";
+
+  const demoAccounts = [
+    {
+      key: "admin",
+      role: "ADMIN",
+      chipClass: "role-chip-admin",
+      title: "Administrador",
+      scope: "Acceso completo al sistema",
+      email: "admin@dentalclinic.com",
+      pass: "admin123",
+    },
+    {
+      key: "dentist",
+      role: "DENTIST",
+      chipClass: "role-chip-dentist",
+      title: "Dra. María González",
+      scope: "Agenda y turnos",
+      email: "maria.gonzalez@dentalclinic.com",
+      pass: "maria123",
+    },
+    {
+      key: "patient",
+      role: "PATIENT",
+      chipClass: "role-chip-patient",
+      title: "Juan Pérez",
+      scope: "Consulta y reserva de turnos",
+      email: "juan.perez@email.com",
+      pass: "juan123",
+    },
+  ];
+
+  let copiedKey = $state("");
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let copyTimer = null;
+
+  /**
+   * @param {string} value
+   * @param {string} key
+   */
+  async function copyCredential(value, key) {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      copiedKey = key;
+      if (copyTimer) clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        copiedKey = "";
+      }, 2000);
+    } catch {
+      copiedKey = "";
+    }
+  }
 </script>
 
 <svelte:head>
@@ -45,7 +97,13 @@
       <div class="hero-split-grid">
         <div class="hero-content">
           <div class="hero-brand-row">
-            <img src="/assets/Isotipo.webp" alt="" class="hero-logo" />
+            <img
+              src="/assets/Isotipo.webp"
+              alt=""
+              width="44"
+              height="44"
+              class="hero-logo"
+            />
             <span class="hero-badge">
               <i class="bi bi-code-slash" aria-hidden="true"></i>
               Dental Clinic — Gino Lencina
@@ -59,16 +117,15 @@
           </p>
 
           <p class="hero-description">
-            Aplicación web profesional con autenticación JWT, dashboard
-            interactivo y gestión completa de turnos, pacientes y odontólogos.
-            Desarrollada con tecnologías modernas y mejores prácticas de
-            desarrollo.
+            Autenticación JWT en cookies httpOnly, dashboard operativo y control
+            de acceso por rol con guardas anti-IDOR sobre Spring Boot 4 y
+            SvelteKit 3.
           </p>
 
           <div class="hero-buttons">
             <a href="/login" class="btn auth-btn-primary">
               <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-              Iniciar Sesión
+              Ingresar
             </a>
             <a href="/users/register" class="btn auth-btn-secondary">
               <i class="bi bi-person-plus" aria-hidden="true"></i>
@@ -87,43 +144,58 @@
               Credenciales reales de prueba para explorar cada perfil en el
               sistema.
             </p>
+            <span class="visually-hidden" aria-live="polite">
+              {copiedKey ? "Credencial copiada al portapapeles." : ""}
+            </span>
 
             <ul class="role-list">
-              <li class="role-row">
-                <div class="role-info">
-                  <span class="role-chip role-chip-admin">ADMIN</span>
-                  <div class="role-title">Administrador</div>
-                  <div class="role-scope">Acceso completo al sistema</div>
-                </div>
-                <div class="role-creds">
-                  <div>admin@dentalclinic.com</div>
-                  <div>admin123</div>
-                </div>
-              </li>
-
-              <li class="role-row">
-                <div class="role-info">
-                  <span class="role-chip role-chip-dentist">DENTIST</span>
-                  <div class="role-title">Dra. María González</div>
-                  <div class="role-scope">Agenda y turnos</div>
-                </div>
-                <div class="role-creds">
-                  <div>maria.gonzalez@dentalclinic.com</div>
-                  <div>maria123</div>
-                </div>
-              </li>
-
-              <li class="role-row">
-                <div class="role-info">
-                  <span class="role-chip role-chip-patient">PATIENT</span>
-                  <div class="role-title">Juan Pérez</div>
-                  <div class="role-scope">Consulta y reserva de turnos</div>
-                </div>
-                <div class="role-creds">
-                  <div>juan.perez@email.com</div>
-                  <div>juan123</div>
-                </div>
-              </li>
+              {#each demoAccounts as account (account.key)}
+                <li class="role-row">
+                  <div class="role-info">
+                    <span class={`role-chip ${account.chipClass}`}
+                      >{account.role}</span
+                    >
+                    <div class="role-title">{account.title}</div>
+                    <div class="role-scope">{account.scope}</div>
+                  </div>
+                  <div class="role-creds">
+                    <div class="role-cred-line">
+                      <span>{account.email}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-cred"
+                        aria-label={`Copiar email de ${account.title}`}
+                        onclick={() =>
+                          copyCredential(account.email, `${account.key}-email`)}
+                      >
+                        <i
+                          class={copiedKey === `${account.key}-email`
+                            ? "bi bi-check2"
+                            : "bi bi-clipboard"}
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    </div>
+                    <div class="role-cred-line">
+                      <span>{account.pass}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-cred"
+                        aria-label={`Copiar contraseña de ${account.title}`}
+                        onclick={() =>
+                          copyCredential(account.pass, `${account.key}-pass`)}
+                      >
+                        <i
+                          class={copiedKey === `${account.key}-pass`
+                            ? "bi bi-check2"
+                            : "bi bi-clipboard"}
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              {/each}
             </ul>
           </aside>
         {/if}
@@ -206,7 +278,8 @@
       <div class="tech-header">
         <h2 class="tech-title">Tecnologías Utilizadas</h2>
         <p class="features-subtitle">
-          Stack tecnológico moderno con las mejores prácticas de desarrollo
+          Arquitectura full-stack verificada con pruebas automatizadas,
+          migraciones Flyway y CI
         </p>
       </div>
 
@@ -218,6 +291,7 @@
               alt="Spring Boot"
               width="48"
               height="48"
+              loading="lazy"
             />
           </div>
           <div class="tech-name">Spring Boot</div>
@@ -231,6 +305,7 @@
               alt="MySQL"
               width="48"
               height="48"
+              loading="lazy"
             />
           </div>
           <div class="tech-name">MySQL</div>
@@ -280,6 +355,7 @@
               alt="Bootstrap"
               width="48"
               height="48"
+              loading="lazy"
             />
           </div>
           <div class="tech-name">Bootstrap 5</div>
@@ -293,9 +369,10 @@
               alt="SvelteKit"
               width="48"
               height="48"
+              loading="lazy"
             />
           </div>
-          <div class="tech-name">SvelteKit</div>
+          <div class="tech-name">SvelteKit 3</div>
           <div class="tech-category">Framework</div>
         </div>
       </div>
@@ -309,19 +386,15 @@
         <div class="cta-copy">
           <h2 class="cta-title">¿Listo para explorar el proyecto?</h2>
           <p class="cta-subtitle">
-            Descubrí todas las funcionalidades y tecnologías implementadas en
-            este proyecto de portfolio
+            Creá una cuenta de paciente o inspeccioná la arquitectura completa
+            en el repositorio
           </p>
         </div>
 
         <div class="cta-buttons">
-          <a
-            href="/login"
-            class="btn btn-cta-primary"
-            aria-label="Demo Rápido — ir a la página de inicio de sesión con credenciales demo"
-          >
-            <i class="bi bi-rocket-takeoff" aria-hidden="true"></i>
-            Demo Rápido
+          <a href="/users/register" class="btn btn-cta-primary">
+            <i class="bi bi-person-plus" aria-hidden="true"></i>
+            Crear cuenta de paciente
           </a>
           <a
             href="https://github.com/GinoL221/Dental-Clinic"

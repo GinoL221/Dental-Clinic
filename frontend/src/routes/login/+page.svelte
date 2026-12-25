@@ -12,12 +12,12 @@
 </script>
 
 <svelte:head>
-  <title>Iniciar Sesión | Clínica Odontológica</title>
+  <title>Ingresar | Dental Clinic</title>
 </svelte:head>
 
 <FormCard
-  title="Iniciar Sesión"
-  subtitle="Ingresá a tu cuenta de la clínica"
+  title="Ingresar"
+  subtitle="Accedé a tu cuenta de la clínica"
   error={form?.errors?.general?.msg}
 >
   {#if page.url.searchParams.get("registered") === "true" && !form?.errors?.general?.msg}
@@ -44,7 +44,9 @@
       value={page.url.searchParams.get("redirectTo") || ""}
     />
     <div class="mb-3">
-      <label for="email" class="form-label">Correo electrónico</label>
+      <label for="email" class="form-label">
+        Correo electrónico <span aria-hidden="true">*</span>
+      </label>
       <input
         type="email"
         class="form-control auth-input"
@@ -52,6 +54,8 @@
         name="email"
         placeholder="ejemplo@correo.com"
         autocomplete="username"
+        autocorrect="off"
+        autocapitalize="none"
         spellcheck="false"
         enterkeyhint="next"
         value={form?.oldData?.email || ""}
@@ -82,6 +86,9 @@
       <p>
         ¿No tenés una cuenta?
         <a href="/users/register" class="auth-link">Registrate aquí</a>
+      </p>
+      <p class="auth-help-text mt-2">
+        ¿Olvidaste tu contraseña? Contactá a la administración de la clínica.
       </p>
     </div>
   </form>

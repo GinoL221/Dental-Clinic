@@ -36,8 +36,9 @@ test("UI booking proves persistence and rendering, not just a heading", async ({
 
   const appointments = new AppointmentsPage(adminPage);
   const row = await appointments.readRow(description);
+  const expectedDisplayDate = date.split("-").reverse().join("/");
   expect(row.id, "edit link must expose a numeric id").not.toBeNull();
-  expect(row.date).toBe(date);
+  expect(row.date).toBe(expectedDisplayDate);
   expect(row.time).toBe(time);
   expect(row.description).toBe(description);
 

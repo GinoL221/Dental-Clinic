@@ -14,5 +14,32 @@
 /* === FROM style.css: LÍNEA 20 — TIPOGRAFÍA BASE (body font-family) === */
 
 body {
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  caret-color: var(--color-primario-dark);
+}
+
+::selection {
+  background-color: var(--color-acento);
+  color: var(--color-texto);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.stat-card h4,
+.stat-card-value,
+.table td,
+.dashboard-chip-date,
+.dashboard-chip-time,
+.role-creds,
+.result-count {
+  font-variant-numeric: tabular-nums;
 }

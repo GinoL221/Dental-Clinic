@@ -75,6 +75,8 @@
           src="/assets/404Error.webp"
           alt=""
           class="error-img"
+          width="250"
+          height="115"
           loading="lazy"
         />
       </div>
