@@ -200,6 +200,43 @@
   color: var(--color-texto);
   line-height: 1.45;
   overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.role-cred-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.btn-copy-cred {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-borde-control);
+  border-radius: 6px;
+  background-color: var(--color-blanco);
+  color: var(--color-primario-dark);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.btn-copy-cred:hover {
+  background-color: var(--color-fondo-input);
+  border-color: var(--color-primario-dark);
+}
+
+.btn-copy-cred:focus-visible {
+  outline: 3px solid var(--color-primario-dark);
+  outline-offset: 2px;
 }
 
 /* ================================
@@ -488,8 +525,8 @@
 .btn-cta-secondary {
   background: var(--color-blanco);
   color: var(--color-texto);
-  border: 1px solid var(--color-borde-suave);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--color-borde-control);
+  box-shadow: var(--shadow-control);
 }
 
 .btn-cta-secondary:hover {
