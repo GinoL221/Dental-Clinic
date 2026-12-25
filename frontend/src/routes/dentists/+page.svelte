@@ -92,6 +92,11 @@
       {#if form?.error}
         <!-- Surface the delete action's structured 409 (e.g. blocked deletion) -->
         <div class="alert alert-danger" role="alert">{form.error}</div>
+      {:else if form?.success}
+        <div class="alert alert-success" role="status">
+          <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+          Odontólogo eliminado correctamente.
+        </div>
       {/if}
 
       <!-- Tabla de odontólogos -->
@@ -185,7 +190,9 @@
       {:else}
         <EmptyState
           title="No se encontraron odontólogos"
-          message="Agregá un odontólogo o modificá tu búsqueda."
+          message={data.user?.role === "ADMIN"
+            ? "Agregá un odontólogo o modificá tu búsqueda."
+            : "Modificá tu búsqueda para ver otros odontólogos."}
         />
       {/if}
     </div>

@@ -47,15 +47,17 @@
       spellcheck="false"
     />
   </div>
-  <button
-    type="button"
-    on:click={clearSearch}
-    class="btn btn-outline-primary list-clear-btn"
-    title="Limpiar búsqueda"
-    aria-label="Limpiar búsqueda"
-  >
-    <i class="bi bi-x-circle" aria-hidden="true"></i>
-  </button>
+  {#if searchQuery.trim().length > 0}
+    <button
+      type="button"
+      on:click={clearSearch}
+      class="btn btn-outline-primary list-clear-btn"
+      title="Limpiar búsqueda"
+      aria-label="Limpiar búsqueda"
+    >
+      <i class="bi bi-x-circle" aria-hidden="true"></i>
+    </button>
+  {/if}
   {#if resultCount !== undefined}
     <p class="result-count" role="status">
       {resultCount}

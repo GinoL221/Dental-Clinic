@@ -295,14 +295,15 @@
         >
         <input
           type="text"
+          inputmode="numeric"
           class="form-control auth-input"
           class:is-invalid={fieldErrors.number}
           id="number"
           name="number"
           placeholder="123"
-          pattern="[0-9A-Za-z\-\s]*"
+          pattern="[0-9]+"
           maxlength="10"
-          title="Ingresá solo números, letras, guiones y espacios (ej: 123, 123-A, 123 B)"
+          title="Ingresá solo números (ej: 123)"
           bind:value={values.number}
           on:blur={() => handleBlur("number")}
           on:input={() => handleInput("number")}

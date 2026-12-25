@@ -18,7 +18,7 @@ Registra exclusivamente los valores observados en el código fuente actual.
 
 Importadas en este orden exacto en `frontend/src/app.css`:
 
-1. **Base:** `frontend/static/css/base/normalize.css`, `frontend/static/css/base/tokens.css`, `frontend/static/css/base/typography.css`, `frontend/static/css/base/layout.css`
+1. **Base:** `frontend/static/css/base/tokens.css`, `frontend/static/css/base/typography.css`, `frontend/static/css/base/layout.css` *(Bootstrap 5.3 Reboot ya normaliza antes de `app.css`; `normalize.css` fue retirado del bundle)*
 2. **Componentes:** `frontend/static/css/components/buttons.css`, `frontend/static/css/components/cards.css`, `frontend/static/css/components/forms.css`, `frontend/static/css/components/alerts.css`, `frontend/static/css/components/tables.css`
 3. **Layout:** `frontend/static/css/layout/header.css`, `frontend/static/css/layout/footer.css`
 4. **Utilidades (movimiento):** `frontend/static/css/utilities/animations.css`
@@ -42,8 +42,9 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 | `--color-fondo-claro`   | `#f5f5f5` | `base/tokens.css:16` | Gris claro neutro: inputs deshabilitados (`views/auth.css:116`), `.dashboard-chip-time`, `.chart-empty` y `.skeleton-line` (`views/dashboard.css`).                                                                     |
 | `--color-blanco`        | `#ffffff` | `base/tokens.css:17` | Superficies de tarjetas y tablas, botones outline y texto sobre botones sólidos y chips de estado.                                                                                                                      |
 | `--color-texto`         | `#212529` | `base/tokens.css:20` | Texto principal (**16.06:1 AAA** sobre blanco): títulos, `thead th`, botones outline, botón de usuario y `ConfirmDialog.svelte`.                                                                                        |
-| `--color-texto-muted`   | `#6c757d` | `base/tokens.css:21` | Texto secundario (**4.69:1 AA** sobre blanco): subtítulos, `.result-count`, `.btn-eye-toggle`, texto auxiliar y `--color-status-neutral`.                                                                               |
-| `--color-borde-suave`   | `#e9ecef` | `base/tokens.css:22` | Bordes de inputs, tarjetas `.auth-card`/`.error-card`/`.dashboard-card`, botones outline, botón de usuario y separadores.                                                                                               |
+| `--color-texto-muted`   | `#59626a` | `base/tokens.css`    | Texto secundario (**6.21:1 AA** sobre blanco, **5.89:1** sobre `#f8f9fa`, **5.70:1** sobre `#f5f5f5`): subtítulos, `.result-count`, `.btn-eye-toggle`, texto auxiliar y `--color-status-neutral`.                     |
+| `--color-borde-suave`   | `#e9ecef` | `base/tokens.css`    | Divisores decorativos, bordes de tarjetas `.auth-card`/`.error-card`/`.dashboard-card` y separadores de tabla.                                                                                                          |
+| `--color-borde-control` | `#848e99` | `base/tokens.css`    | Bordes de controles interactivos (**3.33:1 AA** WCAG 1.4.11 sobre blanco, **3.16:1** sobre `#f8f9fa`): `.auth-input`, `.filter-bar-field`, `.list-search-input`, botones outline, `.btn-copy-cred` y `.user-dropdown`.  |
 | `--color-fondo-input`   | `#f8f9fa` | `base/tokens.css:35` | Fondo base de `.auth-input`, `.filter-bar-field`, `.auth-info-summary`, `.auth-disclosure-panel` y cabecera neutra `thead th` (`components/tables.css:174`).                                                            |
 
 ### 2.2 Tokens semánticos y de contraste AA (10 tokens)
@@ -79,8 +80,8 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 
 | Token CSS                | Valor                                                                                 | Fuente                  | Uso observado                                                                                                                                                                                                   |
 | :----------------------- | :------------------------------------------------------------------------------------ | :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--gradient-brand-aa`    | `linear-gradient(135deg, var(--color-primario-dark) 0%, var(--color-info-dark) 100%)` | `base/tokens.css:45-49` | Botones primarios (`.btn-primary`, `.auth-btn-primary`, `.error-btn-primary`, `.btn-add-primary`), `.dropdown-item:hover`, `.landing-cta`, `.portfolio-badge`, `.auth-specialty-chip` (≥ 5.36:1 AA con blanco). |
-| `--gradient-brand-hover` | `linear-gradient(135deg, var(--color-info-dark) 0%, var(--color-exito-texto) 100%)`   | `base/tokens.css:50-54` | Hover unificado de botones primarios y `.btn-add-primary` / `.portfolio-badge` (≥ 5.36:1 AA con blanco).                                                                                                        |
+| `--gradient-brand-aa`    | `linear-gradient(135deg, var(--color-primario-dark) 0%, var(--color-info-dark) 100%)` | `base/tokens.css`    | Botones primarios (`.btn-primary`, `.auth-btn-primary`, `.error-btn-primary`, `.btn-add-primary`, `.btn-cta-primary`) (≥ 5.36:1 AA con blanco).                                                              |
+| `--gradient-brand-hover` | `linear-gradient(135deg, var(--color-info-dark) 0%, var(--color-exito-texto) 100%)`   | `base/tokens.css`    | Hover unificado de botones primarios y `.btn-add-primary` / `.btn-cta-primary` (≥ 5.36:1 AA con blanco).                                                                                                     |
 | `--gradient-mint-sky`    | `linear-gradient(135deg, var(--color-secundario) 0%, var(--color-acento) 100%)`       | `base/tokens.css:55-59` | `.hero-badge`, `.feature-icon`, `.tech-item:hover .tech-icon` y `.btn-cta-primary:hover` (con `--color-exito-texto`).                                                                                           |
 | `--gradient-primary`     | `linear-gradient(135deg, var(--color-primario) 0%, var(--color-acento) 100%)`         | `base/tokens.css:60-64` | Gradiente de marca claro reservado en paleta (sin texto blanco encima).                                                                                                                                         |
 
@@ -95,8 +96,8 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 
 ### 3.1 Familias declaradas
 
-- **Pila base:** `"Segoe UI", Tahoma, Geneva, Verdana, sans-serif` (`frontend/static/css/base/typography.css:18` sobre `body`, combinada con la pila `system-ui` de Bootstrap `5.3.3`).
-- **Monoespaciada:** `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` en `.role-creds` (`views/landing.css:195`); `monospace, monospace` en `base/normalize.css`.
+- **Pila base:** `system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif` (`frontend/static/css/base/typography.css`), con `font-variant-numeric: tabular-nums` en KPIs, tablas, fechas, horas y credenciales demo, más superficies de navegador tematizadas (`::selection`, `caret-color`, `text-underline-offset`).
+- **Monoespaciada:** `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` en `.role-creds` (`views/landing.css`).
 - **Artboards (`design/**/*.html`):** pila nativa del sistema `system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`, sin fuentes externas.
 
 ### 3.2 Escala y pesos observados
@@ -126,7 +127,7 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 ### 4.1 Espaciado y contenedores
 
 - Paddings y gaps recurrentes en `rem`: `0.35rem` / `0.5rem` / `0.65rem` / `0.75rem` / `1rem` / `1.25rem` / `1.5rem` / `1.75rem` / `2rem` / `3rem` / `4.25rem` / `4.5rem`.
-- Tarjetas de flujo auth/form: `.auth-card` `max-width: 500px; min-width: 400px` (`views/auth.css:34-36`); variante ancha `.auth-card--wide` `max-width: 700px` (`views/auth.css:206`).
+- Tarjetas de flujo auth/form: `.auth-card` `max-width: 500px; min-width: 0; width: 100%` (`views/auth.css`, sin overflow horizontal en `320px` WCAG 1.4.10); variante ancha `.auth-card--wide` `max-width: 700px`.
 
 ### 4.2 Radios de borde
 
@@ -152,9 +153,9 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 
 ### 4.4 Movimiento y `prefers-reduced-motion`
 
-- `@keyframes slideUp` (`utilities/animations.css:18-27`, `0.6s ease-out` en `.auth-card`); sin animación JS `onMount` en `/login`.
+- Sin animación de entrada `opacity: 0` en `.auth-card` (evita el parpadeo fantasma de 600 ms en `/login` y `/users/register`).
 - Transición estándar de botones: `0.25s ease` con `translateY(-2px)` en hover y `:active:not(:disabled) { transform: scale(0.98); }` (`components/buttons.css`, `components/tables.css`, `layout/header.css`).
-- `@media (prefers-reduced-motion: reduce)` (`utilities/animations.css:43-112`) neutraliza `transform` y `transition` duplicando selectores (`.x.x`) sin `!important`, manteniendo feedback de color/borde/foco.
+- `@media (prefers-reduced-motion: reduce)` (`utilities/animations.css`) neutraliza `transform` y conserva transiciones esenciales de `background-color`, `color`, `border-color`, `box-shadow` y `outline-color` sin `!important`.
 
 ### 4.5 Breakpoints observados
 
@@ -175,7 +176,7 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 - **Primario unificado (`.btn-primary`, `.navbar .btn-primary`, `.auth-btn-primary`, `.error-btn-primary`, `.btn-add-primary`):** fondo `--color-primario-dark` + `--gradient-brand-aa`, texto `--color-blanco`, radio `8px`, peso `600`; hover `--color-info-dark` + `--gradient-brand-hover`, `translateY(-2px)`, sombra `0 6px 16px rgba(0, 0, 0, 0.16)`; `:active:not(:disabled)` `scale(0.98)`; `:focus-visible` `outline: 3px solid var(--color-primario-dark)`.
 - **Outline limpio (`.btn-outline-primary`, `.navbar .btn-outline-primary`, `.btn.auth-btn-secondary`, `.error-btn-secondary`):** fondo `--color-blanco`, borde `1px solid var(--color-borde-suave)`, texto `--color-texto`, radio `8px`, sombra `0 2px 6px rgba(0, 0, 0, 0.06)`; hover con tinte suave azul-menta (`rgba(74, 144, 226, 0.1)` → `rgba(164, 226, 194, 0.24)` sobre blanco), borde `--color-info-dark` y texto `--color-texto`.
 - **Destructivos (`.btn-danger`, `.btn-danger-outline`):** `--color-peligro-hover` sólido (hover `--color-peligro-texto`) y versión outline blanca con texto `--color-peligro-texto` que pasa a sólido `--color-peligro-hover` al hover.
-- **CTA de landing (`.btn-cta-primary`, `.btn-cta-secondary`):** blanco con texto `--color-primario-dark` (hover `--gradient-mint-sky` + `--color-exito-texto`) y transparente con borde blanco `2px`.
+- **CTA de landing (`.btn-cta-primary`, `.btn-cta-secondary`):** primario con `--gradient-brand-aa` y texto blanco (hover `--gradient-brand-hover`) y secundario outline blanco con borde `--color-borde-control` y texto `--color-texto`.
 
 ### 5.2 Tarjetas y contenedores
 
@@ -185,9 +186,9 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 ### 5.3 Formularios, especialidades y diálogo (`components/forms.css`, `views/auth.css`, `ConfirmDialog.svelte`)
 
 - **`.auth-input` + `.form-label`:** borde `2px solid var(--color-borde-suave)`, fondo `var(--color-fondo-input)`, radio `10px`; validación `:is(:user-invalid, .is-invalid)` usa `--color-peligro` y fondo `--color-peligro-suave`; `:disabled` usa `--color-fondo-claro` y `--color-texto-muted`.
-- **Especialidades inline (`.auth-specialty-chip`, `.auth-specialty-chip--removable`, `.auth-specialty-remove`):** chip en `--gradient-brand-aa` con texto blanco que aloja el botón `×` (`.auth-specialty-remove`, `28×28px`, radio `50%`, hover `--color-peligro-hover`) directamente dentro de la misma pastilla, con `gap: 0.65rem` entre chips.
+- **Especialidades inline (`.auth-specialty-chip`, `.auth-specialty-chip--removable`, `.auth-specialty-remove`):** chip sólido en `--color-primario-dark` con texto blanco que aloja el botón `×` (`.auth-specialty-remove`, `28×28px` en escritorio y `36×36px` en `pointer: coarse`, radio `50%`, hover `--color-peligro-hover`) directamente dentro de la misma pastilla, con `gap: 0.65rem` entre chips.
 - **`.btn-eye-toggle`:** `44×44px` con `aria-pressed` y foco visible de `3px`.
-- **`ConfirmDialog.svelte`:** overlay oscuro, tarjeta blanca `10px`, foco inicial en «Cancelar», trampa de `Tab`, cierre con `Escape` y restauración de foco.
+- **`ConfirmDialog.svelte`:** overlay oscuro, tarjeta blanca `10px`, variantes `danger` (rojo, por defecto para borrados/cancelaciones) y `primary` (para cambios de estado no destructivos), foco inicial en «Cancelar», trampa de `Tab`, cierre con `Escape` y restauración de foco.
 
 ### 5.4 Alertas, tablas y dashboard
 
@@ -199,8 +200,8 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 
 - **Navbar sticky:** `rgba(255, 255, 255, 0.96)` con `backdrop-filter: blur(10px)` y filete inferior de `2px` azul-menta (`.navbar.sticky-top::after`).
 - **Links de navegación (`.nav-link`):** `padding: 0.45rem 0.85rem; border-radius: 8px; color: var(--color-texto)`, hover `rgba(74, 144, 226, 0.08)`, estado activo `[aria-current="page"]` y `.is-active` (también en dropdowns padre) con pastilla suave azul-menta (`rgba(74, 144, 226, 0.14)` → `rgba(164, 226, 194, 0.28)`), borde `1px solid rgba(74, 144, 226, 0.25)`, texto `--color-primario-dark` y `font-weight: 700` (sin subrayado).
-- **Menú usuario y dropdowns:** `.user-dropdown .dropdown-toggle` blanco con `border-radius: 8px`, `border: 1px solid var(--color-borde-suave)`, sombra sutil y hover con tinte suave; `.dropdown-item:hover` usa `--gradient-brand-aa` con texto blanco; `.navbar-toggler` de `44×44px`.
-- **Footer:** gradiente AA (`--color-acento-texto` → `--color-primario-dark`), texto `--color-blanco`, logo invertido (`brightness(0) invert(1)`).
+- **Menú usuario y dropdowns:** `.user-dropdown .dropdown-toggle` blanco con `border-radius: 8px`, `border: 1px solid var(--color-borde-control)`, sombra sutil y hover con tinte suave; `.dropdown-item:hover` usa `--color-primario-dark` sólido con texto blanco; `.navbar-toggler` de `44×44px`; el menú incluye «Mi perfil» (`PATIENT`/`DENTIST`), «Cambiar contraseña» y «Cerrar Sesión».
+- **Footer:** gradiente AA (`--color-acento-texto` → `--color-primario-dark`), texto `--color-blanco`, logo recortado (`height: 44px`, invertido con `brightness(0) invert(1)`).
 
 ---
 
@@ -214,5 +215,5 @@ Definidos en `frontend/static/css/base/tokens.css:38-42` y aplicados con texto `
 
 ### Notas menores conservadas
 
-- Se conservan valores `rgba(...)` literales para sombras y tintes suaves donde no existe token alpha dedicado.
-- En `/dashboard`, las tarjetas `.stat-card` conservan `<h4>` (en lugar de `<h3>`) por compatibilidad con el selector E2E `#stats-cards .card h4`.
+- Se conservan valores `rgba(...)` puntuales en fondos radiales/ambientales donde no existe token alpha dedicado; sombras, anillos de foco y tintes de hover/activo están centralizados en `tokens.css`.
+- En `/dashboard`, los valores KPI usan `<p class="stat-card-value h4 mb-0">` bajo `<h2 class="visually-hidden">Resumen de métricas</h2>`, eliminando el salto de encabezados `h1 → h4` mientras el page object E2E consulta `.stat-card-value, h4`.

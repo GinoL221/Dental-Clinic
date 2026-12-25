@@ -105,7 +105,9 @@
 }
 
 .list-search-field {
-  flex: 0 1 auto;
+  flex: 0 1 380px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .list-search-label {
@@ -119,8 +121,57 @@
 /* Descendant-qualified (0,2,0) so it beats .form-control{width:100%} (0,1,0),
    which loads later. A bare .list-search-input would tie and lose. */
 .list-search-bar .list-search-input {
-  width: 250px;
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
+  border-color: var(--color-borde-control);
+}
+
+.status-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.status-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--color-borde-control);
+  border-radius: 50px;
+  background-color: var(--color-blanco);
+  color: var(--color-texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.status-filter-chip:hover {
+  background-color: var(--color-fondo-input);
+  border-color: var(--color-primario-dark);
+}
+
+.status-filter-chip[aria-pressed="true"] {
+  background-color: var(--color-primario-dark);
+  border-color: var(--color-primario-dark);
+  color: var(--color-blanco);
+}
+
+.status-filter-chip:focus-visible {
+  outline: 3px solid var(--color-primario-dark);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .status-filter-chip {
+    min-height: 44px;
+  }
 }
 
 .list-clear-btn {

@@ -213,6 +213,8 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "time"))}
           id="appointmentTime"
           name="appointmentTime"
+          min="08:00"
+          max="18:00"
           value={form?.oldData?.appointmentTime ?? appointment.time ?? ""}
           aria-invalid={fieldErrorFor(fieldErrors, "time") ? "true" : undefined}
           aria-describedby={fieldErrorFor(fieldErrors, "time")
