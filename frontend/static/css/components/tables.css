@@ -1,68 +1,67 @@
 /* ================================================================
-   Dental Clinic — Data Table Styles
+   Dental Clinic — Data Table Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (original lines 1320-1404)
-   Section: DENTISTAS Y TABLAS
-   Contains: dentist list header, table container, thead, row hover,
-             action buttons (edit, delete)
+   Ink table headers, solid sky-pale row hover, rectangular status
+   chips (8px) distinct from pill buttons (999px), segmented filter
+   rail, circular 44px row actions, and mobile cards without overlap.
    ================================================================ */
 
-/* === FROM style.css: LÍNEAS 1320-1404 — DENTISTAS Y TABLAS === */
-
-/* Shared primary "add" action for the three list headers (ListPageHeader).
-   Renamed from the dead .btn-add-dentist (audit I6.3/C-1): one class, one rule.
-   Unified with buttons.css primary AA clinical gradient (--gradient-brand-aa). */
+/* Shared primary "add" action for list headers (ListPageHeader) */
 .btn-add-primary {
-  background-color: var(--color-primario-dark);
-  background-image: var(--gradient-brand-aa);
-  border: none;
-  border-radius: 8px;
-  color: var(--color-blanco);
-  font-weight: 600;
-  min-height: 44px;
+  background-color: var(--ink);
+  background-image: none;
+  border: var(--b-2) solid var(--ink);
+  border-radius: var(--r-pill);
+  color: var(--white);
+  font-family: var(--font);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  min-height: var(--h-control);
+  padding: var(--s-2) var(--s-5);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: var(--e-0);
   transition:
-    background 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+    background-color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
 }
 
 .btn-add-primary:hover {
-  background-color: var(--color-info-dark);
-  background-image: var(--gradient-brand-hover);
-  color: var(--color-blanco);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  background-color: var(--blue-dark);
+  background-image: none;
+  border-color: var(--blue-dark);
+  color: var(--white);
+  box-shadow: var(--e-0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .btn-add-primary:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: translateY(1px);
   }
 }
 
 .btn-add-primary:disabled,
 .btn-add-primary.disabled {
-  opacity: 0.6;
+  background-color: var(--disabled-bg);
+  border-color: var(--disabled-bg);
+  color: var(--disabled-ink);
+  opacity: 1;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
 .btn-add-primary:focus-visible {
-  outline: 3px solid var(--color-primario-dark);
+  outline: var(--b-3) solid var(--ink);
   outline-offset: 2px;
 }
 
 .table-container {
-  background-color: var(--color-blanco);
-  border-radius: 8px;
-  /* Horizontal escape hatch: an 8-column table used to be clipped and
-     unreachable. overflow-y stays hidden so no vertical scrollbar can appear. */
+  background-color: var(--white);
+  border-radius: var(--r-2);
   overflow-x: auto;
   overflow-y: hidden;
 }
@@ -71,112 +70,110 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: var(--s-4);
   flex-wrap: wrap;
-  margin-bottom: 0.4rem;
+  margin-bottom: var(--s-3);
 }
 
 .patient-list-header h1 {
   margin: 0;
-  font-size: 1.8rem;
-  line-height: 1.3;
-  font-weight: 700;
-  color: var(--color-texto);
+  font-size: var(--fs-6);
+  line-height: 1.15;
+  font-weight: 900;
+  color: var(--ink);
 }
 
 .list-title-rule {
   height: 3px;
-  width: 96px;
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--color-primario) 0%,
-    var(--color-secundario) 100%
-  );
-  margin-bottom: 1.25rem;
+  width: 4rem;
+  border-radius: var(--r-pill);
+  background-color: var(--blue);
+  margin-bottom: var(--s-5);
 }
 
 .list-search-bar {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--s-3);
   align-items: flex-end;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--s-4);
 }
 
 .list-search-field {
-  flex: 0 1 380px;
+  flex: 0 1 24rem;
   max-width: 100%;
   min-width: 0;
 }
 
 .list-search-label {
   display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-texto);
-  margin-bottom: 0.3rem;
+  font-size: var(--fs-2);
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: var(--s-2);
 }
 
-/* Descendant-qualified (0,2,0) so it beats .form-control{width:100%} (0,1,0),
-   which loads later. A bare .list-search-input would tie and lose. */
+/* Descendant-qualified (0,2,0) so it beats .form-control{width:100%} (0,1,0) */
 .list-search-bar .list-search-input {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  border-color: var(--color-borde-control);
+  min-height: var(--h-control);
+  border-color: var(--control-line);
 }
 
+/* Segmented pill filter rail */
 .status-filter-chips {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border-radius: var(--r-pill);
+  background-color: var(--mint-pale);
+  margin-bottom: var(--s-4);
 }
 
 .status-filter-chip {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  padding: 0.35rem 0.85rem;
-  border: 1px solid var(--color-borde-control);
-  border-radius: 50px;
-  background-color: var(--color-blanco);
-  color: var(--color-texto);
-  font-size: 0.875rem;
-  font-weight: 600;
+  justify-content: center;
+  min-height: var(--h-control);
+  padding: var(--s-2) var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background-color: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  line-height: 1.15;
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .status-filter-chip:hover {
-  background-color: var(--color-fondo-input);
-  border-color: var(--color-primario-dark);
+  background-color: var(--white);
+  color: var(--ink);
 }
 
 .status-filter-chip[aria-pressed="true"] {
-  background-color: var(--color-primario-dark);
-  border-color: var(--color-primario-dark);
-  color: var(--color-blanco);
+  background-color: var(--ink);
+  color: var(--white);
 }
 
 .status-filter-chip:focus-visible {
-  outline: 3px solid var(--color-primario-dark);
+  outline: var(--b-3) solid var(--ink);
   outline-offset: 2px;
 }
 
-@media (pointer: coarse) {
-  .status-filter-chip {
-    min-height: 44px;
-  }
-}
-
 .list-clear-btn {
-  min-width: 44px;
-  min-height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-width: var(--h-control);
+  min-height: var(--h-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -184,8 +181,8 @@
 
 .result-count {
   margin: 0 0 0 auto;
-  font-size: 0.9rem;
-  color: var(--color-texto-muted);
+  font-size: var(--fs-2);
+  color: var(--ink-2);
   align-self: center;
 }
 
@@ -204,6 +201,17 @@
     min-width: 0;
   }
 
+  .status-filter-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    border-radius: var(--r-3);
+  }
+
+  .status-filter-chip:first-child {
+    grid-column: 1 / -1;
+  }
+
   .result-count {
     margin-left: 0;
     width: 100%;
@@ -211,89 +219,118 @@
 }
 
 .table {
-  --bs-table-bg: var(--color-blanco);
-  --bs-table-color: var(--color-texto);
-  --bs-table-border-color: var(--color-borde-suave);
-  --bs-table-striped-color: var(--color-texto);
-  --bs-table-striped-bg: var(--color-fondo-input);
-  --bs-table-hover-color: var(--color-texto);
-  --bs-table-hover-bg: var(--color-acento);
+  --bs-table-bg: var(--white);
+  --bs-table-color: var(--ink);
+  --bs-table-border-color: var(--line);
+  --bs-table-striped-color: var(--ink);
+  --bs-table-striped-bg: var(--white);
+  --bs-table-hover-color: var(--ink);
+  --bs-table-hover-bg: var(--sky-pale);
+  font-size: var(--fs-2);
+  line-height: 1.35;
 }
 
 .table > thead:not(caption) > tr > th {
-  --bs-table-bg: var(--color-fondo-input);
-  --bs-table-color: var(--color-texto);
-  background-color: var(--color-fondo-input);
+  --bs-table-bg: var(--ink);
+  --bs-table-color: var(--white);
+  background-color: var(--ink);
   background-image: none;
-  color: var(--color-texto);
+  color: var(--white);
   border-top: none;
-  border-bottom: 2px solid var(--color-primario);
-  font-weight: 600;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  border-bottom: none;
+  padding: var(--s-3);
+  font-weight: 700;
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+
+.table > thead:not(caption) > tr > th:first-child {
+  border-radius: var(--r-1) 0 0 var(--r-1);
+}
+
+.table > thead:not(caption) > tr > th:last-child {
+  border-radius: 0 var(--r-1) var(--r-1) 0;
 }
 
 .table > tbody > tr > td {
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
+  padding: var(--s-3);
+  vertical-align: middle;
+  border-bottom: var(--b-1) solid var(--line);
+  transition: background-color 0.15s ease;
 }
 
-.table > tbody > tr:nth-of-type(odd) .text-token-muted,
 .table > tbody > tr:hover .text-token-muted {
-  color: var(--color-acento-texto);
+  color: var(--ink);
 }
 
 .text-token-muted {
-  color: var(--color-texto-muted);
-  font-size: 0.875rem;
+  color: var(--ink-2);
+  font-size: var(--fs-1);
 }
 
+/* Circular 44px row action buttons */
 .table-container .table > tbody > tr > td[data-label="Acciones"] .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
+  border-radius: 50%;
+  padding: 0;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  min-width: var(--h-control);
 }
 
 /* ================================================================
-   Appointment status chips — project tokens, AA-verified pairs
-   (see base/tokens.css; consumed via getStatusClass in formatters.js)
+   Appointment status chips — rectangular 8px stamps, AA-verified
+   (distinct from 999px pill buttons; consumed via formatters.js)
    ================================================================ */
 
+.badge.status-scheduled,
+.badge.status-in-progress,
+.badge.status-completed,
+.badge.status-cancelled,
+.badge.status-neutral {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  border: var(--b-2) solid transparent;
+  border-radius: var(--r-1);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 .badge.status-scheduled {
-  background-color: var(--color-status-scheduled);
-  color: var(--color-blanco);
+  background-color: var(--sky);
+  color: var(--ink);
 }
 
 .badge.status-in-progress {
-  background-color: var(--color-status-in-progress);
-  color: var(--color-blanco);
+  background-color: var(--blue-dark);
+  color: var(--white);
 }
 
 .badge.status-completed {
-  background-color: var(--color-status-completed);
-  color: var(--color-blanco);
+  background-color: var(--mint);
+  color: var(--ink);
 }
 
 .badge.status-cancelled {
-  background-color: var(--color-status-cancelled);
-  color: var(--color-blanco);
+  background-color: var(--white);
+  color: var(--danger-dark);
+  border-color: var(--danger);
 }
 
 .badge.status-neutral {
-  background-color: var(--color-status-neutral);
-  color: var(--color-blanco);
+  background-color: var(--ink-2);
+  color: var(--white);
 }
 
 /* ================================================================
    Mobile card transform for list-page tables
-   ================================================================
-   Below 767.98px, table/tbody/tr/td become a stacked label/value card.
-   See openspec/changes/mobile-responsiveness/design.md for the full
-   rationale (specificity, data-label parity, touch targets).
    ================================================================ */
 
 @media (max-width: 767.98px) {
@@ -308,48 +345,53 @@
     width: 100%;
     margin-bottom: 0;
   }
+
   .table-container .table thead {
     display: none;
   }
+
   .table-container .table > tbody {
     display: block;
   }
 
   .table-container .table > tbody > tr {
     display: block;
-    margin-bottom: 1rem;
+    margin-bottom: var(--s-4);
     overflow: hidden;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    border-radius: 8px;
-    background-color: var(--color-blanco);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: var(--b-1) solid var(--line);
+    border-radius: var(--r-2);
+    background-color: var(--white);
+    box-shadow: var(--e-0);
   }
+
   .table-container .table > tbody > tr:last-child {
     margin-bottom: 0;
   }
+
   .table-container .table > tbody > tr:hover {
-    background-color: var(--color-blanco);
-  } /* (0,3,2) beats tables.css:54 */
+    background-color: var(--white);
+  }
 
   .table-container .table > tbody > tr > td {
-    /* (0,2,3) */
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 1rem;
-    padding: 0.5rem 0.75rem;
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
     text-align: right;
     overflow-wrap: anywhere;
     background-color: transparent;
-    box-shadow: none; /* kills table-striped + table-hover inset */
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: none;
+    border-bottom: var(--b-1) solid var(--line);
   }
+
   .table-container .table > tbody > tr > td::before {
     content: attr(data-label);
     flex: 0 0 auto;
     text-align: left;
-    font-weight: 600;
-    color: var(--color-primario-dark);
+    font-size: var(--fs-1);
+    font-weight: 700;
+    color: var(--ink-2);
   }
 
   .table-container .table > tbody > tr > td[data-label="#"] {
@@ -357,26 +399,20 @@
   }
 
   .table-container .table > tbody > tr > td[data-label="Acciones"] {
-    display: block;
-    padding: 0.75rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s-2);
+    padding: var(--s-3) var(--s-4);
     border-bottom: 0;
-    background-color: rgba(0, 0, 0, 0.03);
+    background-color: var(--sky-pale);
   }
+
   .table-container .table > tbody > tr > td[data-label="Acciones"]::before {
     content: none;
   }
-  /* Icon-only buttons: center the glyph inside the enlarged touch target
-     (Bootstrap's .btn is inline-block, so min-height alone leaves the icon
-     sitting at its natural line position instead of vertically centered),
-     and give each variant a light background tint so it reads as a tappable
-     chip against the footer instead of a near-invisible outline. */
+
   .table-container .table > tbody > tr > td[data-label="Acciones"] .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
-    font-size: 1.1rem;
+    font-size: 1.05rem;
   }
 
   .table-container .table > tbody > tr > td .cell-truncate {
@@ -384,5 +420,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 24rem) {
+  .table-container .table > tbody > tr > td:not([data-label="Acciones"]) {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: var(--s-1);
   }
 }

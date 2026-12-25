@@ -1,90 +1,143 @@
 /* ================================================================
-   Dental Clinic — CSS Custom Properties (Design Tokens)
+   Dental Clinic — Official Design Tokens («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (original lines 1-7)
-   Section: :root — CSS custom properties (--color-*)
+   Canonical design tokens for the renewed Dental Clinic identity,
+   plus backward-compatible legacy aliases (--color-*, --shadow-*,
+   --ring-*, --gradient-*, --surface-tint-*) for views migrating
+   incrementally across stages.
    ================================================================ */
 
-/* === FROM style.css: LÍNEAS 1-7 — CSS CUSTOM PROPERTIES (:root) === */
-
 :root {
-  /* Brand palette */
-  --color-primario: #4a90e2;
-  --color-primario-dark: #2b6cb0;
-  --color-secundario: #a4e2c2;
-  --color-acento: #b3ddf2;
-  --color-fondo-claro: #f5f5f5;
-  --color-blanco: #ffffff;
+  /* === Brand palette === */
+  --blue: #4a90e2;
+  --blue-dark: #2b6cb0;
+  --mint: #a4e2c2;
+  --sky: #b3ddf2;
+  --logo-blue: #55a0d4;
+  --logo-mint: #80cdc0;
 
-  /* Typography & Neutral colors */
-  --color-texto: #212529;
-  /* #59626a: 6.21:1 on #fff, 5.89:1 on #f8f9fa, 5.70:1 on #f5f5f5 (WCAG AA on all light surfaces) */
-  --color-texto-muted: #59626a;
-  --color-borde-suave: #e9ecef;
-  /* #848e99: 3.33:1 on #fff, 3.16:1 on #f8f9fa, 3.05:1 on #f5f5f5 (WCAG 1.4.11 non-text AA for controls) */
-  --color-borde-control: #848e99;
+  /* === Ink & solid surfaces === */
+  --ink: #12385f;
+  --ink-2: #3b5878;
+  --white: #ffffff;
+  --mint-pale: #e4f5ec;
+  --sky-pale: #e8f4fb;
+  --line: #c9d8e6;
+  --control-line: #5b7590;
+  --disabled-bg: #e6ebf0;
+  --disabled-ink: #52667c;
 
-  /* Semantic feedback & WCAG AA status colors */
-  --color-peligro: #dc3545;
-  --color-peligro-hover: #c82333;
-  --color-peligro-fondo: #f8d7da;
-  --color-peligro-texto: #721c24;
-  --color-peligro-suave: #fff5f5;
-  --color-info-dark: #0e7490;
-  --color-info-hover: #0c627a;
-  --color-secundario-hover: #7dd3a0;
-  --color-exito-texto: #1b4332;
-  --color-acento-texto: #2c5d8f;
-  --color-fondo-input: #f8f9fa;
+  /* === Semantic states === */
+  --danger: #b4232f;
+  --danger-dark: #8a1a24;
+  --danger-pale: #fdecee;
+  --warn: #6e4500;
+  --warn-line: #c77c00;
+  --warn-accent: #ffda6a;
+  --warn-pale: #fff2d1;
+  --ok: #1b5e41;
 
-  /* Status chips (solid, white text): scheduled #2b6cb0 5.42:1 · in-progress #0e7490 5.36:1 · completed #1b4332 11.08:1 · cancelled #c82333 5.61:1 · neutral #59626a 6.21:1 */
-  --color-status-scheduled: var(--color-primario-dark);
-  --color-status-in-progress: var(--color-info-dark);
-  --color-status-completed: var(--color-exito-texto);
-  --color-status-cancelled: var(--color-peligro-hover);
-  --color-status-neutral: var(--color-texto-muted);
+  /* === Typography === */
+  --font: "Gabarito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-1: 0.875rem;
+  --fs-2: 1rem;
+  --fs-3: 1.125rem;
+  --fs-4: 1.25rem;
+  --fs-5: 1.5rem;
+  --fs-6: 2rem;
+  --fs-7: 3rem;
+  --fs-display: clamp(5.5rem, 15.84vw, 14.25rem);
 
-  /* Elevation, focus rings & surface tints */
-  --shadow-control: 0 2px 6px rgba(0, 0, 0, 0.06);
-  --shadow-card: 0 4px 6px rgba(0, 0, 0, 0.08);
-  --shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.16);
-  --shadow-hover-soft: 0 6px 16px rgba(0, 0, 0, 0.12);
-  --shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.1);
-  --shadow-elevated: 0 20px 40px rgba(0, 0, 0, 0.08);
-  --ring-focus: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
-  --ring-danger: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
-  --surface-tint-hover: rgba(74, 144, 226, 0.08);
-  --surface-tint-soft: linear-gradient(
-    135deg,
-    rgba(74, 144, 226, 0.1) 0%,
-    rgba(164, 226, 194, 0.24) 100%
-  );
-  --surface-tint-active: linear-gradient(
-    135deg,
-    rgba(74, 144, 226, 0.14) 0%,
-    rgba(164, 226, 194, 0.28) 100%
-  );
-  --border-tint-active: rgba(74, 144, 226, 0.25);
+  /* === Spacing === */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
 
-  /* Gradients */
-  --gradient-brand-aa: linear-gradient(
-    135deg,
-    var(--color-primario-dark) 0%,
-    var(--color-info-dark) 100%
-  );
-  --gradient-brand-hover: linear-gradient(
-    135deg,
-    var(--color-info-dark) 0%,
-    var(--color-exito-texto) 100%
-  );
-  --gradient-mint-sky: linear-gradient(
-    135deg,
-    var(--color-secundario) 0%,
-    var(--color-acento) 100%
-  );
-  --gradient-primary: linear-gradient(
-    135deg,
-    var(--color-primario) 0%,
-    var(--color-acento) 100%
-  );
+  /* === Radius, stroke, elevation & layout measures === */
+  --r-1: 8px;
+  --r-2: 12px;
+  --r-3: 20px;
+  --r-pill: 999px;
+  --b-1: 1px;
+  --b-2: 2px;
+  --b-3: 3px;
+  --e-0: none;
+  --e-1: 0 4px 12px rgba(18, 56, 95, 0.12);
+  --e-2: 0 16px 40px rgba(18, 56, 95, 0.24);
+  --backdrop-ink: rgba(18, 56, 95, 0.72);
+  --h-control: 2.75rem;
+  --h-control-lg: 3.5rem;
+  --header-h: 5.75rem;
+  --page-max: 82rem;
+  --gutter: clamp(1rem, 4.45vw, 4rem);
+
+  /* === Legacy aliases (mapped cleanly to solid poster tokens) === */
+  --color-primario: var(--blue);
+  --color-primario-dark: var(--blue-dark);
+  --color-secundario: var(--mint);
+  --color-acento: var(--sky);
+  --color-fondo-claro: var(--mint-pale);
+  --color-blanco: var(--white);
+
+  --color-texto: var(--ink);
+  --color-texto-muted: var(--ink-2);
+  --color-borde-suave: var(--line);
+  --color-borde-control: var(--control-line);
+
+  --color-peligro: var(--danger);
+  --color-peligro-hover: var(--danger-dark);
+  --color-peligro-fondo: var(--danger-pale);
+  --color-peligro-texto: var(--danger-dark);
+  --color-peligro-suave: var(--danger-pale);
+  --color-info-dark: var(--blue-dark);
+  --color-info-hover: var(--ink);
+  --color-secundario-hover: var(--mint);
+  --color-exito-texto: var(--ok);
+  --color-acento-texto: var(--blue-dark);
+  --color-fondo-input: var(--white);
+
+  --color-status-scheduled: var(--sky);
+  --color-status-in-progress: var(--blue-dark);
+  --color-status-completed: var(--mint);
+  --color-status-cancelled: var(--danger);
+  --color-status-neutral: var(--ink-2);
+
+  --shadow-control: var(--e-0);
+  --shadow-card: var(--e-0);
+  --shadow-hover: var(--e-1);
+  --shadow-hover-soft: var(--e-1);
+  --shadow-menu: var(--e-2);
+  --shadow-elevated: var(--e-2);
+  --ring-focus: 0 0 0 3px var(--ink);
+  --ring-danger: 0 0 0 3px var(--danger);
+  --surface-tint-hover: var(--sky-pale);
+  --surface-tint-soft: linear-gradient(var(--sky-pale), var(--sky-pale));
+  --surface-tint-active: linear-gradient(var(--sky-pale), var(--sky-pale));
+  --border-tint-active: var(--blue-dark);
+
+  --gradient-brand-aa: linear-gradient(var(--ink), var(--ink));
+  --gradient-brand-hover: linear-gradient(var(--blue-dark), var(--blue-dark));
+  --gradient-mint-sky: var(--mint);
+  --gradient-primary: var(--sky);
+
+  /* === Bootstrap 5 root integration === */
+  --bs-body-font-family: var(--font);
+  --bs-body-color: var(--ink);
+  --bs-body-bg: var(--mint-pale);
+  --bs-link-color: var(--blue-dark);
+  --bs-link-hover-color: var(--ink);
+  --bs-border-color: var(--line);
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --fs-7: 2.25rem;
+    --fs-6: 1.75rem;
+  }
 }

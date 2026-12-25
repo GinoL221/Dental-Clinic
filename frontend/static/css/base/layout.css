@@ -1,13 +1,9 @@
 /* ================================================================
-   Dental Clinic — Base Layout Styles
+   Dental Clinic — Base Layout Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (original lines 9-45)
-   Section: ESTILOS GENERALES Y LAYOUT
-   Contains: html/body height, flex layout, main-content structure
-   Note: body font-family moved to base/typography.css
+   Solid mint-pale work surface (no background gradients behind text),
+   sticky footer flex shell, and consistent main-content rhythm.
    ================================================================ */
-
-/* === FROM style.css: LÍNEAS 9-45 — ESTILOS GENERALES Y LAYOUT === */
 
 html,
 body {
@@ -15,11 +11,7 @@ body {
 }
 
 body {
-  background: linear-gradient(
-    135deg,
-    rgba(74, 144, 226, 0.1) 0%,
-    rgba(164, 226, 194, 0.1) 100%
-  );
+  background-color: var(--mint-pale);
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -32,7 +24,8 @@ body {
 }
 
 .main-content:not(.auth-page):not(.error-page) {
-  padding-top: 2rem;
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-7);
 }
 
 .main-content.error-page,

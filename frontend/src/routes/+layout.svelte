@@ -4,6 +4,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { page } from "$app/state";
+  import BrandLogo from "#lib/components/BrandLogo.svelte";
 
   let { data, children } = $props();
   const user = $derived(data?.user);
@@ -20,15 +21,8 @@
   </a>
   <nav class="navbar navbar-expand-lg sticky-top" aria-label="Principal">
     <div class="container-fluid">
-      <a class="navbar-brand" href="/">
-        <img
-          src="/assets/Logo.webp"
-          alt="Dental Clinic"
-          width="98"
-          height="40"
-          decoding="async"
-          class="d-inline-block align-text-top"
-        />
+      <a class="navbar-brand" href="/" aria-label="Dental Clinic, inicio">
+        <BrandLogo variant="full" decorative={true} />
       </a>
       <button
         class="navbar-toggler"
@@ -326,14 +320,7 @@
   <div class="container py-0 px-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap">
       <div class="footer-logo">
-        <img
-          src="/assets/Logotipo.webp"
-          alt="Dental Clinic"
-          width="60"
-          height="44"
-          class="footer-logo-img"
-          loading="lazy"
-        />
+        <BrandLogo variant="full" label="Dental Clinic" />
       </div>
       <div class="footer-text">
         <span
