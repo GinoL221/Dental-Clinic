@@ -1,5 +1,13 @@
 import { error, redirect } from "@sveltejs/kit";
-import { apiFetch, getAuthHeaders } from "../../../../lib/api.js";
+import {
+  apiFetch,
+  getAuthHeaders,
+  isUncertainBackendError,
+} from "../../../../lib/api.js";
+import {
+  handleLoaderError,
+  resolveMutationError,
+} from "../../../../lib/serverErrors.js";
 import { requireSession } from "../../../../lib/sessionGuard.js";
 import {
   usefulErrorMessage,
@@ -17,15 +25,23 @@ export async function load({ params, locals, url }) {
     throw error(400, "Identificador de turno inválido.");
   }
 
-  const [appointment, patients, dentists] = await Promise.all([
-    apiFetch(`/api/appointments/${appointmentId}`, {
-      headers: getAuthHeaders(token),
-    }),
-    apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
-    apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
-  ]);
+  try {
+    const [appointment, patients, dentists] = await Promise.all([
+      apiFetch(`/api/appointments/${appointmentId}`, {
+        headers: getAuthHeaders(token),
+      }),
+      apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
+      apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
+    ]);
 
-  return { appointment, patients, dentists };
+    return { appointment, patients, dentists };
+  } catch (err) {
+    handleLoaderError(err, {
+      notFoundMessage: "Turno no encontrado.",
+      forbiddenMessage: "No tenés permisos para editar este turno.",
+      fallbackMessage: "No pudimos cargar los datos del turno.",
+    });
+  }
 }
 
 /** @type {import('./$types').Actions} */
@@ -117,12 +133,16 @@ export const actions = {
           });
         } catch (statusError) {
           const statusErr = /** @type {any} */ (statusError);
-          const detail = usefulErrorMessage(statusErr.message)
-            ? statusErr.message
-            : "un error inesperado del servidor";
+          const errorMessage = isUncertainBackendError(statusErr)
+            ? "Los datos del turno se actualizaron, pero no pudimos confirmar si el cambio de estado se aplicó. Revisá la lista de turnos antes de volver a intentarlo."
+            : `Los datos del turno se actualizaron, pero no se pudo cambiar el estado: ${
+                usefulErrorMessage(statusErr.message, statusErr)
+                  ? statusErr.message
+                  : "un error inesperado del servidor"
+              }`;
           return {
             success: false,
-            error: `Los datos del turno se actualizaron, pero no se pudo cambiar el estado: ${detail}`,
+            error: errorMessage,
             oldData: {
               patientId,
               dentistId,
@@ -149,9 +169,12 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.",
+                fallbackMessage:
+                  "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              }),
             }),
         oldData: {
           patientId,

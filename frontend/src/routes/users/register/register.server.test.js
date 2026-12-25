@@ -2,10 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { load, actions } from "./+page.server.js";
 import * as api from "../../../lib/api.js";
 
-vi.mock("../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Register Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -147,7 +153,9 @@ describe("Register Route Server Actions & Loader", () => {
       expect(result).toEqual({
         success: false,
         errors: {
-          general: { msg: "Error al registrar usuario" },
+          general: {
+            msg: "No pudimos confirmar si la cuenta se registró. Probá iniciar sesión o verificá antes de volver a registrarte.",
+          },
         },
         oldData: {
           firstName: "Jane",

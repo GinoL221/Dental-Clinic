@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireSession } from "../../lib/sessionGuard.js";
-import { usefulErrorMessage } from "../../lib/utils/formatters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
@@ -45,12 +45,14 @@ export const actions = {
       });
       return { success: true };
     } catch (error) {
-      const err = /** @type {any} */ (error);
       return {
         success: false,
-        error: usefulErrorMessage(err.message)
-          ? err.message
-          : "No se puede eliminar el paciente porque tiene turnos asociados o error del servidor.",
+        error: resolveMutationError(error, {
+          uncertainMessage:
+            "No pudimos confirmar si el paciente se eliminó. Recargá la lista para comprobar su estado antes de volver a intentarlo.",
+          fallbackMessage:
+            "No se puede eliminar el paciente porque tiene turnos asociados.",
+        }),
       };
     }
   },

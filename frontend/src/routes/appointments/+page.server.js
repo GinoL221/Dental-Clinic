@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireSession } from "../../lib/sessionGuard.js";
-import { usefulErrorMessage } from "../../lib/utils/formatters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
@@ -20,20 +20,38 @@ export async function load({ locals, url }) {
       : [];
 
   try {
+    let auxiliaryFailed = false;
     const [res, patients, dentists] = await Promise.all([
       apiFetch("/api/appointments/search", { headers: getAuthHeaders(token) }),
       isPatient
         ? Promise.resolve(selfPatient)
         : apiFetch("/api/patients", { headers: getAuthHeaders(token) }).catch(
-            () => [],
+            () => {
+              auxiliaryFailed = true;
+              return [];
+            },
           ),
       apiFetch("/api/dentists", { headers: getAuthHeaders(token) }).catch(
-        () => [],
+        () => {
+          auxiliaryFailed = true;
+          return [];
+        },
       ),
     ]);
 
     const appointments = Array.isArray(res) ? res : res?.content || [];
-    return { appointments, patients, dentists, user };
+    return {
+      appointments,
+      patients,
+      dentists,
+      user,
+      ...(auxiliaryFailed
+        ? {
+            partialWarning:
+              "Algunos nombres de pacientes u odontólogos no pudieron cargarse en este momento.",
+          }
+        : {}),
+    };
   } catch {
     return {
       appointments: [],
@@ -69,12 +87,13 @@ export const actions = {
       });
       return { success: true };
     } catch (error) {
-      const err = /** @type {any} */ (error);
       return {
         success: false,
-        error: usefulErrorMessage(err?.message)
-          ? err.message
-          : "Error al eliminar el turno.",
+        error: resolveMutationError(error, {
+          uncertainMessage:
+            "No pudimos confirmar si el turno se eliminó. Recargá la lista para comprobar su estado antes de volver a intentarlo.",
+          fallbackMessage: "Error al eliminar el turno.",
+        }),
       };
     }
   },

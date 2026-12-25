@@ -28,10 +28,14 @@
     pendingDelete = { form: event.currentTarget, name };
   }
 
+  let deleting = false;
+
   function confirmDelete() {
+    if (deleting) return;
     const pending = pendingDelete;
-    pendingDelete = null;
-    if (pending) pending.form.submit();
+    if (!pending) return;
+    deleting = true;
+    pending.form.submit();
   }
 
   function getPatientName(/** @type {any} */ patientId) {
@@ -83,7 +87,21 @@
       />
 
       {#if data.error}
-        <div class="alert alert-danger">{data.error}</div>
+        <div
+          class="alert alert-danger d-flex align-items-center justify-content-between flex-wrap gap-2"
+          role="alert"
+        >
+          <span>{data.error}</span>
+          <a href="/appointments" class="btn btn-sm btn-outline-danger">
+            Reintentar
+          </a>
+        </div>
+      {/if}
+
+      {#if data.partialWarning}
+        <div class="alert alert-warning" role="status">
+          {data.partialWarning}
+        </div>
       {/if}
 
       {#if form?.error}
@@ -202,6 +220,7 @@
 
 <ConfirmDialog
   open={!!pendingDelete}
+  busy={deleting}
   title="Eliminar turno"
   message={pendingDelete
     ? `¿Querés eliminar ${pendingDelete.name}? Esta acción no se puede deshacer.`

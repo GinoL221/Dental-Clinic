@@ -217,6 +217,11 @@
       Especialidades
     </h2>
 
+    {#if data.specialtiesWarning}
+      <div class="alert alert-warning" role="status">
+        {data.specialtiesWarning}
+      </div>
+    {/if}
     {#if form?.specialtySuccess}
       <div class="alert alert-success" role="status">
         {form.specialtySuccess}

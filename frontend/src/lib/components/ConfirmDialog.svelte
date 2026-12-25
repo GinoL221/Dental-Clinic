@@ -19,6 +19,8 @@
   export let confirmLabel = "Confirmar";
   /** @type {string} */
   export let cancelLabel = "Cancelar";
+  /** @type {boolean} */
+  export let busy = false;
 
   /** @type {HTMLButtonElement | null} */
   let cancelButton = null;
@@ -59,6 +61,7 @@
   });
 
   function cancel() {
+    if (busy) return;
     dispatch("cancel");
   }
 
@@ -123,12 +126,16 @@
         type="button"
         bind:this={cancelButton}
         class="btn btn-sm btn-outline-primary"
+        disabled={busy}
         on:click={cancel}>{cancelLabel}</button
       >
       <button
         type="button"
         class="btn btn-sm btn-danger"
-        on:click={() => dispatch("confirm")}>{confirmLabel}</button
+        disabled={busy}
+        on:click={() => {
+          if (!busy) dispatch("confirm");
+        }}>{confirmLabel}</button
       >
     </div>
   </div>

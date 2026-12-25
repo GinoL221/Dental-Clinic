@@ -25,6 +25,11 @@
       <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
       Cuenta creada correctamente. Ya podés iniciar sesión.
     </div>
+  {:else if page.url.searchParams.get("passwordChanged") === "true" && !form?.errors?.general?.msg}
+    <div class="alert alert-success mb-3" role="status">
+      <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+      Contraseña actualizada correctamente. Iniciá sesión con tu nueva clave.
+    </div>
   {/if}
 
   <form

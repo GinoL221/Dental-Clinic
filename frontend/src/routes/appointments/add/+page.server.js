@@ -1,21 +1,31 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
+import {
+  handleLoaderError,
+  resolveMutationError,
+} from "../../../lib/serverErrors.js";
 import { requireSession } from "../../../lib/sessionGuard.js";
-import { usefulErrorMessage } from "../../../lib/utils/formatters.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
   const isPatient = user.role === "PATIENT";
 
-  const [patients, dentists] = await Promise.all([
-    isPatient
-      ? Promise.resolve([])
-      : apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
-    apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
-  ]);
+  try {
+    const [patients, dentists] = await Promise.all([
+      isPatient
+        ? Promise.resolve([])
+        : apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
+      apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
+    ]);
 
-  return { patients, dentists, isPatient, user };
+    return { patients, dentists, isPatient, user };
+  } catch (err) {
+    handleLoaderError(err, {
+      forbiddenMessage: "No tenés permisos para programar turnos.",
+      fallbackMessage: "No pudimos cargar los datos para programar el turno.",
+    });
+  }
 }
 
 /** @type {import('./$types').Actions} */
@@ -73,9 +83,12 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+                fallbackMessage:
+                  "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              }),
             }),
         oldData: {
           patientId,

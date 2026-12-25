@@ -1,6 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch } from "../../../lib/api.js";
 import { getBffAuthHeaders } from "../../../lib/bffHeaders.js";
+import { resolveMutationError } from "../../../lib/serverErrors.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -86,11 +87,11 @@ export const actions = {
         throw error;
       }
 
-      const raw = typeof err?.message === "string" ? err.message.trim() : "";
-      const errorMessage =
-        raw && !raw.startsWith("HTTP error!")
-          ? raw
-          : "Error al registrar usuario";
+      const errorMessage = resolveMutationError(err, {
+        uncertainMessage:
+          "No pudimos confirmar si la cuenta se registró. Probá iniciar sesión o verificá antes de volver a registrarte.",
+        fallbackMessage: "Error al registrar usuario",
+      });
 
       return {
         success: false,

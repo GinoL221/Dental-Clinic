@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../lib/api.js";
 import { createMockEvent } from "../../test/mockFactory.js";
 
-vi.mock("../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Dentists Route Server Loader & Actions", () => {
   beforeEach(() => {

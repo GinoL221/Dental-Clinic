@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../../lib/api.js";
 import { createMockEvent } from "../../../test/mockFactory.js";
 
-vi.mock("../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Dentist Add Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -148,6 +154,18 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
       const fallbackResult = await actions.default(event);
       expect(fallbackResult).toEqual({
+        success: false,
+        error:
+          "No pudimos confirmar si el odontólogo se guardó. Revisá la lista de odontólogos antes de reintentar; si dejaste la contraseña vacía, verificá el alta porque la clave temporal solo se muestra una vez.",
+        oldData: expect.any(Object),
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 409"), { status: 409 }),
+      );
+
+      const conflictResult = await actions.default(event);
+      expect(conflictResult).toEqual({
         success: false,
         error: "Ya existe un odontólogo con esa matrícula o email.",
         oldData: expect.any(Object),

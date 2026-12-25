@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
+import { resolveMutationError } from "../../../lib/serverErrors.js";
 import { requireSession } from "../../../lib/sessionGuard.js";
-import { usefulErrorMessage } from "../../../lib/utils/formatters.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -74,9 +74,12 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Ya existe un odontólogo con esa matrícula o email.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si el odontólogo se guardó. Revisá la lista de odontólogos antes de reintentar; si dejaste la contraseña vacía, verificá el alta porque la clave temporal solo se muestra una vez.",
+                fallbackMessage:
+                  "Ya existe un odontólogo con esa matrícula o email.",
+              }),
             }),
         oldData: {
           firstName,

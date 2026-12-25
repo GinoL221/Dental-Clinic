@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../lib/api.js";
 import { createMockEvent } from "../../test/mockFactory.js";
 
-vi.mock("../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Patients Route Server Loader & Actions", () => {
   beforeEach(() => {
@@ -107,7 +113,7 @@ describe("Patients Route Server Loader & Actions", () => {
       expect(result).toEqual({
         success: false,
         error:
-          "No se puede eliminar el paciente porque tiene turnos asociados o error del servidor.",
+          "No se puede eliminar el paciente porque tiene turnos asociados.",
       });
     });
 
@@ -143,7 +149,7 @@ describe("Patients Route Server Loader & Actions", () => {
       expect(fallbackResult).toEqual({
         success: false,
         error:
-          "No se puede eliminar el paciente porque tiene turnos asociados o error del servidor.",
+          "No pudimos confirmar si el paciente se eliminó. Recargá la lista para comprobar su estado antes de volver a intentarlo.",
       });
     });
   });

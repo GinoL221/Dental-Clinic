@@ -1,17 +1,27 @@
 import { error, redirect } from "@sveltejs/kit";
-import { apiFetch, getAuthHeaders } from "../../../../lib/api.js";
+import {
+  apiFetch,
+  getAuthHeaders,
+  isUncertainBackendError,
+} from "../../../../lib/api.js";
+import {
+  handleLoaderError,
+  resolveMutationError,
+} from "../../../../lib/serverErrors.js";
 import { requireSession } from "../../../../lib/sessionGuard.js";
-import { usefulErrorMessage } from "../../../../lib/utils/formatters.js";
 import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /**
  * Resolves a safe user-facing error message for specialty actions.
- * @param {unknown} error
+ * @param {unknown} err
+ * @param {string} uncertainMessage
  * @param {string} fallback
  */
-function specialtyErrorFrom(error, fallback) {
-  const err = /** @type {any} */ (error);
-  return usefulErrorMessage(err?.message) ? err.message : fallback;
+function specialtyErrorFrom(err, uncertainMessage, fallback) {
+  return resolveMutationError(err, {
+    uncertainMessage,
+    fallbackMessage: fallback,
+  });
 }
 
 /** @type {import('./$types').PageServerLoad} */
@@ -24,16 +34,34 @@ export async function load({ params, locals, url }) {
   }
 
   const headers = getAuthHeaders(token);
-  const [dentist, specialties] = await Promise.all([
-    apiFetch(`/api/dentists/${dentistId}`, { headers }),
-    apiFetch("/api/specialties", { headers }).catch(() => []),
-  ]);
+  let specialtiesFailed = false;
+  try {
+    const [dentist, specialties] = await Promise.all([
+      apiFetch(`/api/dentists/${dentistId}`, { headers }),
+      apiFetch("/api/specialties", { headers }).catch(() => {
+        specialtiesFailed = true;
+        return [];
+      }),
+    ]);
 
-  return {
-    dentist,
-    specialties: Array.isArray(specialties) ? specialties : [],
-    user: locals.user,
-  };
+    return {
+      dentist,
+      specialties: Array.isArray(specialties) ? specialties : [],
+      user: locals.user,
+      ...(specialtiesFailed
+        ? {
+            specialtiesWarning:
+              "No pudimos cargar el catálogo de especialidades en este momento.",
+          }
+        : {}),
+    };
+  } catch (err) {
+    handleLoaderError(err, {
+      notFoundMessage: "Odontólogo no encontrado.",
+      forbiddenMessage: "No tenés permisos para editar este odontólogo.",
+      fallbackMessage: "No pudimos cargar los datos del odontólogo.",
+    });
+  }
 }
 
 /** @type {import('./$types').Actions} */
@@ -89,9 +117,11 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Error al actualizar el odontólogo.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si los cambios del odontólogo se guardaron. Revisá la lista de odontólogos antes de volver a intentarlo.",
+                fallbackMessage: "Error al actualizar el odontólogo.",
+              }),
             }),
         oldData: {
           firstName,
@@ -136,6 +166,7 @@ export const actions = {
       return {
         specialtyError: specialtyErrorFrom(
           error,
+          "No pudimos confirmar si la especialidad quedó asignada. Recargá la página para comprobarlo.",
           "No se pudo asignar la especialidad.",
         ),
       };
@@ -171,6 +202,7 @@ export const actions = {
       return {
         specialtyError: specialtyErrorFrom(
           error,
+          "No pudimos confirmar si la especialidad se quitó. Recargá la página para comprobarlo.",
           "No se pudo quitar la especialidad.",
         ),
       };
@@ -195,8 +227,9 @@ export const actions = {
     }
 
     const headers = getAuthHeaders(locals.authToken);
+    let created;
     try {
-      const created = await apiFetch("/api/specialties", {
+      created = await apiFetch("/api/specialties", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -204,9 +237,19 @@ export const actions = {
         },
         body: JSON.stringify({ name, description }),
       });
+    } catch (error) {
+      return {
+        specialtyError: specialtyErrorFrom(
+          error,
+          "No pudimos confirmar si la especialidad se creó. Recargá la página para comprobarlo antes de volver a intentarlo.",
+          "No se pudo crear la especialidad.",
+        ),
+      };
+    }
 
-      const createdId = parseNumericId(created?.id);
-      if (createdId) {
+    const createdId = parseNumericId(created?.id);
+    if (createdId) {
+      try {
         await apiFetch(
           `/api/specialties/dentists/${dentistId}/specialties/${createdId}`,
           {
@@ -214,15 +257,14 @@ export const actions = {
             headers,
           },
         );
+      } catch (assignError) {
+        return {
+          specialtyError: isUncertainBackendError(assignError)
+            ? "La especialidad se creó, pero no pudimos confirmar si quedó asignada al odontólogo. Recargá la página para comprobarlo."
+            : "La especialidad se creó, pero no se pudo asignar al odontólogo. Podés seleccionarla de la lista.",
+        };
       }
-      return { specialtySuccess: "Especialidad creada y asignada" };
-    } catch (error) {
-      return {
-        specialtyError: specialtyErrorFrom(
-          error,
-          "No se pudo crear la especialidad.",
-        ),
-      };
     }
+    return { specialtySuccess: "Especialidad creada y asignada" };
   },
 };

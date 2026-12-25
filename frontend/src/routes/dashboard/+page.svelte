@@ -117,12 +117,36 @@
     formData.append("status", newStatus);
 
     try {
+      const signal =
+        typeof AbortSignal !== "undefined" &&
+        typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(10_000)
+          : undefined;
       const res = await fetch("?/updateStatus", {
         method: "POST",
         headers: { Accept: "application/json" },
         body: formData,
+        ...(signal ? { signal } : {}),
       });
+      if (
+        res.status === 401 ||
+        (res.redirected && res.url && res.url.includes("/login"))
+      ) {
+        window.location.assign("/login?redirectTo=%2Fdashboard");
+        return;
+      }
+      if (res.status >= 500) {
+        statusError =
+          "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.";
+        return;
+      }
       const result = await res.json().catch(() => null);
+      if (result?.type === "redirect") {
+        window.location.assign(
+          result.location || "/login?redirectTo=%2Fdashboard",
+        );
+        return;
+      }
       const actionData = result?.data
         ? /** @type {any} */ (deserialize(result.data))
         : {};
@@ -141,16 +165,21 @@
           actionData.error || "Error al actualizar el estado del turno";
       }
     } catch {
-      statusError = "Error al actualizar el estado del turno";
+      statusError =
+        "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.";
     } finally {
       loading = false;
     }
   }
 
   async function handleRefresh() {
+    if (loading) return;
     loading = true;
     try {
       await invalidateAll();
+    } catch {
+      statusError =
+        "No pudimos actualizar los datos del dashboard. Intentá nuevamente.";
     } finally {
       loading = false;
     }
@@ -168,9 +197,15 @@
     };
     currentDateString = now.toLocaleDateString("es-ES", options);
 
-    await loadUPlot();
-    ensureResizeHandler();
-    renderCharts();
+    try {
+      await loadUPlot();
+      ensureResizeHandler();
+      renderCharts();
+    } catch {
+      statusError =
+        statusError ||
+        "No pudimos cargar la librería de gráficos. Recargá la página para reintentar.";
+    }
   });
 
   function ensureResizeHandler() {
@@ -319,9 +354,10 @@
               type="button"
               on:click={handleRefresh}
               class="btn btn-sm btn-outline-primary"
+              disabled={loading}
             >
               <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-              Refrescar
+              {loading ? "Actualizando..." : "Refrescar"}
             </button>
             <button
               type="button"
@@ -342,6 +378,13 @@
       <div id="status-error" class="alert alert-danger mb-3" role="alert">
         <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
         <span>{statusError}</span>
+      </div>
+    {/if}
+
+    {#if data.partialWarning}
+      <div class="alert alert-warning mb-3" role="status">
+        <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
+        <span>{data.partialWarning}</span>
       </div>
     {/if}
     {#if statusSuccess}
@@ -707,6 +750,7 @@
 
 <ConfirmDialog
   open={!!pendingStatusChange}
+  busy={loading}
   title="Cambiar estado del turno"
   message={pendingStatusChange
     ? `¿Marcar el turno de ${pendingStatusChange.patientName} como «${pendingStatusChange.label}»?`

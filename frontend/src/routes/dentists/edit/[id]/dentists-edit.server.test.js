@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../../../lib/api.js";
 import { createMockEvent } from "../../../../test/mockFactory.js";
 
-vi.mock("../../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Dentist Edit Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -146,7 +152,8 @@ describe("Dentist Edit Route Server Actions & Loader", () => {
       const fallbackResult = await actions.update(event);
       expect(fallbackResult).toEqual({
         success: false,
-        error: "Error al actualizar el odontólogo.",
+        error:
+          "No pudimos confirmar si los cambios del odontólogo se guardaron. Revisá la lista de odontólogos antes de volver a intentarlo.",
         oldData: expect.any(Object),
       });
     });
@@ -282,6 +289,42 @@ describe("Dentist Edit Route Server Actions & Loader", () => {
           headers: { Authorization: "Bearer mock-token" },
         },
       );
+    });
+
+    it("createSpecialty reports partial success when specialty creation succeeds but assignment hits 503", async () => {
+      const formData = new URLSearchParams();
+      formData.append("name", "Endodoncia");
+      formData.append("description", "");
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce({ id: 77, name: "Endodoncia", description: "" })
+        .mockRejectedValueOnce(
+          Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+        );
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        request,
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+
+      const result = /** @type {any} */ (await actions.createSpecialty(event));
+      expect(result.specialtyError).toContain("La especialidad se creó");
+      expect(result.specialtyError).toContain("no pudimos confirmar");
+    });
+
+    it("throws SvelteKit 503 HttpError when load() hits a backend outage", async () => {
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+      );
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+
+      await expect(load(event)).rejects.toMatchObject({ status: 503 });
     });
   });
 });

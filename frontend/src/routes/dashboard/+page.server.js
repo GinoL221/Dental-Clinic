@@ -1,5 +1,6 @@
 import { redirect, error } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireSession } from "../../lib/sessionGuard.js";
 import { parseDashboardFilters } from "../../lib/validation/dashboardFilters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
@@ -47,9 +48,13 @@ export async function load({ url, locals }) {
   const snapshotUrl = `/api/dashboard/snapshot${parsed.valid ? buildSnapshotQuery(parsed.applied) : ""}`;
 
   try {
+    let dentistsFailed = false;
     const [snapshot, dentists] = await Promise.all([
       apiFetch(snapshotUrl, { headers }),
-      apiFetch("/api/dentists", { headers }).catch(() => []),
+      apiFetch("/api/dentists", { headers }).catch(() => {
+        dentistsFailed = true;
+        return [];
+      }),
     ]);
 
     return {
@@ -57,6 +62,12 @@ export async function load({ url, locals }) {
       snapshot,
       dentists,
       filters,
+      ...(dentistsFailed
+        ? {
+            partialWarning:
+              "No pudimos cargar el listado de odontólogos para el filtro.",
+          }
+        : {}),
       ...(parsed.valid ? {} : { filterError: parsed.error }),
     };
   } catch {
@@ -103,10 +114,13 @@ export const actions = {
       });
       return { success: true };
     } catch (err) {
-      const errorCast = /** @type {any} */ (err);
       return {
         success: false,
-        error: errorCast.message || "Error al actualizar estado",
+        error: resolveMutationError(err, {
+          uncertainMessage:
+            "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.",
+          fallbackMessage: "Error al actualizar el estado del turno.",
+        }),
       };
     }
   },
