@@ -26,6 +26,20 @@
   $: filterError = data.filterError;
   $: statusBreakdown = snapshot?.statusBreakdown || [];
   $: dentistBreakdown = snapshot?.dentistBreakdown || [];
+  $: monthlyStats = snapshot?.monthlyStats || [];
+  $: upcomingAppointments = snapshot?.upcomingAppointments || [];
+  $: hasActiveFilters = Boolean(
+    filters.from || filters.to || filters.dentistId,
+  );
+  $: monthlyChartSummary = monthlyStats.length
+    ? `Turnos por mes: ${monthlyStats.map((/** @type {any} */ m) => `${m.monthName} ${m.appointmentCount}`).join(", ")}.`
+    : "Turnos por mes: sin datos disponibles.";
+  $: statusChartSummary = statusBreakdown.length
+    ? `Turnos por estado: ${statusBreakdown.map((/** @type {any} */ s) => `${getStatusLabel(s.status)} ${s.count}`).join(", ")}.`
+    : "Turnos por estado: sin datos disponibles.";
+  $: dentistChartSummary = dentistBreakdown.length
+    ? `Turnos por odontólogo: ${dentistBreakdown.map((/** @type {any} */ d) => `${d.dentistName} ${d.count}`).join(", ")}.`
+    : "Turnos por odontólogo: sin datos disponibles.";
 
   /** @type {HTMLElement} */
   let chartContainer;
@@ -41,6 +55,9 @@
   let dentistChart;
   /** @type {(() => void) | null} */
   let resizeHandler;
+  /** @type {number | null} */
+  let resizeRaf = null;
+  let uPlotReady = false;
   let currentDateString = "";
 
   /** Loading flag for the dashboard's own client-side refetch flows
@@ -58,9 +75,9 @@
 
   /** @type {Record<string, string>} */
   const STATUS_ACTION_LABELS = {
-    IN_PROGRESS: "Marcar en progreso",
+    IN_PROGRESS: "Marcar en curso",
     COMPLETED: "Marcar completada",
-    CANCELLED: "Cancelar",
+    CANCELLED: "Cancelar turno",
   };
 
   /**
@@ -195,12 +212,12 @@
       month: "long",
       day: "numeric",
     };
-    currentDateString = now.toLocaleDateString("es-ES", options);
+    currentDateString = now.toLocaleDateString("es-AR", options);
 
     try {
       await loadUPlot();
       ensureResizeHandler();
-      renderCharts();
+      uPlotReady = true;
     } catch {
       statusError =
         statusError ||
@@ -211,32 +228,32 @@
   function ensureResizeHandler() {
     if (resizeHandler) return;
     resizeHandler = () => {
-      if (chart && chartContainer) {
-        chart.setSize({
-          width: chartContainer.clientWidth || 600,
-          height: 350,
-        });
+      if (resizeRaf !== null) {
+        cancelAnimationFrame(resizeRaf);
       }
-      if (statusChart && statusChartContainer) {
-        statusChart.setSize({
-          width: statusChartContainer.clientWidth || 600,
-          height: 350,
-        });
-      }
-      if (dentistChart && dentistChartContainer) {
-        dentistChart.setSize({
-          width: dentistChartContainer.clientWidth || 600,
-          height: 350,
-        });
-      }
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (chart && chartContainer) {
+          chart.setSize({
+            width: chartContainer.clientWidth || 600,
+            height: 350,
+          });
+        }
+        if (statusChart && statusChartContainer) {
+          statusChart.setSize({
+            width: statusChartContainer.clientWidth || 600,
+            height: 350,
+          });
+        }
+        if (dentistChart && dentistChartContainer) {
+          dentistChart.setSize({
+            width: dentistChartContainer.clientWidth || 600,
+            height: 350,
+          });
+        }
+      });
     };
     window.addEventListener("resize", resizeHandler);
-  }
-
-  function renderCharts() {
-    renderMonthlyChart();
-    renderStatusChart();
-    renderDentistChart();
   }
 
   function renderMonthlyChart() {
@@ -288,15 +305,19 @@
     }
   }
 
-  // Re-render every chart whenever the (possibly filtered) snapshot changes.
-  $: if (snapshot && chartContainer) renderMonthlyChart();
-  $: if (snapshot && statusChartContainer) renderStatusChart();
-  $: if (snapshot && dentistChartContainer) renderDentistChart();
+  // Re-render every chart once uPlot is loaded and whenever the snapshot changes.
+  $: if (uPlotReady && snapshot && chartContainer) renderMonthlyChart();
+  $: if (uPlotReady && snapshot && statusChartContainer) renderStatusChart();
+  $: if (uPlotReady && snapshot && dentistChartContainer) renderDentistChart();
 
   onDestroy(() => {
     if (successTimer) {
       clearTimeout(successTimer);
       successTimer = null;
+    }
+    if (resizeRaf !== null) {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = null;
     }
     if (resizeHandler) {
       window.removeEventListener("resize", resizeHandler);
@@ -326,7 +347,7 @@
 </script>
 
 <svelte:head>
-  <title>Dashboard - Clínica Dental</title>
+  <title>Dashboard | Dental Clinic</title>
   <link rel="stylesheet" href="/css/lib/uPlot.min.css" />
 </svelte:head>
 
@@ -466,16 +487,25 @@
           <a href="/dashboard" class="btn btn-sm btn-outline-primary">Limpiar</a
           >
         </div>
+        {#if hasActiveFilters}
+          <span class="dashboard-filter-active" role="status">
+            <i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>
+            Filtros activos
+          </span>
+        {/if}
       </form>
     </search>
 
     <!-- Tarjetas de Estadísticas -->
+    <h2 class="visually-hidden">Resumen de métricas</h2>
     <div class="row mb-4" id="stats-cards">
       <div class="col-lg-3 col-md-6 mb-4">
         <div class="card stat-card stat-card-total">
           <div class="card-body d-flex align-items-center">
             <div class="flex-grow-1">
-              <h4 class="mb-0">{snapshot.totalAppointments || 0}</h4>
+              <p class="stat-card-value h4 mb-0">
+                {snapshot.totalAppointments || 0}
+              </p>
               <p class="mb-0">Total turnos</p>
             </div>
             <div class="ms-3">
@@ -492,7 +522,9 @@
         <div class="card stat-card stat-card-dentists">
           <div class="card-body d-flex align-items-center">
             <div class="flex-grow-1">
-              <h4 class="mb-0">{snapshot.totalDentists || 0}</h4>
+              <p class="stat-card-value h4 mb-0">
+                {snapshot.totalDentists || 0}
+              </p>
               <p class="mb-0">Odontólogos</p>
             </div>
             <div class="ms-3">
@@ -509,7 +541,9 @@
         <div class="card stat-card stat-card-patients">
           <div class="card-body d-flex align-items-center">
             <div class="flex-grow-1">
-              <h4 class="mb-0">{snapshot.totalPatients || 0}</h4>
+              <p class="stat-card-value h4 mb-0">
+                {snapshot.totalPatients || 0}
+              </p>
               <p class="mb-0">Pacientes</p>
             </div>
             <div class="ms-3">
@@ -524,7 +558,9 @@
         <div class="card stat-card stat-card-today">
           <div class="card-body d-flex align-items-center">
             <div class="flex-grow-1">
-              <h4 class="mb-0">{snapshot.todayAppointments || 0}</h4>
+              <p class="stat-card-value h4 mb-0">
+                {snapshot.todayAppointments || 0}
+              </p>
               <p class="mb-0">Turnos hoy</p>
             </div>
             <div class="ms-3">
@@ -557,7 +593,28 @@
               bind:this={chartContainer}
               id="appointmentsChart"
               class="chart-container"
+              role="img"
+              aria-label={monthlyChartSummary}
             ></div>
+            {#if monthlyStats.length > 0}
+              <table class="visually-hidden">
+                <caption>Turnos por mes</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Mes</th>
+                    <th scope="col">Cantidad de turnos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each monthlyStats as item (item.monthName)}
+                    <tr>
+                      <td>{item.monthName}</td>
+                      <td>{item.appointmentCount}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
           </div>
         </div>
       </div>
@@ -565,7 +622,9 @@
       <!-- Próximos Turnos -->
       <div class="col-lg-4 mb-4">
         <div class="card dashboard-card">
-          <div class="card-header dashboard-card-header">
+          <div
+            class="card-header dashboard-card-header d-flex justify-content-between align-items-center gap-2"
+          >
             <h2 class="card-title mb-0">
               <i
                 class="bi bi-clock dashboard-icon-primary me-2"
@@ -573,6 +632,11 @@
               ></i>
               Próximos turnos
             </h2>
+            {#if upcomingAppointments.length > 0}
+              <span class="badge status-neutral upcoming-count">
+                {upcomingAppointments.length}
+              </span>
+            {/if}
           </div>
           <div class="card-body p-0">
             <div
@@ -689,7 +753,28 @@
               bind:this={statusChartContainer}
               id="statusChart"
               class="chart-container {statusBreakdown.length ? '' : 'd-none'}"
+              role="img"
+              aria-label={statusChartSummary}
             ></div>
+            {#if statusBreakdown.length > 0}
+              <table class="visually-hidden">
+                <caption>Turnos por estado</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Cantidad de turnos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each statusBreakdown as item (item.status)}
+                    <tr>
+                      <td>{getStatusLabel(item.status)}</td>
+                      <td>{item.count}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
             {#if !statusBreakdown.length}
               <div class="chart-empty" id="statusChart-empty">
                 <i
@@ -721,7 +806,28 @@
               bind:this={dentistChartContainer}
               id="dentistChart"
               class="chart-container {dentistBreakdown.length ? '' : 'd-none'}"
+              role="img"
+              aria-label={dentistChartSummary}
             ></div>
+            {#if dentistBreakdown.length > 0}
+              <table class="visually-hidden">
+                <caption>Turnos por odontólogo</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Odontólogo</th>
+                    <th scope="col">Cantidad de turnos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each dentistBreakdown as item (item.dentistName)}
+                    <tr>
+                      <td>{item.dentistName}</td>
+                      <td>{item.count}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
             {#if !dentistBreakdown.length}
               <div class="chart-empty" id="dentistChart-empty">
                 <i
@@ -751,11 +857,18 @@
 <ConfirmDialog
   open={!!pendingStatusChange}
   busy={loading}
-  title="Cambiar estado del turno"
+  variant={pendingStatusChange?.status === "CANCELLED" ? "danger" : "primary"}
+  title={pendingStatusChange?.status === "CANCELLED"
+    ? "Cancelar turno"
+    : "Cambiar estado del turno"}
   message={pendingStatusChange
-    ? `¿Marcar el turno de ${pendingStatusChange.patientName} como «${pendingStatusChange.label}»?`
+    ? pendingStatusChange.status === "CANCELLED"
+      ? `¿Cancelar el turno de ${pendingStatusChange.patientName}? Esta acción no se puede deshacer.`
+      : `¿Cambiar el estado del turno de ${pendingStatusChange.patientName} a «${getStatusLabel(pendingStatusChange.status)}»?`
     : ""}
-  confirmLabel="Confirmar"
+  confirmLabel={pendingStatusChange?.status === "CANCELLED"
+    ? "Sí, cancelar"
+    : "Confirmar"}
   cancelLabel="Cancelar"
   on:confirm={confirmStatusChange}
   on:cancel={() => (pendingStatusChange = null)}

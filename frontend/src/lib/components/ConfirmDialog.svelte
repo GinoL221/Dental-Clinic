@@ -21,6 +21,8 @@
   export let cancelLabel = "Cancelar";
   /** @type {boolean} */
   export let busy = false;
+  /** @type {"danger" | "primary"} */
+  export let variant = "danger";
 
   /** @type {HTMLButtonElement | null} */
   let cancelButton = null;
@@ -131,7 +133,9 @@
       >
       <button
         type="button"
-        class="btn btn-sm btn-danger"
+        class="btn btn-sm {variant === 'primary'
+          ? 'btn-primary'
+          : 'btn-danger'}"
         disabled={busy}
         on:click={() => {
           if (!busy) dispatch("confirm");
@@ -172,5 +176,16 @@
   .confirm-dialog p {
     color: var(--color-texto-muted);
     margin-bottom: 1.25rem;
+  }
+
+  .confirm-dialog .btn {
+    min-height: 40px;
+    padding: 0.45rem 1rem;
+  }
+
+  @media (pointer: coarse) {
+    .confirm-dialog .btn {
+      min-height: 44px;
+    }
   }
 </style>

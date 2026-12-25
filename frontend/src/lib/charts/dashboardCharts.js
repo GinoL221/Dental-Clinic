@@ -156,7 +156,8 @@ export function createBarChart(container, labels, values, color) {
 }
 
 /**
- * Creates the monthly appointments line/spline chart.
+ * Creates the monthly appointments line chart (linear segments avoid spline
+ * overshoot below zero on sparse discrete integer counts).
  * @param {HTMLElement} container
  * @param {Array<{ monthName: string, appointmentCount: number }> | undefined} monthlyStats
  * @returns {any}
@@ -195,7 +196,6 @@ export function createMonthlyLineChart(container, monthlyStats) {
             0.14,
             "rgba(74, 144, 226, 0.14)",
           ),
-          paths: uPlot.paths.spline(),
         },
       ],
       axes: [categoryXAxis(labelMap), integerCountYAxis()],

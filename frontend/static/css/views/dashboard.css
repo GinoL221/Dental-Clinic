@@ -162,15 +162,15 @@
 .filter-bar-field .form-select {
   border-radius: 8px;
   min-height: 44px;
-  border-color: var(--color-borde-suave);
+  border-color: var(--color-borde-control);
   background-color: var(--color-fondo-input);
   color: var(--color-texto);
 }
 
 .filter-bar-field .form-control:focus,
 .filter-bar-field .form-select:focus {
-  border-color: var(--color-primario);
-  box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+  border-color: var(--color-primario-dark);
+  box-shadow: var(--ring-focus);
 }
 
 .filter-bar-field .form-control[aria-invalid="true"],
@@ -190,6 +190,23 @@
   justify-content: center;
 }
 
+.dashboard-filter-active {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 50px;
+  background: var(--surface-tint-active);
+  border: 1px solid var(--border-tint-active);
+  color: var(--color-primario-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-height: 36px;
+}
+
+.upcoming-count {
+  font-size: 0.8rem;
+}
+
 /* ================================================================
    Dashboard neutral content cards & headers
    ================================================================ */
@@ -197,7 +214,7 @@
   background-color: var(--color-blanco);
   border: 1px solid var(--color-borde-suave);
   border-radius: 10px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .dashboard-card-header {
