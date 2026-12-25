@@ -238,5 +238,90 @@ describe("Login Route Server Actions & Loader", () => {
         oldData: { email: "admin@dentalclinic.com" },
       });
     });
+
+    it("redirects to a safe internal redirectTo path after login", async () => {
+      const formData = new URLSearchParams();
+      formData.append("email", "patient@dentalclinic.com");
+      formData.append("password", "Secret123!");
+      formData.append("redirectTo", "/appointments?status=SCHEDULED");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const cookies = { set: vi.fn() };
+
+      vi.mocked(api.apiFetch).mockResolvedValue({
+        id: 2,
+        role: "PATIENT",
+        token: "mock-jwt-token",
+      });
+
+      const event = createMockEvent({
+        request,
+        cookies,
+        url: new URL(
+          "http://localhost/login?redirectTo=%2Fappointments%3Fstatus%3DSCHEDULED",
+        ),
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/appointments?status=SCHEDULED",
+      });
+    });
+
+    it("ignores unsafe external redirectTo targets and falls back to role default", async () => {
+      const formData = new URLSearchParams();
+      formData.append("email", "patient@dentalclinic.com");
+      formData.append("password", "Secret123!");
+      formData.append("redirectTo", "//evil.example/steal");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const cookies = { set: vi.fn() };
+
+      vi.mocked(api.apiFetch).mockResolvedValue({
+        id: 2,
+        role: "PATIENT",
+        token: "mock-jwt-token",
+      });
+
+      const event = createMockEvent({
+        request,
+        cookies,
+        url: new URL(
+          "http://localhost/login?redirectTo=%2F%2Fevil.example%2Fsteal",
+        ),
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/",
+      });
+    });
+
+    it("does not redirect non-ADMIN users to /dashboard even when requested in redirectTo", async () => {
+      const formData = new URLSearchParams();
+      formData.append("email", "patient@dentalclinic.com");
+      formData.append("password", "Secret123!");
+      formData.append("redirectTo", "/dashboard");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const cookies = { set: vi.fn() };
+
+      vi.mocked(api.apiFetch).mockResolvedValue({
+        id: 2,
+        role: "PATIENT",
+        token: "mock-jwt-token",
+      });
+
+      const event = createMockEvent({
+        request,
+        cookies,
+        url: new URL("http://localhost/login?redirectTo=%2Fdashboard"),
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/",
+      });
+    });
   });
 });

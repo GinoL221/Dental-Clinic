@@ -2,15 +2,14 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "#lib/api.js";
 import { getBffAuthHeaders } from "#lib/bffHeaders.js";
+import { requireSession } from "#lib/sessionGuard.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+export async function load({ locals, url }) {
+  const { user } = requireSession(locals, url);
 
   return {
-    user: locals.user,
+    user,
   };
 }
 

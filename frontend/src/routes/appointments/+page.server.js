@@ -1,25 +1,20 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { requireSession } from "../../lib/sessionGuard.js";
 import { usefulErrorMessage } from "../../lib/utils/formatters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
-
-  const token = locals.authToken;
-  const isPatient = locals.user.role === "PATIENT";
+export async function load({ locals, url }) {
+  const { user, authToken: token } = requireSession(locals, url);
+  const isPatient = user.role === "PATIENT";
   const selfPatient =
-    isPatient &&
-    locals.user.id != null &&
-    (locals.user.firstName || locals.user.lastName)
+    isPatient && user.id != null && (user.firstName || user.lastName)
       ? [
           {
-            id: locals.user.id,
-            firstName: locals.user.firstName || "",
-            lastName: locals.user.lastName || "",
+            id: user.id,
+            firstName: user.firstName || "",
+            lastName: user.lastName || "",
           },
         ]
       : [];
@@ -38,13 +33,13 @@ export async function load({ locals }) {
     ]);
 
     const appointments = Array.isArray(res) ? res : res?.content || [];
-    return { appointments, patients, dentists, user: locals.user };
+    return { appointments, patients, dentists, user };
   } catch {
     return {
       appointments: [],
       patients: [],
       dentists: [],
-      user: locals.user,
+      user,
       error: "Error al cargar turnos",
     };
   }

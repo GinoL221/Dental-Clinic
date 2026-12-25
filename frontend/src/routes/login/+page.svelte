@@ -33,6 +33,11 @@
     method="POST"
     use:enhance={handleEnhance}
   >
+    <input
+      type="hidden"
+      name="redirectTo"
+      value={page.url.searchParams.get("redirectTo") || ""}
+    />
     <div class="mb-3">
       <label for="email" class="form-label">Correo electrónico</label>
       <input

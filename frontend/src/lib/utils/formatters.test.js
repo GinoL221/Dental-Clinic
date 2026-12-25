@@ -176,6 +176,38 @@ describe("formatters", () => {
       expect(usefulErrorMessage(null)).toBe(false);
       expect(usefulErrorMessage(undefined)).toBe(false);
     });
+
+    it("returns false for raw runtime network, timeout, and JSON parse errors", () => {
+      expect(usefulErrorMessage("fetch failed")).toBe(false);
+      expect(usefulErrorMessage("Failed to fetch")).toBe(false);
+      expect(
+        usefulErrorMessage("NetworkError when attempting to fetch resource."),
+      ).toBe(false);
+      expect(usefulErrorMessage("The operation was aborted.")).toBe(false);
+      expect(usefulErrorMessage("This operation was aborted")).toBe(false);
+      expect(usefulErrorMessage("<!DOCTYPE html><html>502</html>")).toBe(false);
+      expect(
+        usefulErrorMessage("The operation was aborted due to timeout"),
+      ).toBe(false);
+      expect(
+        usefulErrorMessage(
+          "Invalid JSON response from /api/appointments: Unexpected end of JSON input",
+        ),
+      ).toBe(false);
+      expect(usefulErrorMessage("Algo interno", { kind: "network" })).toBe(
+        false,
+      );
+      expect(usefulErrorMessage("Algo interno", { kind: "timeout" })).toBe(
+        false,
+      );
+      expect(usefulErrorMessage("Algo interno", { kind: "parse" })).toBe(false);
+      expect(
+        usefulErrorMessage("Internal Server Error", {
+          kind: "http",
+          status: 503,
+        }),
+      ).toBe(false);
+    });
   });
 
   describe("APPOINTMENT_HOURS_HELP", () => {

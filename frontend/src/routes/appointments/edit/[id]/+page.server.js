@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../../lib/api.js";
+import { requireSession } from "../../../../lib/sessionGuard.js";
 import {
   usefulErrorMessage,
   getStatusLabel,
@@ -8,17 +9,14 @@ import { canTransition } from "../../../../lib/utils/statusMachine.js";
 import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ params, locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+export async function load({ params, locals, url }) {
+  const { authToken: token } = requireSession(locals, url);
 
   const appointmentId = parseNumericId(params.id);
   if (!appointmentId) {
     throw error(400, "Identificador de turno inválido.");
   }
 
-  const token = locals.authToken;
   const [appointment, patients, dentists] = await Promise.all([
     apiFetch(`/api/appointments/${appointmentId}`, {
       headers: getAuthHeaders(token),

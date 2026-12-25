@@ -217,6 +217,30 @@
 </nav>
 
 <main class="flex-shrink-0">
+  {#if data?.backendUnavailable && page.status !== 503}
+    <div class="container mt-3 mb-0">
+      <div
+        class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 mb-0"
+        role="alert"
+      >
+        <span>
+          <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+          No pudimos conectar con el servidor. Tu sesión se conserva; intentá recargar
+          en unos segundos.
+        </span>
+        <a
+          href={`${page.url.pathname}${page.url.search}`}
+          class="btn btn-sm btn-outline-dark"
+          onclick={(event) => {
+            event.preventDefault();
+            window.location.reload();
+          }}
+        >
+          Reintentar
+        </a>
+      </div>
+    </div>
+  {/if}
   {@render children()}
 </main>
 

@@ -1,24 +1,21 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { requireSession } from "../../lib/sessionGuard.js";
 import { usefulErrorMessage } from "../../lib/utils/formatters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
-
-  const token = locals.authToken;
+export async function load({ locals, url }) {
+  const { user, authToken: token } = requireSession(locals, url);
   try {
     const patients = await apiFetch("/api/patients", {
       headers: getAuthHeaders(token),
     });
-    return { patients, user: locals.user };
+    return { patients, user };
   } catch {
     return {
       patients: [],
-      user: locals.user,
+      user,
       error: "Error al cargar pacientes",
     };
   }

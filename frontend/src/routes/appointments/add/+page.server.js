@@ -1,15 +1,12 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
+import { requireSession } from "../../../lib/sessionGuard.js";
 import { usefulErrorMessage } from "../../../lib/utils/formatters.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
-
-  const token = locals.authToken;
-  const isPatient = locals.user.role === "PATIENT";
+export async function load({ locals, url }) {
+  const { user, authToken: token } = requireSession(locals, url);
+  const isPatient = user.role === "PATIENT";
 
   const [patients, dentists] = await Promise.all([
     isPatient
@@ -18,7 +15,7 @@ export async function load({ locals }) {
     apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
   ]);
 
-  return { patients, dentists, isPatient, user: locals.user };
+  return { patients, dentists, isPatient, user };
 }
 
 /** @type {import('./$types').Actions} */

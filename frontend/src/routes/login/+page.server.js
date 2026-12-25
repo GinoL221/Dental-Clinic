@@ -2,6 +2,10 @@ import { redirect } from "@sveltejs/kit";
 import { apiFetch } from "../../lib/api.js";
 import { getBffAuthHeaders } from "../../lib/bffHeaders.js";
 import { usefulErrorMessage } from "../../lib/utils/formatters.js";
+import {
+  isAllowedRedirectForRole,
+  sanitizeRedirectTarget,
+} from "../../lib/validation/redirectTo.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -17,6 +21,10 @@ export const actions = {
     const data = await request.formData();
     const email = String(data.get("email") || "");
     const password = String(data.get("password") || "");
+    const rawRedirect = String(
+      data.get("redirectTo") || url.searchParams.get("redirectTo") || "",
+    );
+    const safeRedirect = sanitizeRedirectTarget(rawRedirect);
 
     try {
       const response = await apiFetch("/api/auth/login", {
@@ -39,6 +47,10 @@ export const actions = {
       cookies.set("authToken", token, cookieOptions);
       cookies.set("userRole", role, cookieOptions);
       cookies.set("userEmail", email, cookieOptions);
+
+      if (safeRedirect && isAllowedRedirectForRole(safeRedirect, role)) {
+        throw redirect(303, safeRedirect);
+      }
 
       if (role === "ADMIN") {
         throw redirect(303, "/dashboard");

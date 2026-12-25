@@ -57,4 +57,19 @@ describe("Layout Server Loader", () => {
     expect(result).not.toHaveProperty("authToken");
     expect(JSON.stringify(result)).not.toContain("secret-jwt-token");
   });
+
+  it("should expose backendUnavailable when session verification hit an outage", () => {
+    const event = createMockEvent({
+      locals: {
+        user: null,
+        authToken: null,
+        backendUnavailable: true,
+      },
+    });
+    const result = load(event);
+    expect(result).toEqual({
+      user: null,
+      backendUnavailable: true,
+    });
+  });
 });

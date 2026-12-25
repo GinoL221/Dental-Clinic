@@ -14,6 +14,8 @@ declare global {
       } | null;
       // Server-only JWT. Never returned by a load function or serialized to PageData.
       authToken: string | null;
+      // Set when /api/auth/me fails due to a transient backend outage (cookies preserved).
+      backendUnavailable?: boolean;
     }
     // interface PageData {}
     // interface PageState {}
