@@ -158,4 +158,46 @@ describe("Playwright script/config drift guard", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("disables Playwright traces in CI and disables traces/screenshots on the credential-bearing setup project", () => {
+    const fullstackUrl = pathToFileURL(
+      path.join(frontendDir, "playwright.fullstack.config.js"),
+    ).href;
+    const mockUrl = pathToFileURL(
+      path.join(frontendDir, "playwright.config.js"),
+    ).href;
+    const raw = execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `Promise.all([import(${JSON.stringify(fullstackUrl)}), import(${JSON.stringify(mockUrl)})]).then(([fsMod, mockMod]) => {
+          const fsCfg = fsMod.default;
+          const mockCfg = mockMod.default;
+          const setup = (fsCfg.projects || []).find((p) => p.name === "setup");
+          process.stdout.write(JSON.stringify({
+            fullstackTrace: fsCfg.use?.trace,
+            fullstackVideo: fsCfg.use?.video ?? "off",
+            setupTrace: setup?.use?.trace,
+            setupScreenshot: setup?.use?.screenshot,
+            mockTrace: mockCfg.use?.trace,
+            mockVideo: mockCfg.use?.video ?? "off",
+          }));
+        })`,
+      ],
+      {
+        cwd: frontendDir,
+        encoding: "utf8",
+        env: { ...process.env, CI: "true" },
+      },
+    );
+    expect(JSON.parse(raw)).toEqual({
+      fullstackTrace: "off",
+      fullstackVideo: "off",
+      setupTrace: "off",
+      setupScreenshot: "off",
+      mockTrace: "off",
+      mockVideo: "off",
+    });
+  });
 });

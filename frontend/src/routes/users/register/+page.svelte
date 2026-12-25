@@ -83,15 +83,25 @@
     errorBannerEl?.focus();
   }
 
+  let submitting = false;
+
   /** @param {{ update: () => Promise<void> }} result */
   async function handleSubmitResult({ update }) {
-    await update();
-    await tick();
-    focusErrorBanner();
+    try {
+      await update();
+      await tick();
+      focusErrorBanner();
+    } finally {
+      submitting = false;
+    }
   }
 
   /** @param {{ cancel: () => void }} args */
   function handleSubmit({ cancel }) {
+    if (submitting) {
+      cancel();
+      return;
+    }
     const errors = validateRegisterForm(values);
     fieldErrors = errors;
 
@@ -104,6 +114,7 @@
       return;
     }
 
+    submitting = true;
     return handleSubmitResult;
   }
 </script>
@@ -404,9 +415,14 @@
       />
     </div>
 
-    <button type="submit" class="btn auth-btn-primary w-100 mb-3">
-      <i class="bi bi-person-check me-2" aria-hidden="true"></i>Crear cuenta de
-      paciente
+    <button
+      type="submit"
+      class="btn auth-btn-primary w-100 mb-3"
+      disabled={submitting}
+    >
+      <i class="bi bi-person-check me-2" aria-hidden="true"></i>{submitting
+        ? "Creando cuenta..."
+        : "Crear cuenta de paciente"}
     </button>
   </form>
 

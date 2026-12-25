@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { load } from "./+page.server.js";
+import { load, actions } from "./+page.server.js";
 import * as api from "../../lib/api.js";
 import { createMockEvent } from "../../test/mockFactory.js";
 
-vi.mock("../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Dashboard Route Server Loader", () => {
   beforeEach(() => {
@@ -198,6 +204,70 @@ describe("Dashboard Route Server Loader", () => {
       dentists: [],
       filters: { from: "", to: "", dentistId: "abc" },
       filterError: "El odontólogo seleccionado no es válido",
+    });
+  });
+
+  it("surfaces partialWarning when auxiliary dentists list fails to load", async () => {
+    const mockSnapshot = {
+      totalAppointments: 1,
+      totalDentists: 1,
+      totalPatients: 1,
+      todayAppointments: 0,
+      monthlyStats: [],
+      upcomingAppointments: [],
+      statusBreakdown: [],
+      dentistBreakdown: [],
+    };
+
+    vi.mocked(api.apiFetch).mockImplementation(
+      (/** @type {string} */ endpoint) =>
+        endpoint.includes("/dentists")
+          ? Promise.reject(
+              Object.assign(new Error("HTTP error! status: 503"), {
+                status: 503,
+              }),
+            )
+          : Promise.resolve(mockSnapshot),
+    );
+
+    const event = createMockEvent({
+      url: new URL("http://localhost/dashboard"),
+      locals: {
+        user: { id: 1, email: "admin@clinic.com", role: "ADMIN" },
+        authToken: "mock-token",
+      },
+    });
+    const result = /** @type {any} */ (await load(event));
+    expect(result.partialWarning).toContain("odontólogos");
+  });
+
+  describe("actions.updateStatus", () => {
+    it("returns uncertain-outcome message on 503 instead of leaking raw HTTP status text", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "7");
+      formData.append("status", "CANCELLED");
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 503"), {
+          status: 503,
+          kind: "http",
+        }),
+      );
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: {
+          user: { id: 1, role: "ADMIN" },
+          authToken: "mock-token",
+        },
+      });
+
+      const result = await actions.updateStatus(event);
+      expect(result).toEqual({
+        success: false,
+        error:
+          "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.",
+      });
     });
   });
 });

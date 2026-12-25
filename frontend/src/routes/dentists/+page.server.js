@@ -1,24 +1,21 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
-import { usefulErrorMessage } from "../../lib/utils/formatters.js";
+import { resolveMutationError } from "../../lib/serverErrors.js";
+import { requireSession } from "../../lib/sessionGuard.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
-
-  const token = locals.authToken;
+export async function load({ locals, url }) {
+  const { user, authToken: token } = requireSession(locals, url);
   try {
     const dentists = await apiFetch("/api/dentists", {
       headers: getAuthHeaders(token),
     });
-    return { dentists, user: locals.user };
+    return { dentists, user };
   } catch {
     return {
       dentists: [],
-      user: locals.user,
+      user,
       error: "Error al cargar odontólogos",
     };
   }
@@ -48,12 +45,14 @@ export const actions = {
       });
       return { success: true };
     } catch (error) {
-      const err = /** @type {any} */ (error);
       return {
         success: false,
-        error: usefulErrorMessage(err.message)
-          ? err.message
-          : "No se puede eliminar el odontólogo porque tiene turnos asociados o error del servidor.",
+        error: resolveMutationError(error, {
+          uncertainMessage:
+            "No pudimos confirmar si el odontólogo se eliminó. Recargá la lista para comprobar su estado antes de volver a intentarlo.",
+          fallbackMessage:
+            "No se puede eliminar el odontólogo porque tiene turnos asociados.",
+        }),
       };
     }
   },

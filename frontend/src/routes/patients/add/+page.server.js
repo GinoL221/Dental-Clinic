@@ -1,12 +1,11 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
-import { usefulErrorMessage } from "../../../lib/utils/formatters.js";
+import { resolveMutationError } from "../../../lib/serverErrors.js";
+import { requireSession } from "../../../lib/sessionGuard.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+export async function load({ locals, url }) {
+  requireSession(locals, url);
   return {};
 }
 
@@ -89,9 +88,11 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Ya existe un paciente con ese DNI o email.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si el paciente se guardó. Revisá la lista de pacientes antes de reintentar; si dejaste la contraseña vacía, verificá el alta porque la clave temporal solo se muestra una vez.",
+                fallbackMessage: "Ya existe un paciente con ese DNI o email.",
+              }),
             }),
         oldData: {
           firstName,

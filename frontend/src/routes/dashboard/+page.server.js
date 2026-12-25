@@ -1,5 +1,7 @@
 import { redirect, error } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
+import { resolveMutationError } from "../../lib/serverErrors.js";
+import { requireSession } from "../../lib/sessionGuard.js";
 import { parseDashboardFilters } from "../../lib/validation/dashboardFilters.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
 
@@ -31,26 +33,28 @@ function buildSnapshotQuery(applied) {
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ url, locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+  const { user, authToken } = requireSession(locals, url);
 
-  if (locals.user.role !== "ADMIN") {
+  if (user.role !== "ADMIN") {
     throw error(
       403,
       "No tenés permisos para acceder al dashboard. Solo los administradores pueden ver esta página.",
     );
   }
 
-  const headers = getAuthHeaders(locals.authToken);
+  const headers = getAuthHeaders(authToken);
   const parsed = parseDashboardFilters(url.searchParams);
   const filters = parsed.valid ? parsed.applied : parsed.raw;
   const snapshotUrl = `/api/dashboard/snapshot${parsed.valid ? buildSnapshotQuery(parsed.applied) : ""}`;
 
   try {
+    let dentistsFailed = false;
     const [snapshot, dentists] = await Promise.all([
       apiFetch(snapshotUrl, { headers }),
-      apiFetch("/api/dentists", { headers }).catch(() => []),
+      apiFetch("/api/dentists", { headers }).catch(() => {
+        dentistsFailed = true;
+        return [];
+      }),
     ]);
 
     return {
@@ -58,6 +62,12 @@ export async function load({ url, locals }) {
       snapshot,
       dentists,
       filters,
+      ...(dentistsFailed
+        ? {
+            partialWarning:
+              "No pudimos cargar el listado de odontólogos para el filtro.",
+          }
+        : {}),
       ...(parsed.valid ? {} : { filterError: parsed.error }),
     };
   } catch {
@@ -104,10 +114,13 @@ export const actions = {
       });
       return { success: true };
     } catch (err) {
-      const errorCast = /** @type {any} */ (err);
       return {
         success: false,
-        error: errorCast.message || "Error al actualizar estado",
+        error: resolveMutationError(err, {
+          uncertainMessage:
+            "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.",
+          fallbackMessage: "Error al actualizar el estado del turno.",
+        }),
       };
     }
   },

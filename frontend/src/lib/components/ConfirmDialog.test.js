@@ -99,4 +99,27 @@ describe("ConfirmDialog", () => {
     await fireEvent.keyDown(window, { key: "Tab", shiftKey: false });
     expect(cancelBtn).toHaveFocus();
   });
+
+  it("disables buttons and ignores confirm, cancel, and Escape when busy", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    render(ConfirmDialog, {
+      props: { open: true, busy: true, title: "Procesando", message: "Espere" },
+      events: { confirm: onConfirm, cancel: onCancel },
+    });
+
+    const cancelBtn = screen.getByRole("button", { name: "Cancelar" });
+    const confirmBtn = screen.getByRole("button", { name: "Confirmar" });
+
+    expect(cancelBtn).toBeDisabled();
+    expect(confirmBtn).toBeDisabled();
+
+    await user.click(confirmBtn);
+    await fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
 });

@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../lib/api.js";
 import { createMockEvent } from "../../test/mockFactory.js";
 
-vi.mock("../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Appointments Route Server Loader & Actions", () => {
   beforeEach(() => {
@@ -167,7 +173,8 @@ describe("Appointments Route Server Loader & Actions", () => {
       const result = await actions.delete(event);
       expect(result).toEqual({
         success: false,
-        error: "Error al eliminar el turno.",
+        error:
+          "No pudimos confirmar si el turno se eliminó. Recargá la lista para comprobar su estado antes de volver a intentarlo.",
       });
     });
 

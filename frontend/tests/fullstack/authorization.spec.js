@@ -8,7 +8,7 @@ test("unauthenticated access to a protected route is redirected and exposes no p
   page,
 }) => {
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?redirectTo=%2Fdashboard$/);
   await expect(page.locator("#stats-cards")).toHaveCount(0);
 });
 

@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../../../lib/api.js";
 import { createMockEvent } from "../../../../test/mockFactory.js";
 
-vi.mock("../../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Patient Edit Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -131,9 +137,34 @@ describe("Patient Edit Route Server Actions & Loader", () => {
       const fallbackResult = await actions.default(event);
       expect(fallbackResult).toEqual({
         success: false,
+        error:
+          "No pudimos confirmar si los cambios del paciente se guardaron. Revisá la lista de pacientes antes de volver a intentarlo.",
+        oldData: expect.any(Object),
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 400"), { status: 400 }),
+      );
+
+      const clientFallbackResult = await actions.default(event);
+      expect(clientFallbackResult).toEqual({
+        success: false,
         error: "Error al actualizar el paciente.",
         oldData: expect.any(Object),
       });
+    });
+
+    it("throws SvelteKit 503 HttpError when load() hits a backend outage", async () => {
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+      );
+
+      const event = createMockEvent({
+        params: { id: "42" },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+
+      await expect(load(event)).rejects.toMatchObject({ status: 503 });
     });
 
     it("should pass through fieldErrors from the API validation error", async () => {

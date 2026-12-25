@@ -22,7 +22,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.PathContainer;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.ServletRequestPathUtils;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -161,7 +163,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     if (retryAfterSeconds.get() > 0L && updated != null) {
       log.warn(
           "Auth rate limit exceeded for path={} client={} count={}",
-          request.getRequestURI(),
+          path,
           clientKey,
           updated.count());
       writeTooManyRequests(request, response, retryAfterSeconds.get());
@@ -242,11 +244,22 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
   }
 
   private static String resolvePathWithoutContext(HttpServletRequest request) {
-    String uri = request.getRequestURI();
-    String contextPath = request.getContextPath();
-    if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-      return uri.substring(contextPath.length());
+    try {
+      PathContainer pathWithinApp = ServletRequestPathUtils.parse(request).pathWithinApplication();
+      StringBuilder decoded = new StringBuilder();
+      for (PathContainer.Element element : pathWithinApp.elements()) {
+        if (element instanceof PathContainer.PathSegment segment) {
+          decoded.append('/').append(segment.valueToMatch());
+        }
+      }
+      return decoded.isEmpty() ? "/" : decoded.toString();
+    } catch (IllegalArgumentException ex) {
+      String uri = request.getRequestURI();
+      String contextPath = request.getContextPath();
+      if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
+        return uri.substring(contextPath.length());
+      }
+      return uri;
     }
-    return uri;
   }
 }

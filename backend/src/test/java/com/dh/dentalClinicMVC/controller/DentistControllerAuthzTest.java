@@ -422,6 +422,50 @@ class DentistControllerAuthzTest {
         .andExpect(jsonPath("$.id").value(target.getId()));
   }
 
+  @Test
+  public void whenNonAdminOrOtherDentistRequestsByRegistrationNumber_thenForbidden()
+      throws Exception {
+    Dentist target = seedDentist("reg-target@test.com", 80024, "Target", "Reg");
+    seedDentist("reg-other@test.com", 80025, "Other", "Reg");
+
+    mockMvc
+        .perform(
+            get("/dentists/registration/{reg}", target.getRegistrationNumber())
+                .with(authAs("patient-reg@test.com", "PATIENT"))
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            get("/dentists/registration/{reg}", target.getRegistrationNumber())
+                .with(authAs("reg-other@test.com", "DENTIST"))
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            get("/dentists/registration/{reg}", target.getRegistrationNumber())
+                .with(authAs("reg-target@test.com", "DENTIST"))
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(target.getId()));
+
+    mockMvc
+        .perform(
+            get("/dentists/registration/{reg}", target.getRegistrationNumber())
+                .with(authAs("admin-reg@test.com", "ADMIN"))
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(target.getId()));
+
+    mockMvc
+        .perform(
+            get("/dentists/registration/{reg}", target.getRegistrationNumber())
+                .with(authAs("stale-dentist-reg@test.com", "DENTIST"))
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isUnauthorized());
+  }
+
   // --- check-email & check-registration (ADMIN only) ---
 
   @Test

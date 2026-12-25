@@ -3,10 +3,16 @@ import { handle } from "./hooks.server.js";
 import * as api from "./lib/api.js";
 import { createMockEvent } from "./test/mockFactory.js";
 
-vi.mock("./lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("./lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('./lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Server Hooks", () => {
   beforeEach(() => {
@@ -24,7 +30,7 @@ describe("Server Hooks", () => {
 
     await expect(handle({ event, resolve })).rejects.toMatchObject({
       status: 303,
-      location: "/login",
+      location: "/login?redirectTo=%2Fdashboard",
     });
     expect(event.locals.user).toBeNull();
     expect(event.locals.authToken).toBeNull();
@@ -102,7 +108,7 @@ describe("Server Hooks", () => {
 
     await expect(handle({ event, resolve })).rejects.toMatchObject({
       status: 303,
-      location: "/login",
+      location: "/login?redirectTo=%2Fdashboard",
     });
 
     expect(event.locals.user).toBeNull();
@@ -140,6 +146,180 @@ describe("Server Hooks", () => {
     expect(result).toBe("resolved response");
     expect(event.locals.user).toBeNull();
     expect(event.locals.authToken).toBeNull();
+    expect(event.cookies.delete).toHaveBeenCalledWith("authToken", {
+      path: "/",
+    });
+  });
+
+  it.each([
+    [
+      "503 Service Unavailable",
+      Object.assign(new Error("HTTP error! status: 503"), {
+        status: 503,
+        kind: "http",
+      }),
+    ],
+    [
+      "500 Internal Server Error",
+      Object.assign(new Error("Internal"), { status: 500, kind: "http" }),
+    ],
+    [
+      "network failure",
+      Object.assign(new TypeError("fetch failed"), { kind: "network" }),
+    ],
+    [
+      "timeout failure",
+      Object.assign(new Error("Timeout"), { kind: "timeout" }),
+    ],
+    [
+      "malformed JSON",
+      Object.assign(
+        new SyntaxError("Invalid JSON response from /api/auth/me"),
+        {
+          kind: "parse",
+        },
+      ),
+    ],
+  ])(
+    "preserves auth cookies, marks outage, and applies security headers on guarded GET during backend outage (%s)",
+    async (_label, outageError) => {
+      const event = createMockEvent({
+        url: new URL("http://localhost/dashboard"),
+        cookies: {
+          get: vi.fn((name) =>
+            name === "authToken" ? "valid-token" : undefined,
+          ),
+          delete: vi.fn(),
+        },
+      });
+      const resolve = vi
+        .fn()
+        .mockResolvedValue(new Response("503 page", { status: 503 }));
+
+      vi.mocked(api.apiFetch).mockRejectedValue(outageError);
+
+      const res = await handle({ event, resolve });
+
+      expect(res.status).toBe(503);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(event.cookies.delete).not.toHaveBeenCalled();
+      expect(event.locals.user).toBeNull();
+      expect(event.locals.authToken).toBeNull();
+      expect(event.locals.backendUnavailable).toBe(true);
+    },
+  );
+
+  it("fails closed with 503 Response and security headers on guarded POST during backend outage", async () => {
+    const event = createMockEvent({
+      url: new URL("http://localhost/appointments"),
+      request: { method: "POST" },
+      cookies: {
+        get: vi.fn((name) =>
+          name === "authToken" ? "valid-token" : undefined,
+        ),
+        delete: vi.fn(),
+      },
+    });
+    const resolve = vi.fn();
+
+    vi.mocked(api.apiFetch).mockRejectedValue(
+      Object.assign(new Error("HTTP error! status: 503"), {
+        status: 503,
+        kind: "http",
+      }),
+    );
+
+    const res = await handle({ event, resolve });
+
+    expect(res.status).toBe(503);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(event.cookies.delete).not.toHaveBeenCalled();
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(event.locals.backendUnavailable).toBe(true);
+  });
+
+  it.each([
+    ["null empty 204 body", null],
+    ["plain HTML proxy body", "<html><body>502</body></html>"],
+    ["object missing role", { id: 1, email: "a@b.test" }],
+  ])(
+    "fails closed as outage without clearing cookies when /api/auth/me returns invalid payload (%s)",
+    async (_label, payload) => {
+      const event = createMockEvent({
+        url: new URL("http://localhost/dashboard"),
+        request: { method: "POST" },
+        cookies: {
+          get: vi.fn((name) =>
+            name === "authToken" ? "valid-token" : undefined,
+          ),
+          delete: vi.fn(),
+        },
+      });
+      const resolve = vi.fn();
+
+      vi.mocked(api.apiFetch).mockResolvedValue(payload);
+
+      const res = await handle({ event, resolve });
+
+      expect(res.status).toBe(503);
+      expect(event.cookies.delete).not.toHaveBeenCalled();
+      expect(event.locals.user).toBeNull();
+      expect(event.locals.authToken).toBeNull();
+      expect(event.locals.backendUnavailable).toBe(true);
+    },
+  );
+
+  it("preserves auth cookies, sets no-store, and resolves public route with backendUnavailable=true during 503 outage", async () => {
+    const event = createMockEvent({
+      url: new URL("http://localhost/"),
+      cookies: {
+        get: vi.fn((name) =>
+          name === "authToken" ? "valid-token" : undefined,
+        ),
+        delete: vi.fn(),
+      },
+    });
+    const resolve = vi.fn().mockResolvedValue(new Response("home"));
+
+    vi.mocked(api.apiFetch).mockRejectedValue(
+      Object.assign(new Error("HTTP error! status: 503"), {
+        status: 503,
+        kind: "http",
+      }),
+    );
+
+    const res = await handle({ event, resolve });
+    expect(res).toBeInstanceOf(Response);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(event.cookies.delete).not.toHaveBeenCalled();
+    expect(event.locals.user).toBeNull();
+    expect(event.locals.authToken).toBeNull();
+    expect(event.locals.backendUnavailable).toBe(true);
+  });
+
+  it("clears auth cookies and preserves query string in redirectTo on 403 stale session", async () => {
+    const event = createMockEvent({
+      url: new URL("http://localhost/appointments/edit/42?tab=1"),
+      cookies: {
+        get: vi.fn((name) =>
+          name === "authToken" ? "revoked-token" : undefined,
+        ),
+        delete: vi.fn(),
+      },
+    });
+    const resolve = vi.fn();
+
+    vi.mocked(api.apiFetch).mockRejectedValue(
+      Object.assign(new Error("Forbidden"), { status: 403, kind: "http" }),
+    );
+
+    await expect(handle({ event, resolve })).rejects.toMatchObject({
+      status: 303,
+      location: "/login?redirectTo=%2Fappointments%2Fedit%2F42%3Ftab%3D1",
+    });
+
     expect(event.cookies.delete).toHaveBeenCalledWith("authToken", {
       path: "/",
     });

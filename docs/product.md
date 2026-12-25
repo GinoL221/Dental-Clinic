@@ -6,7 +6,7 @@ Documento vivo de producto. Define el **propósito del proyecto**, la experienci
 
 ### Propósito del producto
 
-**Dental Clinic** es un proyecto de portafolio/CV que implementa un sistema de gestión odontológica full-stack (Spring Boot 4 / Java 21 + SvelteKit 2): alta y mantenimiento de pacientes y odontólogos, agenda de turnos con validación de horarios y colisiones, autenticación JWT en cookies `httpOnly`, control de acceso por rol y propiedad (anti-IDOR), y un panel analítico para administración.
+**Dental Clinic** es un proyecto de portafolio/CV que implementa un sistema de gestión odontológica full-stack (Spring Boot 4 / Java 21 + SvelteKit 3): alta y mantenimiento de pacientes y odontólogos, agenda de turnos con validación de horarios y colisiones, autenticación JWT en cookies `httpOnly`, control de acceso por rol y propiedad (anti-IDOR), y un panel analítico para administración.
 
 Su objetivo es demostrar criterio de ingeniería y diseño mediante un producto funcional cuyas entrañas resisten inspección técnica, más allá de una maqueta visual. Las capacidades documentadas abajo reflejan el comportamiento implementado en el repositorio; la disponibilidad de un despliegue público (VPS propia, ver `deploy/vps/README.md`) y el aislamiento entre visitantes concurrentes son objetivos de entrega separados y no se dan por probados solo por existir el código o las credenciales de prueba en la landing.
 
@@ -27,9 +27,10 @@ Su objetivo es demostrar criterio de ingeniería y diseño mediante un producto 
 
 Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entre su superficie y su implementación:
 
-- **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
+- **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
+- **Modo demo aislado (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
 - **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V5`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, y restricción única de colisión de turnos activos por odontólogo, fecha y hora.
-- **Calidad verificable:** suites automatizadas en backend (JUnit 5 + MockMvc), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
+- **Resiliencia BFF y calidad verificable:** timeouts acotados (`apiFetch`), degradación recuperable `503` sin destruir cookies válidas ante caídas del backend (`hooks.server.js` + `sessionGuard.js`), suites automatizadas en backend (JUnit 5 + MockMvc + Error Prone/NullAway + Checkstyle + JaCoCo), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
 ## 2. Alcance
 
@@ -59,10 +60,11 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Pacientes: ver por id     | Sí      | Sí                                      | Solo el propio                       |
 | Pacientes: crear / borrar | Sí      | —                                       | —                                    |
 | Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email ni DNI)    |
-| Odontólogos: listar       | Sí      | Sí                                      | Sí                                   |
-| Odontólogos: ver por id   | Sí      | Solo el propio                          | —                                    |
-| Odontólogos: crear/borrar | Sí      | —                                       | —                                    |
-| Odontólogos: editar       | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
+| Odontólogos: listar           | Sí      | Sí                                      | Sí                                   |
+| Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    |
+| Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    |
+| Odontólogos: crear/borrar     | Sí      | —                                       | —                                    |
+| Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
 | Turnos: crear             | Sí      | Sí                                      | Sí (se fuerza su propio `patientId`) |
@@ -72,11 +74,11 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Especialidades: leer      | Sí      | Sí                                      | —                                    |
 | Especialidades: escribir  | Sí      | —                                       | —                                    |
 
-Fuentes: `PatientController.java:32-115`, `DentistController.java:32-124`, `AppointmentController.java:55-232`, `SpecialtyController.java:25-85`, `DashboardController.java:24-38`.
+Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`.
 
-**Rutas públicas de la API:** `POST /api/auth/register` y `POST /api/auth/login` (`SecurityConfiguration.java`). `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java:70-71`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada (`AuthenticationController.java:76-107`).
+**Rutas públicas de la API:** `POST /api/auth/register` y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`.
 
-**Guards del frontend** (`hooks.server.js:4-57`): `/dashboard`, `/patients`, `/dentists`, `/appointments` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me` y, si falla, se borran las cookies y se redirige con `303` a `/login`. Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave (`hooks.server.js:48-54`). `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js:37`).
+**Guards del frontend** (`hooks.server.js` y `sessionGuard.js`): `/dashboard`, `/patients`, `/dentists`, `/appointments` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me`. Si el backend rechaza el token (`401`/`403`) o devuelve un perfil inválido, se borran las cookies y se redirige con `303` a `/login?redirectTo=...` (con `redirectTo` sanitizado y filtrado por rol en `redirectTo.js`). Si en cambio el backend no responde (`5xx`, timeout o caída de red), se **preservan las cookies** y se falla cerrado con `503` recuperable (pantalla de error con botón «Reintentar» en loaders protegidos y JSON `503` con headers de seguridad en mutaciones protegidas). Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave. `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js`).
 
 ## 4. Modelo de dominio
 

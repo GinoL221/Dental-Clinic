@@ -1,24 +1,31 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
-import { usefulErrorMessage } from "../../../lib/utils/formatters.js";
+import {
+  handleLoaderError,
+  resolveMutationError,
+} from "../../../lib/serverErrors.js";
+import { requireSession } from "../../../lib/sessionGuard.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
+export async function load({ locals, url }) {
+  const { user, authToken: token } = requireSession(locals, url);
+  const isPatient = user.role === "PATIENT";
+
+  try {
+    const [patients, dentists] = await Promise.all([
+      isPatient
+        ? Promise.resolve([])
+        : apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
+      apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
+    ]);
+
+    return { patients, dentists, isPatient, user };
+  } catch (err) {
+    handleLoaderError(err, {
+      forbiddenMessage: "No tenés permisos para programar turnos.",
+      fallbackMessage: "No pudimos cargar los datos para programar el turno.",
+    });
   }
-
-  const token = locals.authToken;
-  const isPatient = locals.user.role === "PATIENT";
-
-  const [patients, dentists] = await Promise.all([
-    isPatient
-      ? Promise.resolve([])
-      : apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
-    apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
-  ]);
-
-  return { patients, dentists, isPatient, user: locals.user };
 }
 
 /** @type {import('./$types').Actions} */
@@ -76,9 +83,12 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+                fallbackMessage:
+                  "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
+              }),
             }),
         oldData: {
           patientId,

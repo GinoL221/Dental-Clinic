@@ -2,10 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { load, actions } from "./+page.server.js";
 import * as api from "../../../lib/api.js";
 
-vi.mock("../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Appointments Add Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -199,9 +205,33 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(fallbackResult).toEqual({
         success: false,
         error:
+          "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+        oldData: expect.any(Object),
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 409"), { status: 409 }),
+      );
+
+      const conflictResult = await actions.default(event);
+      expect(conflictResult).toEqual({
+        success: false,
+        error:
           "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
         oldData: expect.any(Object),
       });
+    });
+
+    it("throws SvelteKit 503 HttpError when load() hits a backend outage", async () => {
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+      );
+
+      const event = /** @type {any} */ ({
+        locals: { user: { id: 1, role: "PATIENT" }, authToken: "mock-token" },
+      });
+
+      await expect(load(event)).rejects.toMatchObject({ status: 503 });
     });
 
     it("should pass through fieldErrors from the API validation error", async () => {

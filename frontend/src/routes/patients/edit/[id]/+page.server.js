@@ -1,25 +1,34 @@
 import { error, redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../../lib/api.js";
-import { usefulErrorMessage } from "../../../../lib/utils/formatters.js";
+import {
+  handleLoaderError,
+  resolveMutationError,
+} from "../../../../lib/serverErrors.js";
+import { requireSession } from "../../../../lib/sessionGuard.js";
 import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ params, locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+export async function load({ params, locals, url }) {
+  const { authToken: token } = requireSession(locals, url);
 
   const patientId = parseNumericId(params.id);
   if (!patientId) {
     throw error(400, "Identificador de paciente inválido.");
   }
 
-  const token = locals.authToken;
-  const patient = await apiFetch(`/api/patients/${patientId}`, {
-    headers: getAuthHeaders(token),
-  });
+  try {
+    const patient = await apiFetch(`/api/patients/${patientId}`, {
+      headers: getAuthHeaders(token),
+    });
 
-  return { patient };
+    return { patient };
+  } catch (err) {
+    handleLoaderError(err, {
+      notFoundMessage: "Paciente no encontrado.",
+      forbiddenMessage: "No tenés permisos para editar este paciente.",
+      fallbackMessage: "No pudimos cargar los datos del paciente.",
+    });
+  }
 }
 
 /** @type {import('./$types').Actions} */
@@ -90,9 +99,11 @@ export const actions = {
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
-              error: usefulErrorMessage(err.message)
-                ? err.message
-                : "Error al actualizar el paciente.",
+              error: resolveMutationError(err, {
+                uncertainMessage:
+                  "No pudimos confirmar si los cambios del paciente se guardaron. Revisá la lista de pacientes antes de volver a intentarlo.",
+                fallbackMessage: "Error al actualizar el paciente.",
+              }),
             }),
         oldData: {
           firstName,

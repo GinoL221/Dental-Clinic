@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "../../../lib/api.js";
 import { createMockEvent } from "../../../test/mockFactory.js";
 
-vi.mock("../../../lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("../../../lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Patient Add Route Server Actions & Loader", () => {
   beforeEach(() => {
@@ -141,7 +147,7 @@ describe("Patient Add Route Server Actions & Loader", () => {
       });
     });
 
-    it("should surface the backend error message, falling back for HTTP errors", async () => {
+    it("should surface the backend error message, returning uncertain copy on 500 and conflict fallback on 409", async () => {
       const formData = new URLSearchParams();
       formData.append("firstName", "Jane");
       formData.append("lastName", "Doe");
@@ -175,6 +181,18 @@ describe("Patient Add Route Server Actions & Loader", () => {
 
       const fallbackResult = await actions.default(event);
       expect(fallbackResult).toEqual({
+        success: false,
+        error:
+          "No pudimos confirmar si el paciente se guardó. Revisá la lista de pacientes antes de reintentar; si dejaste la contraseña vacía, verificá el alta porque la clave temporal solo se muestra una vez.",
+        oldData: expect.any(Object),
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 409"), { status: 409 }),
+      );
+
+      const conflictResult = await actions.default(event);
+      expect(conflictResult).toEqual({
         success: false,
         error: "Ya existe un paciente con ese DNI o email.",
         oldData: expect.any(Object),

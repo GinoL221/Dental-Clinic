@@ -119,6 +119,29 @@ class AppointmentSearchAuthorizationTest {
         .andExpect(jsonPath("$.status").value(401));
   }
 
+  @Test
+  @WithMockAppUser(username = "admin-search-bounds@test.com", role = Role.ADMIN)
+  void searchPaginationClampsExcessiveSizeAndNegativePage() throws Exception {
+    mockMvc
+        .perform(
+            get("/appointments/search")
+                .param("page", "-3")
+                .param("size", "5000")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.number").value(0))
+        .andExpect(jsonPath("$.size").value(100));
+
+    mockMvc
+        .perform(
+            get("/appointments/search")
+                .param("page", "0")
+                .param("size", "0")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.size").value(1));
+  }
+
   private SearchFixture createFixture(String patientEmail, String dentistEmail) throws Exception {
     long ownDentistId = createDentistAsAdmin(9921, dentistEmail);
     long ownPatientId = createPatientAsAdmin(9921, patientEmail);

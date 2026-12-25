@@ -1,16 +1,16 @@
 // @ts-nocheck
 import { fail, redirect } from "@sveltejs/kit";
-import { apiFetch, getAuthHeaders } from "#lib/api.js";
+import { apiFetch, getAuthHeaders, isUncertainBackendError } from "#lib/api.js";
 import { getBffAuthHeaders } from "#lib/bffHeaders.js";
+import { resolveMutationError } from "#lib/serverErrors.js";
+import { requireSession } from "#lib/sessionGuard.js";
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ locals }) {
-  if (!locals.user || !locals.authToken) {
-    throw redirect(303, "/login");
-  }
+export async function load({ locals, url }) {
+  const { user } = requireSession(locals, url);
 
   return {
-    user: locals.user,
+    user,
   };
 }
 
@@ -100,7 +100,7 @@ export const actions = {
         cookies.delete("authToken", { path: "/" });
         cookies.delete("userRole", { path: "/" });
         cookies.delete("userEmail", { path: "/" });
-        throw redirect(303, "/login");
+        throw redirect(303, "/login?passwordChanged=true");
       }
 
       const target =
@@ -112,11 +112,15 @@ export const actions = {
         throw err;
       }
 
-      const status = err.status === 429 ? 429 : 400;
+      const uncertain = isUncertainBackendError(err);
+      const status = uncertain ? 503 : err.status === 429 ? 429 : 400;
       return fail(status, {
-        error:
-          err.message ||
-          "No se pudo cambiar la contraseña. Verificá que la clave actual sea correcta.",
+        error: resolveMutationError(err, {
+          uncertainMessage:
+            "No pudimos confirmar si la contraseña se actualizó. Probá iniciar sesión o recargá antes de volver a intentarlo.",
+          fallbackMessage:
+            "No se pudo cambiar la contraseña. Verificá que la clave actual sea correcta.",
+        }),
       });
     }
   },

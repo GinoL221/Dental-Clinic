@@ -77,14 +77,43 @@ export function fieldErrorFor(fieldErrors, field) {
   return typeof message === "string" && message ? message : undefined;
 }
 
+const RAW_RUNTIME_ERROR_PATTERN =
+  /^(fetch failed|failed to fetch|networkerror\b|network unavailable|load failed|(the|this) operation was aborted|signal timed out)/i;
+const RAW_HTML_ERROR_PATTERN = /^\s*<(!doctype|html)\b/i;
+
 /**
- * Shared rule (T1): a backend error message is useful when non-empty and not
- * the generic "HTTP error! ..." fallback produced by apiFetch.
+ * Shared rule (T1 + resilience hardening): a backend error message is safe to
+ * surface to users only when it comes from a non-5xx application response and
+ * is not a generic HTTP/runtime/parse/HTML error string.
  * @param {string | null | undefined} message
+ * @param {any} [err]
  * @returns {boolean}
  */
-export function usefulErrorMessage(message) {
-  return Boolean(message && !message.startsWith("HTTP error!"));
+export function usefulErrorMessage(message, err) {
+  if (err && typeof err === "object") {
+    if (
+      err.kind === "network" ||
+      err.kind === "timeout" ||
+      err.kind === "parse"
+    ) {
+      return false;
+    }
+    if (typeof err.status === "number" && err.status >= 500) {
+      return false;
+    }
+  }
+  if (typeof message !== "string") return false;
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  if (
+    trimmed.startsWith("HTTP error!") ||
+    trimmed.startsWith("Invalid JSON response from ") ||
+    RAW_RUNTIME_ERROR_PATTERN.test(trimmed) ||
+    RAW_HTML_ERROR_PATTERN.test(trimmed)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /**

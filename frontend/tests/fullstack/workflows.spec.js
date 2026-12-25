@@ -61,7 +61,7 @@ test("logout clears session cookies, revokes backend JWT, and blocks subsequent 
   expect(meAfterLogout.status()).toBe(401);
 
   await page.goto("/appointments");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?redirectTo=%2Fappointments$/);
 });
 
 test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) persists and removes status selector on terminal state", async ({

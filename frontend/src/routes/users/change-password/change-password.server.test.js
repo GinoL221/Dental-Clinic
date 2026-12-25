@@ -3,10 +3,16 @@ import { load, actions } from "./+page.server.js";
 import * as api from "#lib/api.js";
 import { createMockEvent } from "../../../test/mockFactory.js";
 
-vi.mock("#lib/api.js", () => ({
-  apiFetch: vi.fn(),
-  getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
-}));
+vi.mock("#lib/api.js", async (importOriginal) => {
+  const actual = /** @type {typeof import('../../../lib/api.js')} */ (
+    await importOriginal()
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+    getAuthHeaders: vi.fn((token) => ({ Authorization: `Bearer ${token}` })),
+  };
+});
 
 describe("Change Password Route", () => {
   beforeEach(() => {
@@ -261,12 +267,44 @@ describe("Change Password Route", () => {
 
       await expect(actions.default(event)).rejects.toMatchObject({
         status: 303,
-        location: "/login",
+        location: "/login?passwordChanged=true",
       });
 
       expect(cookies.delete).toHaveBeenCalledWith("authToken", { path: "/" });
       expect(cookies.delete).toHaveBeenCalledWith("userRole", { path: "/" });
       expect(cookies.delete).toHaveBeenCalledWith("userEmail", { path: "/" });
+    });
+
+    it("should return 503 with uncertain-outcome message on backend outage instead of 400 or raw HTTP text", async () => {
+      const formData = new URLSearchParams();
+      formData.append("currentPassword", "oldTempSecret!");
+      formData.append("newPassword", "newSecurePass123!");
+      formData.append("confirmPassword", "newSecurePass123!");
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        cookies: { set: vi.fn(), delete: vi.fn() },
+        locals: {
+          user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+          authToken: "valid-token",
+        },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 503"), {
+          status: 503,
+          kind: "http",
+        }),
+      );
+
+      const result = /** @type {any} */ (await actions.default(event));
+      expect(result).toMatchObject({
+        status: 503,
+        data: {
+          error: expect.stringContaining("No pudimos confirmar"),
+        },
+      });
+      expect(result.data.error).not.toContain("HTTP error!");
     });
   });
 });
