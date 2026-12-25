@@ -27,7 +27,9 @@ export default defineConfig({
     baseURL: process.env.E2E_FRONTEND_URL || "http://127.0.0.1:4173",
     // Never set `retries` here: journeys like booking.spec.js mutate real
     // backend state, so a retry could fail spuriously against the mutated DB.
-    trace: "retain-on-failure",
+    // Disable traces in CI so failure artifacts uploaded by GitHub Actions
+    // never contain E2E passwords or authToken JWT cookies.
+    trace: process.env.CI ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [
@@ -36,7 +38,11 @@ export default defineConfig({
     {
       name: "setup",
       testMatch: /auth\.setup\.js/,
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        trace: "off",
+        screenshot: "off",
+      },
     },
     {
       name: "fullstack-chromium",

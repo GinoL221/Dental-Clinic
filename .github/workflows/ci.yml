@@ -175,7 +175,7 @@ jobs:
           E2E_NON_ADMIN_PASSWORD: ${{ secrets.E2E_NON_ADMIN_PASSWORD }}
         run: npm run test:e2e:fullstack
 
-      # Reports/traces only — never raw state or .env dumps.
+      # HTML reports and failure screenshots only (traces off in CI) — never raw state or .env dumps.
       - name: Upload full-stack report
         if: failure()
         uses: actions/upload-artifact@v4

@@ -33,7 +33,7 @@ export default defineConfig({
   testIgnore: "**/fullstack/**",
   use: {
     baseURL: `http://127.0.0.1:${FRONTEND_PORT}`,
-    trace: "on-first-retry",
+    trace: process.env.CI ? "off" : "on-first-retry",
   },
   projects: [{ name: "mock-chromium", use: { ...devices["Desktop Chrome"] } }],
 });

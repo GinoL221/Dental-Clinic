@@ -22,7 +22,7 @@ Disponible en **[dental-clinic.ginolencina.com.ar](https://dental-clinic.ginolen
 | Frontend      | SvelteKit 2 + Svelte 5 + Vite 8 (`adapter-node`), JSDoc + `checkJs`                                                                       |
 | Base de datos | MySQL + Flyway (`V1`–`V5` en producción), H2 en memoria (dev, tests, e2e)                                                                 |
 | Build & test  | Maven + JUnit 5 + MockMvc (backend), Vitest + Playwright (frontend)                                                                       |
-| Despliegue    | Docker Compose + Caddy (HTTPS) en VPS, backups diarios cifrados con `age`                                                                 |
+| Despliegue    | Docker Compose + Caddy (HTTPS) en VPS, backups diarios `.sql.gz` (`0600`) en VPS (copias offsite gestionadas externamente)                |
 | CI            | GitHub Actions — Spotless + tests backend, Prettier/checks/tests frontend, build Docker (backend y frontend) y E2E full-stack en Chromium |
 
 ## Quick path

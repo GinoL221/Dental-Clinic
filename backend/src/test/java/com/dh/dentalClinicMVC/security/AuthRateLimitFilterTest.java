@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.support.WithMockAppUser;
+import java.net.URI;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -217,5 +218,111 @@ class AuthRateLimitFilterTest {
     mockMvc
         .perform(get("/auth/check-email").param("email", "test@example.com").with(fromIp(ip)))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName(
+      "Percent-encoded auth path segments cannot bypass AuthRateLimitFilter and share the same bucket")
+  void percentEncodedLoginPathCannotBypassRateLimiter() throws Exception {
+    String ip = "198.51.100.17";
+    String payload = "{\"email\":\"nobody@example.com\",\"password\":\"wrongpass\"}";
+
+    // Mix encoded (/auth/%6cogin) and canonical (/auth/login) requests to prove they share one
+    // bucket (limit=3 in test properties).
+    for (int i = 0; i < 2; i++) {
+      mockMvc
+          .perform(
+              post(URI.create("/auth/%6cogin"))
+                  .with(fromIp(ip))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(payload))
+          .andExpect(status().isUnauthorized());
+    }
+
+    mockMvc
+        .perform(
+            post("/auth/login")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isUnauthorized());
+
+    // 4th request to canonical /auth/login is rate-limited
+    mockMvc
+        .perform(
+            post("/auth/login")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"))
+        .andExpect(jsonPath("$.status").value(429));
+
+    // And encoded /auth/%6cogin is also rate-limited in the same bucket
+    mockMvc
+        .perform(
+            post(URI.create("/auth/%6cogin"))
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"))
+        .andExpect(jsonPath("$.status").value(429));
+  }
+
+  @Test
+  @DisplayName(
+      "Trailing slash and non-empty contextPath hit the auth bucket, while matrix params are rejected")
+  void trailingSlashContextPathAndMatrixParamsAreProtected() throws Exception {
+    String ip = "198.51.100.18";
+    String payload = "{\"email\":\"nobody@example.com\",\"password\":\"wrongpass\"}";
+
+    // StrictHttpFirewall rejects semicolons (matrix parameters) with 400 before reaching MVC
+    mockMvc
+        .perform(
+            post(URI.create("/auth/login;foo=bar"))
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isBadRequest());
+
+    // Request 1: trailing slash /auth/login/ counts against the shared auth bucket
+    mockMvc
+        .perform(
+            post(URI.create("/auth/login/"))
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().is4xxClientError());
+
+    // Request 2: non-empty contextPath (/api + /auth/login) counts against the shared auth bucket
+    mockMvc
+        .perform(
+            post("/api/auth/login")
+                .contextPath("/api")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isUnauthorized());
+
+    // Request 3: canonical /auth/login reaches the 3-request limit
+    mockMvc
+        .perform(
+            post("/auth/login")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isUnauthorized());
+
+    // Request 4: canonical /auth/login must now hit 429 from the shared bucket
+    mockMvc
+        .perform(
+            post("/auth/login")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"))
+        .andExpect(jsonPath("$.status").value(429));
   }
 }

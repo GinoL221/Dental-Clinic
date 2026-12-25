@@ -46,6 +46,7 @@ import org.springframework.web.bind.annotation.*;
 public class AppointmentController {
 
   private static final Logger log = LoggerFactory.getLogger(AppointmentController.class);
+  private static final int MAX_PAGE_SIZE = 100;
 
   private final IAppointmentService appointmentService;
   private final IDentistService dentistService;
@@ -252,7 +253,9 @@ public class AppointmentController {
       scopedDentist = currentDentist.getId().toString();
     }
 
-    Pageable pageable = PageRequest.of(page, size);
+    int safePage = Math.max(page, 0);
+    int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    Pageable pageable = PageRequest.of(safePage, safeSize);
     return ResponseEntity.ok(
         appointmentService.searchAppointments(
             scopedPatient, scopedDentist, status, fromDate, toDate, pageable));
