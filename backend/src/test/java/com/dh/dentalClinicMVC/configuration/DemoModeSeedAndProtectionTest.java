@@ -62,6 +62,15 @@ class DemoModeSeedAndProtectionTest {
     assertTrue(
         applicationContext.getBeansOfType(DataInitializer.class).isEmpty(),
         "DataInitializer must remain absent under prod even when demo mode is enabled");
+    assertTrue(
+        applicationContext.getBeansOfType(DemoResetSchedulingConfig.class).isEmpty(),
+        "DemoResetSchedulingConfig must remain absent unless app.demo.reset.enabled=true");
+    assertTrue(
+        applicationContext.getBeansOfType(DemoResetService.class).isEmpty(),
+        "DemoResetService must remain absent unless app.demo.reset.enabled=true");
+    assertTrue(
+        applicationContext.getBeansOfType(DemoResetScheduler.class).isEmpty(),
+        "DemoResetScheduler must remain absent unless app.demo.reset.enabled=true");
     assertTrue(userRepository.findByEmail("admin@dentalclinic.com").isPresent());
     assertTrue(userRepository.findByEmail("maria.gonzalez@dentalclinic.com").isPresent());
     assertTrue(userRepository.findByEmail("juan.perez@email.com").isPresent());

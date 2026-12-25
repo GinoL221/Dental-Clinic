@@ -1,9 +1,41 @@
 <script>
+  import { page } from "$app/state";
+
   let { data } = $props();
+
+  const origin = $derived(page.url.origin);
+  const canonicalUrl = $derived(`${origin}/`);
+  const ogImageUrl = $derived(`${origin}/assets/og-preview.png`);
+  const metaDescription =
+    "Sistema full-stack de gestión odontológica con Spring Boot 4 (Java 21), SvelteKit 2, MySQL/Flyway, autenticación JWT en cookies httpOnly y control de acceso por rol.";
+  const ogTitle = "Dental Clinic — Gestión clínica de turnos sin colisiones";
+  const ogDescription =
+    "Demo interactiva full-stack (Spring Boot 4 + SvelteKit 2 + MySQL) con roles ADMIN, DENTIST y PATIENT, seguridad JWT httpOnly y dashboard analítico.";
 </script>
 
 <svelte:head>
   <title>Dental Clinic - Gino Lencina</title>
+  <meta name="description" content={metaDescription} />
+  <link rel="canonical" href={canonicalUrl} />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_AR" />
+  <meta property="og:site_name" content="Dental Clinic" />
+  <meta property="og:title" content={ogTitle} />
+  <meta property="og:description" content={ogDescription} />
+  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:image" content={ogImageUrl} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta
+    property="og:image:alt"
+    content="Landing de Dental Clinic con credenciales de acceso demo por rol"
+  />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={ogTitle} />
+  <meta name="twitter:description" content={ogDescription} />
+  <meta name="twitter:image" content={ogImageUrl} />
 </svelte:head>
 
 <div class="landing-page">

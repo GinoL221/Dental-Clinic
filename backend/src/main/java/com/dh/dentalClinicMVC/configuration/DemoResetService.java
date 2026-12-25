@@ -1,0 +1,72 @@
+package com.dh.dentalClinicMVC.configuration;
+
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Atomically resets domain tables and re-seeds the portfolio demo dataset when opt-in demo mode and
+ * scheduled reset are both enabled. Never touches {@code flyway_schema_history}.
+ */
+@Service
+@Profile("prod & !e2e")
+@ConditionalOnProperty(
+    name = {"app.demo.enabled", "app.demo.reset.enabled"},
+    havingValue = "true")
+public class DemoResetService {
+
+  private static final Logger log = LoggerFactory.getLogger(DemoResetService.class);
+
+  // Ordered child-to-parent per V1__create_initial_schema.sql foreign keys.
+  // Uses DELETE FROM (never TRUNCATE) so MySQL preserves transactional rollback.
+  private static final List<String> TABLES_IN_DELETE_ORDER =
+      List.of(
+          "appointments",
+          "dentist_specialty",
+          "patients",
+          "dentists",
+          "users",
+          "addresses",
+          "specialties");
+
+  private final EntityManager entityManager;
+  private final DemoSeedService demoSeedService;
+  private final DemoModePolicy demoModePolicy;
+  private final DemoResetProperties demoResetProperties;
+
+  public DemoResetService(
+      EntityManager entityManager,
+      DemoSeedService demoSeedService,
+      DemoModePolicy demoModePolicy,
+      DemoResetProperties demoResetProperties) {
+    this.entityManager = entityManager;
+    this.demoSeedService = demoSeedService;
+    this.demoModePolicy = demoModePolicy;
+    this.demoResetProperties = demoResetProperties;
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
+  public void resetDemoData() {
+    if (!demoModePolicy.isEnabled() || !demoResetProperties.enabled()) {
+      throw new IllegalStateException(
+          "Demo reset requires both app.demo.enabled=true and app.demo.reset.enabled=true");
+    }
+
+    log.info("DemoResetService: starting scheduled demo dataset reset");
+    for (String table : TABLES_IN_DELETE_ORDER) {
+      entityManager.createNativeQuery("DELETE FROM " + table).executeUpdate();
+    }
+    entityManager.flush();
+    entityManager.clear();
+
+    demoSeedService.seedIfEmpty();
+    log.info("DemoResetService: scheduled demo dataset reset completed");
+  }
+}

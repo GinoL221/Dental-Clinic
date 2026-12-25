@@ -2,14 +2,27 @@
 
 Aplicación full-stack para la gestión de una clínica dental. Incluye autenticación con roles (ADMIN / DENTIST / PATIENT), CRUD de dentistas y pacientes, gestión de citas con estados, y seguridad endurecida (XSS, IDOR, JWT en cookie httpOnly). El frontend es una SvelteKit app desacoplada que consume la API REST de Spring Boot.
 
+## Demo en vivo
+
+Disponible en **[dental-clinic.ginolencina.com.ar](https://dental-clinic.ginolencina.com.ar)** (desplegada con Docker Compose y Caddy sobre HTTPS; ver [`deploy/vps/README.md`](deploy/vps/README.md)).
+
+| Rol       | Email                             | Contraseña | Alcance principal                        |
+| --------- | --------------------------------- | ---------- | ---------------------------------------- |
+| `ADMIN`   | `admin@dentalclinic.com`          | `admin123` | Operación completa y dashboard analítico |
+| `DENTIST` | `maria.gonzalez@dentalclinic.com` | `maria123` | Agenda propia, turnos y perfil propio    |
+| `PATIENT` | `juan.perez@email.com`            | `juan123`  | Reserva y consulta de sus propios turnos |
+
+> En modo demo (`APP_DEMO_ENABLED=true`), `DemoModePolicy` protege estas tres cuentas compartidas contra cambio de contraseña, eliminación y revocación compartida de sesión al cerrar sesión.
+
 ## Stack
 
 | Capa          | Tecnologías                                                                                                                               |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Backend       | Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA (Hibernate)                                                              |
 | Frontend      | SvelteKit 2 + Svelte 5 + Vite 8 (`adapter-node`), JSDoc + `checkJs`                                                                       |
-| Base de datos | MySQL + Flyway (producción), H2 en memoria (dev, tests, e2e)                                                                              |
+| Base de datos | MySQL + Flyway (`V1`–`V5` en producción), H2 en memoria (dev, tests, e2e)                                                                 |
 | Build & test  | Maven + JUnit 5 + MockMvc (backend), Vitest + Playwright (frontend)                                                                       |
+| Despliegue    | Docker Compose + Caddy (HTTPS) en VPS, backups diarios cifrados con `age`                                                                 |
 | CI            | GitHub Actions — Spotless + tests backend, Prettier/checks/tests frontend, build Docker (backend y frontend) y E2E full-stack en Chromium |
 
 ## Quick path
@@ -55,12 +68,15 @@ El CORS del backend (`CorsConfig.java`) es configurable vía la variable de ento
 
 ### Autenticación
 
-| Método | Endpoint             | Descripción                                                                                               |
-| ------ | -------------------- | --------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/auth/register` | Registrar paciente (solo rol `PATIENT`)                                                                   |
-| POST   | `/api/auth/login`    | Login — devuelve `{ token, role, ... }` en JSON; el servidor SvelteKit guarda el JWT en cookie `httpOnly` |
+| Método | Endpoint                    | Descripción                                                                                               |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/register`        | Registrar paciente (solo rol `PATIENT`)                                                                   |
+| POST   | `/api/auth/login`           | Login — devuelve `{ token, role, ... }` en JSON; el servidor SvelteKit guarda el JWT en cookie `httpOnly` |
+| GET    | `/api/auth/me`              | Devuelve el perfil de la sesión autenticada (`SessionProfileResponse`)                                    |
+| POST   | `/api/auth/change-password` | Cambia la contraseña del usuario autenticado e incrementa `tokenVersion`                                  |
+| POST   | `/api/auth/logout`          | Revoca los JWT previos incrementando `tokenVersion` (omitido para cuentas demo compartidas)               |
 
-Logout no llama al backend: `POST /users/logout` es una action de SvelteKit (`src/routes/users/logout/+page.server.js`) que solo borra las cookies `authToken`/`userRole`/`userEmail` y redirige a `/`. No existe un endpoint `/api/auth/logout`.
+El cierre de sesión del frontend (`POST /users/logout` en `frontend/src/routes/users/logout/+page.server.js`) llama a `POST /api/auth/logout` en el backend (salvo cuentas demo protegidas por `DemoModePolicy`, donde se evita invalidar la sesión de otros evaluadores) y limpia las cookies `authToken`, `userRole` y `userEmail` antes de redirigir a `/`.
 
 ### Pacientes
 
@@ -105,9 +121,7 @@ Para detalles de payloads y respuestas, ver Swagger UI en dev (`/api/swagger-ui/
 - En los endpoints cubiertos de pacientes, dentistas y citas, el backend aplica controles de rol y pertenencia basados en el principal autenticado (no en campos del body); esta cobertura no implica que todos los posibles casos de IDOR o escalación de privilegios estén cerrados.
 - XSS mitigado en los renderers de listas frontend (conversión de `innerHTML` + template literals a `createElement`/`textContent`).
 - JWT fuera de `localStorage` — viaja en cookie `httpOnly` emitida por el servidor SvelteKit tras `POST /api/auth/login`, nunca serializado en `event.locals.user`/PageData, y solo reenviado server-side vía `event.locals.authToken` tras `GET /api/auth/me` en `hooks.server.js` (que además impone el flujo `mustChangePassword`).
-- El `DataInitializer` solo está disponible en el perfil local `dev`; no se ejecuta con `prod`. Un
-  despliegue de producción debe seleccionar explícitamente `SPRING_PROFILES_ACTIVE=prod`; la
-  provisión del ADMIN de producción está fuera de este flujo.
+- El `DataInitializer` solo está disponible en el perfil local `dev`; no se ejecuta con `prod`. En producción (`SPRING_PROFILES_ACTIVE=prod`), la carga inicial de datos de demostración es opt-in mediante `DemoModeInitializer` cuando `APP_DEMO_ENABLED=true` (deshabilitada por defecto, con las cuentas demo protegidas por `DemoModePolicy`); la provisión de cuentas administrativas reales está fuera de este flujo.
 
 ## Capturas
 
@@ -127,6 +141,10 @@ Para instalar el hook localmente, desde la raíz del repositorio ejecutá `npm -
 1. Crear una rama con prefijo `feat/`, `fix/`, `refactor/`, etc.
 2. Correr `npm run check`, `npm run typecheck` y `npm run build` en `frontend/`, y los tests locales de ambos módulos antes de abrir PR.
 3. Abrir PR hacia `main` con descripción clara.
+
+## Licencia
+
+Distribuido bajo la licencia [MIT](LICENSE).
 
 ## Contacto
 
