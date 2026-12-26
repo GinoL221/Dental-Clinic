@@ -78,7 +78,7 @@ describe("Appointments Route Server Loader & Actions", () => {
       const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
 
       vi.mocked(api.apiFetch)
-        .mockResolvedValueOnce({ content: mockAppointments })
+        .mockResolvedValueOnce(mockAppointments)
         .mockResolvedValueOnce(mockDentists);
 
       const patientUser = {
@@ -102,13 +102,12 @@ describe("Appointments Route Server Loader & Actions", () => {
         patients: [{ id: 6, firstName: "Juan", lastName: "Pérez" }],
         dentists: mockDentists,
         user: patientUser,
+        clinicNowIso: expect.any(String),
       });
       expect(api.apiFetch).toHaveBeenCalledTimes(2);
-      expect(api.apiFetch).toHaveBeenNthCalledWith(
-        1,
-        "/api/appointments/search",
-        { headers: { Authorization: "Bearer patient-token" } },
-      );
+      expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/appointments", {
+        headers: { Authorization: "Bearer patient-token" },
+      });
       expect(api.apiFetch).toHaveBeenNthCalledWith(2, "/api/dentists", {
         headers: { Authorization: "Bearer patient-token" },
       });
@@ -203,6 +202,147 @@ describe("Appointments Route Server Loader & Actions", () => {
       expect(result).toEqual({
         success: false,
         error: "Turno no encontrado con ID: 99",
+      });
+    });
+  });
+
+  describe("actions.cancel", () => {
+    it("should redirect to /login if unauthenticated", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "5");
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: {},
+      });
+      await expect(actions.cancel(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/login",
+      });
+    });
+
+    it("should fail with 403 if role is not PATIENT", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "5");
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "admin-token" },
+      });
+      const result = await actions.cancel(event);
+      expect(result).toMatchObject({
+        status: 403,
+        data: {
+          cancelSuccess: false,
+          cancelError: "No tenés permisos para cancelar turnos desde acá.",
+        },
+      });
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("should fail with 400 if appointment id is invalid", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "abc");
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 6, role: "PATIENT" }, authToken: "p-token" },
+      });
+      const result = await actions.cancel(event);
+      expect(result).toMatchObject({
+        status: 400,
+        data: {
+          cancelSuccess: false,
+          cancelError: "Identificador de turno inválido.",
+        },
+      });
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("should cancel appointment via PATCH for PATIENT", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "5");
+      vi.mocked(api.apiFetch).mockResolvedValue({ id: 5, status: "CANCELLED" });
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 6, role: "PATIENT" }, authToken: "p-token" },
+      });
+
+      const result = await actions.cancel(event);
+      expect(result).toEqual({ cancelSuccess: true, cancelledId: "5" });
+      expect(api.apiFetch).toHaveBeenCalledWith("/api/appointments/5/cancel", {
+        method: "PATCH",
+        headers: { Authorization: "Bearer p-token" },
+      });
+    });
+
+    it("should return fail(409) with cancelConflict=true on conflict", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "5");
+      vi.mocked(api.apiFetch).mockRejectedValue(
+        Object.assign(new Error("El turno ya no se puede cancelar."), {
+          status: 409,
+        }),
+      );
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 6, role: "PATIENT" }, authToken: "p-token" },
+      });
+
+      const result = await actions.cancel(event);
+      expect(result).toMatchObject({
+        status: 409,
+        data: {
+          cancelSuccess: false,
+          cancelError: "El turno ya no se puede cancelar.",
+          cancelConflict: true,
+        },
+      });
+    });
+
+    it("should return fail(503) with honest uncertain message on 5xx error", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "5");
+      vi.mocked(api.apiFetch).mockRejectedValue(
+        Object.assign(new Error("HTTP error! status: 500"), { status: 500 }),
+      );
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 6, role: "PATIENT" }, authToken: "p-token" },
+      });
+
+      const result = await actions.cancel(event);
+      expect(result).toMatchObject({
+        status: 503,
+        data: {
+          cancelSuccess: false,
+          cancelError:
+            "No pudimos confirmar si el turno se canceló. Recargá la página para comprobar su estado antes de volver a intentarlo.",
+          cancelConflict: false,
+        },
+      });
+    });
+
+    it("should return fail(404) when backend reports appointment not found", async () => {
+      const formData = new URLSearchParams();
+      formData.append("id", "77");
+      vi.mocked(api.apiFetch).mockRejectedValue(
+        Object.assign(new Error("Turno no encontrado."), { status: 404 }),
+      );
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 6, role: "PATIENT" }, authToken: "p-token" },
+      });
+
+      const result = await actions.cancel(event);
+      expect(result).toMatchObject({
+        status: 404,
+        data: {
+          cancelSuccess: false,
+          cancelError: "Turno no encontrado.",
+          cancelConflict: false,
+        },
       });
     });
   });
