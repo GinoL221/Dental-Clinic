@@ -306,5 +306,174 @@ describe("Change Password Route", () => {
       });
       expect(result.data.error).not.toContain("HTTP error!");
     });
+
+    it("should redirect to safe allowed redirectTo when token rotation succeeds", async () => {
+      const formData = new URLSearchParams();
+      formData.append("currentPassword", "oldTempSecret!");
+      formData.append("newPassword", "newSecurePass123!");
+      formData.append("confirmPassword", "newSecurePass123!");
+      formData.append(
+        "redirectTo",
+        "/appointments/new?dentistId=5&date=2026-12-28",
+      );
+
+      const cookies = { set: vi.fn(), delete: vi.fn() };
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        cookies,
+        locals: {
+          user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+          authToken: "valid-token",
+        },
+      });
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          token: "rotated-patient-token",
+          role: "PATIENT",
+        });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/appointments/new?dentistId=5&date=2026-12-28",
+      });
+    });
+
+    it("should ignore unsafe or role-disallowed redirectTo when token rotation succeeds", async () => {
+      const formData = new URLSearchParams();
+      formData.append("currentPassword", "oldTempSecret!");
+      formData.append("newPassword", "newSecurePass123!");
+      formData.append("confirmPassword", "newSecurePass123!");
+      formData.append("redirectTo", "//evil.example/steal");
+
+      const cookies = { set: vi.fn(), delete: vi.fn() };
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        cookies,
+        locals: {
+          user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+          authToken: "valid-token",
+        },
+      });
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          token: "rotated-patient-token",
+          role: "PATIENT",
+        });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/appointments",
+      });
+
+      const formDataAdminRoute = new URLSearchParams();
+      formDataAdminRoute.append("currentPassword", "oldTempSecret!");
+      formDataAdminRoute.append("newPassword", "newSecurePass123!");
+      formDataAdminRoute.append("confirmPassword", "newSecurePass123!");
+      formDataAdminRoute.append("redirectTo", "/dashboard");
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          token: "rotated-patient-token",
+          role: "PATIENT",
+        });
+
+      const eventRole = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formDataAdminRoute) },
+        cookies,
+        locals: {
+          user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+          authToken: "valid-token",
+        },
+      });
+
+      await expect(actions.default(eventRole)).rejects.toMatchObject({
+        status: 303,
+        location: "/appointments",
+      });
+    });
+
+    it("should preserve safe redirectTo on /login?passwordChanged=true&redirectTo=... when rotation fails", async () => {
+      const formData = new URLSearchParams();
+      formData.append("currentPassword", "oldTempSecret!");
+      formData.append("newPassword", "newSecurePass123!");
+      formData.append("confirmPassword", "newSecurePass123!");
+
+      const cookies = { set: vi.fn(), delete: vi.fn() };
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        cookies,
+        url: new URL(
+          "http://localhost/users/change-password?redirectTo=%2Fappointments%2Fnew%3FdentistId%3D5",
+        ),
+        locals: {
+          user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+          authToken: "valid-token",
+        },
+      });
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error("Temporary outage"));
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location:
+          "/login?passwordChanged=true&redirectTo=%2Fappointments%2Fnew%3FdentistId%3D5",
+      });
+    });
+
+    describe.each([
+      "/users/change-password",
+      "/users/change-password?redirectTo=/appointments/add",
+      "/users/change-password/",
+      "/users/change-password/?source=login",
+      "/users/change%2Dpassword",
+    ])("self-referencing redirectTo %s", (redirectTo) => {
+      const submit = () => {
+        const formData = new URLSearchParams({
+          currentPassword: "oldTempSecret!",
+          newPassword: "newSecurePass123!",
+          confirmPassword: "newSecurePass123!",
+          redirectTo,
+        });
+        return actions.default(
+          createMockEvent({
+            request: { formData: vi.fn().mockResolvedValue(formData) },
+            cookies: { set: vi.fn(), delete: vi.fn() },
+            locals: {
+              user: { id: 2, email: "patient@test.com", role: "PATIENT" },
+              authToken: "valid-token",
+            },
+          }),
+        );
+      };
+
+      it("falls back to /appointments when token rotation succeeds", async () => {
+        vi.mocked(api.apiFetch)
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ token: "rotated", role: "PATIENT" });
+
+        await expect(submit()).rejects.toMatchObject({
+          status: 303,
+          location: "/appointments",
+        });
+      });
+
+      it("drops it from the login redirect when token rotation fails", async () => {
+        vi.mocked(api.apiFetch)
+          .mockResolvedValueOnce(null)
+          .mockRejectedValueOnce(new Error("Temporary outage"));
+
+        await expect(submit()).rejects.toMatchObject({
+          status: 303,
+          location: "/login?passwordChanged=true",
+        });
+      });
+    });
   });
 });

@@ -1,8 +1,10 @@
 <script>
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import FormCard from "#lib/components/FormCard.svelte";
   import PasswordField from "#lib/components/PasswordField.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
+  import { sanitizeRedirectTarget } from "#lib/validation/redirectTo.js";
 
   /** @type {import('./$types').PageData} */
   export let data;
@@ -12,6 +14,11 @@
 
   let submitting = false;
   const handleEnhance = createSubmitEnhance((v) => (submitting = v));
+
+  /** @param {string | null} raw */
+  function getSafeRedirect(raw) {
+    return sanitizeRedirectTarget(raw) || "";
+  }
 </script>
 
 <svelte:head>
@@ -46,6 +53,11 @@
   {/if}
 
   <form method="POST" class="auth-form" use:enhance={handleEnhance}>
+    <input
+      type="hidden"
+      name="redirectTo"
+      value={getSafeRedirect(page.url.searchParams.get("redirectTo"))}
+    />
     <PasswordField
       id="currentPassword"
       name="currentPassword"

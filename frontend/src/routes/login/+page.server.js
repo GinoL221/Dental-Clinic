@@ -48,6 +48,17 @@ export const actions = {
       cookies.set("userRole", role, cookieOptions);
       cookies.set("userEmail", email, cookieOptions);
 
+      if (
+        response.mustChangePassword &&
+        safeRedirect &&
+        isAllowedRedirectForRole(safeRedirect, role)
+      ) {
+        throw redirect(
+          303,
+          `/users/change-password?redirectTo=${encodeURIComponent(safeRedirect)}`,
+        );
+      }
+
       if (safeRedirect && isAllowedRedirectForRole(safeRedirect, role)) {
         throw redirect(303, safeRedirect);
       }

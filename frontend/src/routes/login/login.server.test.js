@@ -323,5 +323,65 @@ describe("Login Route Server Actions & Loader", () => {
         location: "/",
       });
     });
+
+    it("redirects directly to /users/change-password?redirectTo=... when mustChangePassword is true and redirectTo is allowed", async () => {
+      const formData = new URLSearchParams();
+      formData.append("email", "patient@dentalclinic.com");
+      formData.append("password", "Temp123!");
+      formData.append(
+        "redirectTo",
+        "/appointments/new?dentistId=4&date=2026-12-28",
+      );
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const cookies = { set: vi.fn() };
+
+      vi.mocked(api.apiFetch).mockResolvedValue({
+        id: 2,
+        role: "PATIENT",
+        token: "mock-jwt-token",
+        mustChangePassword: true,
+      });
+
+      const event = createMockEvent({
+        request,
+        cookies,
+        url: new URL("http://localhost/login"),
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location:
+          "/users/change-password?redirectTo=%2Fappointments%2Fnew%3FdentistId%3D4%26date%3D2026-12-28",
+      });
+    });
+
+    it("keeps default redirect behavior when mustChangePassword is true without an allowed redirectTo", async () => {
+      const formData = new URLSearchParams();
+      formData.append("email", "patient@dentalclinic.com");
+      formData.append("password", "Temp123!");
+      formData.append("redirectTo", "/dashboard");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const cookies = { set: vi.fn() };
+
+      vi.mocked(api.apiFetch).mockResolvedValue({
+        id: 2,
+        role: "PATIENT",
+        token: "mock-jwt-token",
+        mustChangePassword: true,
+      });
+
+      const event = createMockEvent({
+        request,
+        cookies,
+        url: new URL("http://localhost/login"),
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/",
+      });
+    });
   });
 });

@@ -1,7 +1,10 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders, isAuthInvalidError } from "./lib/api.js";
 import { BACKEND_UNAVAILABLE_MESSAGE } from "./lib/sessionGuard.js";
-import { buildLoginRedirectUrl } from "./lib/validation/redirectTo.js";
+import {
+  buildLoginRedirectUrl,
+  sanitizeRedirectTarget,
+} from "./lib/validation/redirectTo.js";
 
 const guardedPrefixes = [
   "/dashboard",
@@ -135,8 +138,20 @@ export async function handle({ event, resolve }) {
   if (
     event.locals.user?.mustChangePassword &&
     !event.url.pathname.startsWith("/users/change-password") &&
-    !event.url.pathname.startsWith("/users/logout")
+    !event.url.pathname.startsWith("/users/logout") &&
+    !event.url.pathname.startsWith("/api/")
   ) {
+    if (event.url.search) {
+      const target = sanitizeRedirectTarget(
+        `${event.url.pathname}${event.url.search}`,
+      );
+      if (target) {
+        throw redirect(
+          303,
+          `/users/change-password?redirectTo=${encodeURIComponent(target)}`,
+        );
+      }
+    }
     throw redirect(303, "/users/change-password");
   }
 
