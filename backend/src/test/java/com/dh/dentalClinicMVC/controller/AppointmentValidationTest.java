@@ -5,10 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentRequestDTO;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.support.WithMockAppUser;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,8 +71,9 @@ public class AppointmentValidationTest {
     int patientId = objectMapper.readTree(patientResponse).get("id").asInt();
 
     // Fecha anterior
-    String date = LocalDate.now().minusDays(1).toString();
-    String time = LocalTime.now().plusHours(1).withSecond(0).withNano(0).toString();
+    LocalDateTime clinicNow = LocalDateTime.now(ClinicClock.ZONE);
+    String date = clinicNow.toLocalDate().minusDays(1).toString();
+    String time = clinicNow.toLocalTime().plusHours(1).withSecond(0).withNano(0).toString();
 
     AppointmentRequestDTO appointmentRequest =
         new AppointmentRequestDTO(
@@ -129,9 +132,10 @@ public class AppointmentValidationTest {
     int patientId = objectMapper.readTree(patientResponse).get("id").asInt();
 
     // Fecha hoy y hora pasada
-    LocalDate today = LocalDate.now();
+    LocalDateTime clinicNow = LocalDateTime.now(ClinicClock.ZONE);
+    LocalDate today = clinicNow.toLocalDate();
     String date = today.toString();
-    LocalTime now = LocalTime.now();
+    LocalTime now = clinicNow.toLocalTime();
     LocalTime pastTime =
         now.getHour() >= 1
             ? now.minusHours(1).withSecond(0).withNano(0)

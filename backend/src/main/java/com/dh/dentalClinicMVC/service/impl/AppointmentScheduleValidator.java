@@ -1,9 +1,11 @@
 package com.dh.dentalClinicMVC.service.impl;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -17,6 +19,12 @@ public final class AppointmentScheduleValidator {
   public static final LocalTime LAST_START = LocalTime.of(17, 30);
 
   public record ValidatedSchedule(LocalDate date, LocalTime time) {}
+
+  private final ClinicClock clinicClock;
+
+  public AppointmentScheduleValidator(ClinicClock clinicClock) {
+    this.clinicClock = clinicClock;
+  }
 
   /** Two same-day appointments overlap when their starts are less than one duration apart. */
   public static boolean overlaps(LocalTime first, LocalTime second) {
@@ -43,7 +51,8 @@ public final class AppointmentScheduleValidator {
       throw new IllegalArgumentException("Fecha inválida: " + dateStr);
     }
 
-    LocalDate today = LocalDate.now();
+    LocalDateTime now = clinicClock.now();
+    LocalDate today = now.toLocalDate();
     if (date.isBefore(today)) {
       throw new IllegalArgumentException("La fecha no puede ser anterior a hoy");
     }
@@ -65,7 +74,7 @@ public final class AppointmentScheduleValidator {
         existing != null && existing.getDate().equals(date) && existing.getTime().equals(time);
     if (!keepsSchedule) {
       requireStartWithinHours(time);
-      if (date.equals(today) && time.isBefore(LocalTime.now())) {
+      if (date.equals(today) && time.isBefore(now.toLocalTime())) {
         throw new IllegalArgumentException("La hora seleccionada ya pasó");
       }
     }

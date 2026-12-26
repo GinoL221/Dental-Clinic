@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
@@ -37,6 +38,7 @@ class AppointmentServiceImplTest {
   @Mock private AppointmentSearchQuery query;
   @Mock private AppointmentScheduleValidator scheduleValidator;
   @Mock private AppointmentScheduleGuard scheduleGuard;
+  @Mock private ClinicClock clinicClock;
 
   private AppointmentServiceImpl service;
 
@@ -49,7 +51,8 @@ class AppointmentServiceImplTest {
             patientRepository,
             query,
             scheduleValidator,
-            scheduleGuard);
+            scheduleGuard,
+            clinicClock);
   }
 
   private static Appointment buildAppointment(Long id, Long patientId, Long dentistId) {

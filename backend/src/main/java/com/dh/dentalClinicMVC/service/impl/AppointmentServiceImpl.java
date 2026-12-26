@@ -1,5 +1,6 @@
 package com.dh.dentalClinicMVC.service.impl;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
@@ -41,6 +42,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
   private final AppointmentSearchQuery query;
   private final AppointmentScheduleValidator scheduleValidator;
   private final AppointmentScheduleGuard scheduleGuard;
+  private final ClinicClock clinicClock;
 
   public AppointmentServiceImpl(
       IAppointmentRepository appointmentRepository,
@@ -48,13 +50,15 @@ public class AppointmentServiceImpl implements IAppointmentService {
       IPatientRepository patientRepository,
       AppointmentSearchQuery query,
       AppointmentScheduleValidator scheduleValidator,
-      AppointmentScheduleGuard scheduleGuard) {
+      AppointmentScheduleGuard scheduleGuard,
+      ClinicClock clinicClock) {
     this.appointmentRepository = appointmentRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
     this.query = query;
     this.scheduleValidator = scheduleValidator;
     this.scheduleGuard = scheduleGuard;
+    this.clinicClock = clinicClock;
   }
 
   @Override
@@ -204,7 +208,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throw new ResourceNotFoundException("Dentista no encontrado con ID: " + dentistId);
     }
 
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = clinicClock.now();
     if (date.isBefore(now.toLocalDate()) || AppointmentScheduleValidator.isWeekend(date)) {
       return List.of();
     }

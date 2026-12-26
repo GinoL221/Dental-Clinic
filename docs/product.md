@@ -119,6 +119,7 @@ Una transición inválida lanza `InvalidStatusTransitionException` (`Appointment
 
 - Fecha `yyyy-MM-dd`, hora `HH:mm`.
 - No se admiten fechas pasadas; el mismo día, tampoco horas anteriores a la actual.
+- «Hoy» y «ahora» se toman de la hora de Buenos Aires (`America/Argentina/Buenos_Aires`, `ClinicClock.java`), aunque el servidor esté en otra zona, tanto al crear y editar turnos como al consultar horarios libres. Las fechas y horas guardadas ya son hora local de la clínica y no se convierten. El dashboard, los datos demo y el frontend todavía usan su propia referencia de «hoy».
 - Solo lunes a viernes.
 - Cada turno dura 30 minutos. Los inicios van de `08:00` a `17:30` y admiten cualquier minuto.
 - Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
