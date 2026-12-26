@@ -1,7 +1,7 @@
 # Sistema de Diseño — Dental Clinic (`design/system.md`)
 
 Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/charts/dashboardCharts.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
-Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común de identidad «Afiche de escuela»** implementada; las vistas específicas de portada, paciente, odontólogo y administración migran en etapas posteriores).
+Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común** y **Etapa 2 — Portada y acceso** de la identidad «Afiche de escuela» implementadas; paciente, odontólogo y administración migran en etapas posteriores).
 
 ---
 
@@ -65,7 +65,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 
 ### 2.3 Escalas cerradas de tipografía, espacio, radio, borde y elevación
 
-- **Tipografía:** `--font: "Gabarito", system-ui, -apple-system, "Segoe UI", sans-serif`; `--fs-1: 0.875rem`, `--fs-2: 1rem`, `--fs-3: 1.125rem`, `--fs-4: 1.25rem`, `--fs-5: 1.5rem`, `--fs-6: 2rem`, `--fs-7: 3rem` (bajan a `1.75rem` / `2.25rem` en `<= 40rem`), `--fs-display: clamp(5.5rem, 15.84vw, 14.25rem)`.
+- **Tipografía:** `--font: "Gabarito", system-ui, -apple-system, "Segoe UI", sans-serif` con `font-size-adjust: from-font` (estabilidad de métricas durante swap) y `color-scheme: light` en `:root`; `--fs-1: 0.875rem` a `--fs-7: 3rem` (bajan a `1.75rem` / `2.25rem` en `<= 40rem`), `--fs-display: clamp(4.75rem, 1.5rem + 9vw, 11.5rem)` (`rem + vw` con relación `<= 2.5x`, WCAG 1.4.4).
 - **Espacio:** `--s-1` (`4px`) a `--s-9` (`96px`).
 - **Radios diferenciados por rol:**
   - `--r-1` (`8px`): chips de estado (etiquetas no clicables) y esquinas de `thead`.
@@ -113,3 +113,8 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 - **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, `<BrandLogo variant="full" />` y texto `--ink-2`.
 - **`EmptyState.svelte`:** usa la silueta vectorial unificada de la muela del logo (`variant="empty"` con sonrisa `--logo-mint`, `variant="error"` con curva neutra y sello `--danger`).
 - **`ConfirmDialog.svelte`:** telón `--backdrop-ink`, diálogo `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», trampa de `Tab`, `Escape` y restauración de foco.
+
+### 3.5 Portada y acceso (`+page.svelte`, `views/landing.css`, `views/auth.css`)
+
+- **Portada («Afiche de escuela», `+page.svelte` + `views/landing.css`):** bandas sólidas a ancho completo (`--mint` hero «Decí aaa.» con la muela vectorial del logo + selector rápido de día/hora en radios nativos `:has(:checked)` y `<select>`; pasos en `--white` + horarios en `--mint-pale`; odontólogos en `--sky` con espejo dental geométrico; cierre en `--mint`; bloque técnico/demo separado `#proyecto` en `--ink` con tarjetas blancas y botones de copia `.btn-copy-cred`). Para invitados, el botón «Pedir turno» abre `<dialog>` nativo (`showModal()`, con `overscroll-behavior: contain` en `dialog:modal` y `dialog::backdrop` sin mutar `body`).
+- **Acceso (`/login`, `/users/register`, `/users/change-password`, `views/auth.css`):** tarjetas `.auth-card` sólidas `--white` con borde `1px solid var(--line)`, `--r-3`, inputs `12px` con `:is(:user-invalid, .is-invalid)`, atributos estándar de autofill (`autocomplete="username" / "current-password" / "new-password"`, `enterkeyhint`, `spellcheck="false"`) y aviso obligatorio de cambio de clave en nivel 2 (`.alert-warning`).

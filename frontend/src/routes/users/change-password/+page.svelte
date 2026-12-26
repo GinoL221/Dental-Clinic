@@ -28,12 +28,20 @@
   backLabel={data.user?.mustChangePassword ? undefined : "Volver al inicio"}
 >
   {#if data.user?.mustChangePassword}
-    <div class="privacy-notice auth-notice mb-3" role="status">
-      <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
-      <div>
-        <strong>Cambio obligatorio:</strong> por seguridad debés actualizar tu contraseña
-        temporal antes de navegar por el sistema.
-      </div>
+    <div
+      class="alert alert-warning privacy-notice auth-notice mb-3"
+      role="status"
+    >
+      <span class="alert-msg">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <span class="alert-body">
+          <strong class="alert-title">Cambio obligatorio</strong>
+          <span class="alert-text">
+            Por seguridad debés actualizar tu contraseña temporal antes de
+            navegar por el sistema.
+          </span>
+        </span>
+      </span>
     </div>
   {/if}
 
@@ -43,6 +51,7 @@
       name="currentPassword"
       label="Contraseña actual o temporal"
       autocomplete="current-password"
+      enterkeyhint="next"
       toggleLabel="Mostrar contraseña actual"
       required
     />
@@ -53,6 +62,7 @@
       label="Nueva contraseña"
       minlength={6}
       autocomplete="new-password"
+      enterkeyhint="next"
       toggleLabel="Mostrar nueva contraseña"
       helpId="newPassword-help"
       helpText="Mínimo 6 caracteres."
@@ -65,6 +75,7 @@
       label="Confirmar nueva contraseña"
       minlength={6}
       autocomplete="new-password"
+      enterkeyhint="done"
       toggleLabel="Mostrar confirmación de contraseña"
       wrapperClass="mb-4"
       required

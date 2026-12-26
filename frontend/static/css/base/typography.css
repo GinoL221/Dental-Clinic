@@ -21,6 +21,7 @@ html {
 
 body {
   font-family: var(--font);
+  font-size-adjust: from-font;
   color: var(--ink);
   caret-color: var(--blue-dark);
   accent-color: var(--blue-dark);
@@ -58,6 +59,13 @@ a {
 
 a:hover {
   color: var(--ink);
+}
+
+code {
+  color: var(--ink);
+  background-color: var(--sky-pale);
+  padding: 0.1em 0.35em;
+  border-radius: var(--r-1);
 }
 
 .stat-card h4,

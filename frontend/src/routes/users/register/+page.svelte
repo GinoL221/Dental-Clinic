@@ -401,6 +401,7 @@
         label="Confirmar Contraseña"
         placeholder="Repití tu contraseña"
         autocomplete="new-password"
+        enterkeyhint="done"
         required
         wrapperClass="col-md-6"
         bind:value={values.confirmPassword}

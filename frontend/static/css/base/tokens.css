@@ -8,6 +8,8 @@
    ================================================================ */
 
 :root {
+  color-scheme: light;
+
   /* === Brand palette === */
   --blue: #4a90e2;
   --blue-dark: #2b6cb0;
@@ -46,7 +48,7 @@
   --fs-5: 1.5rem;
   --fs-6: 2rem;
   --fs-7: 3rem;
-  --fs-display: clamp(5.5rem, 15.84vw, 14.25rem);
+  --fs-display: clamp(4.75rem, 1.5rem + 9vw, 11.5rem);
 
   /* === Spacing === */
   --s-1: 0.25rem;
