@@ -1,0 +1,895 @@
+/* ================================================================
+   Dental Clinic — Patient Views («Afiche de escuela»)
+   ================================================================
+   Translated from the approved design/poster-patient/01-paciente.html
+   prototype. All selectors are .patient-* prefixed to avoid collisions
+   with Bootstrap, landing.css, auth.css, tables.css, and dashboard.css.
+   Uses only design tokens from static/css/base/tokens.css.
+   ================================================================ */
+
+/* === Layout & containers === */
+.patient-wrap {
+  width: min(100% - 2 * var(--gutter), 72rem);
+  margin-inline: auto;
+}
+
+.patient-narrow {
+  max-width: 52rem;
+}
+
+.patient-page {
+  background-color: var(--mint-pale);
+  padding-block: var(--s-7) var(--s-9);
+  flex: 1;
+}
+
+.patient-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--s-6);
+}
+
+.patient-page-head h1 {
+  margin: 0;
+  font-size: var(--fs-7);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.patient-sheet {
+  background-color: var(--white);
+  border-radius: var(--r-3);
+  padding: var(--s-6);
+}
+
+.patient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+}
+
+.patient-quiet-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--h-control);
+  color: var(--blue-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+  border-radius: var(--r-1);
+}
+
+.patient-quiet-link:hover {
+  color: var(--ink);
+}
+
+.patient-quiet-link:focus-visible {
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* === Home & confirmation poster === */
+.patient-poster {
+  background-color: var(--mint);
+  padding-block: var(--s-7) var(--s-6);
+  overflow: clip;
+}
+
+.patient-poster h1 {
+  margin: 0;
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 3.25rem);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.patient-appt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-6);
+  margin-top: var(--s-5);
+}
+
+.patient-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-6);
+  margin: 0;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.patient-when-num {
+  font-size: clamp(9rem, 3rem + 19vw, 19rem);
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  padding-block: var(--s-4) var(--s-3);
+}
+
+.patient-when-words {
+  display: grid;
+  gap: var(--s-1);
+  font-size: clamp(2.25rem, 1rem + 3.6vw, 4.5rem);
+  letter-spacing: -0.03em;
+}
+
+.patient-when-words span:last-child {
+  font-weight: 500;
+}
+
+.patient-sun {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: clamp(14rem, 27vw, 22rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: var(--sky);
+  color: var(--ink);
+  animation: patientRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.patient-sun strong {
+  font-size: clamp(4.25rem, 2rem + 6vw, 7.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-sun span {
+  font-size: var(--fs-4);
+  font-weight: 700;
+}
+
+.patient-sun-tooth {
+  position: absolute;
+  width: 30%;
+  height: auto;
+  left: -4%;
+  bottom: -3%;
+  rotate: -12deg;
+}
+
+.patient-tooth-outline {
+  fill: var(--white);
+  stroke: var(--blue-dark);
+}
+
+.patient-tooth-smile {
+  fill: none;
+  stroke: var(--logo-mint);
+}
+
+@keyframes patientRise {
+  from {
+    translate: 0 2.5rem;
+    scale: 0.9;
+  }
+}
+
+.patient-strip {
+  background-color: var(--white);
+  border-bottom: var(--b-1) solid var(--line);
+  padding-block: var(--s-6);
+}
+
+.patient-strip .patient-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-5) var(--s-7);
+}
+
+.patient-strip h2 {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-5);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.patient-strip p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.patient-after {
+  padding-block: var(--s-7) var(--s-8);
+  background-color: var(--white);
+}
+
+.patient-after .patient-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-4) var(--s-6);
+}
+
+.patient-after p {
+  margin: 0;
+  font-size: var(--fs-4);
+  color: var(--ink);
+}
+
+.patient-done {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.patient-done .patient-poster {
+  flex: 1;
+}
+
+/* === Empty, error & loading states === */
+.patient-state {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-4);
+  text-align: center;
+  padding: var(--s-8) var(--gutter);
+}
+
+.patient-state.on-mint {
+  background-color: var(--mint);
+  color: var(--ink);
+}
+
+.patient-state.on-mint a:not(.btn) {
+  color: var(--ink);
+}
+
+.patient-state h1,
+.patient-state h2 {
+  margin: 0;
+  max-width: 18ch;
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.patient-state p {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--ink-2);
+}
+
+.patient-state.on-mint p {
+  color: var(--ink);
+}
+
+.patient-state-art {
+  width: 9rem;
+  height: auto;
+}
+
+.patient-skeleton {
+  width: min(28rem, 80vw);
+  height: 3rem;
+  border-radius: var(--r-2);
+  background-color: var(--sky-pale);
+}
+
+/* === My Appointments === */
+.patient-group + .patient-group {
+  margin-top: var(--s-8);
+}
+
+.patient-group > h2 {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-6);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.patient-tickets {
+  display: grid;
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.patient-ticket {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-4) var(--s-6);
+}
+
+.patient-ticket h3 {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-5);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.patient-ticket p {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.patient-stamp {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.patient-stamp b {
+  font-size: 4.5rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-past {
+  padding-block: var(--s-2);
+  margin: 0;
+  list-style: none;
+}
+
+.patient-past li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-4);
+}
+
+.patient-past li + li {
+  border-top: var(--b-1) solid var(--line);
+}
+
+.patient-past-detail {
+  display: block;
+  font-size: var(--fs-2);
+  color: var(--ink-2);
+}
+
+.patient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-3);
+  border: var(--b-2) solid transparent;
+  border-radius: var(--r-1);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* Icon fonts must not inherit the body's x-height adjustment (halves them). */
+.patient-chip .bi,
+.patient-field-error .bi {
+  font-size: 1rem;
+  font-size-adjust: none;
+}
+
+/* Bootstrap repaints focused buttons; keep the poster colours. */
+.patient-dialog .btn-outline-primary:focus-visible:not(:hover) {
+  background-color: var(--white);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.patient-ticket .btn-danger-outline:focus-visible:not(:hover) {
+  background-color: var(--white);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.patient-chip-done {
+  background-color: var(--mint);
+  color: var(--ink);
+}
+
+.patient-chip-cancel {
+  background-color: var(--white);
+  border-color: var(--danger);
+  color: var(--danger-dark);
+}
+
+.patient-chip-progress {
+  background-color: var(--blue-dark);
+  color: var(--white);
+}
+
+.patient-chip-scheduled {
+  background-color: var(--sky);
+  color: var(--ink);
+}
+
+/* === Booking === */
+.patient-booking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.patient-from-cover {
+  margin-bottom: var(--s-5);
+}
+
+.patient-steps {
+  display: grid;
+  gap: var(--s-7);
+}
+
+.patient-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.patient-legend {
+  float: none;
+  width: auto;
+  padding: 0;
+  margin-bottom: var(--s-4);
+  font-size: var(--fs-5);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.patient-help {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--ink-2);
+}
+
+.patient-choice {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: var(--h-control);
+  padding: var(--s-2) var(--s-3);
+  border: var(--b-2) solid var(--control-line);
+  border-radius: var(--r-2);
+  background-color: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.patient-choice:hover {
+  border-color: var(--ink);
+  background-color: var(--sky-pale);
+}
+
+.patient-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.patient-choice:has(:checked) {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+
+.patient-choice:has(:focus-visible) {
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 3px;
+}
+
+/*
+ * WebKit drops :focus-visible when arrow keys move between radios, so it also
+ * needs plain :focus. Safari does not focus radios on click. The query only
+ * matches WebKit.
+ */
+@supports (hanging-punctuation: first) {
+  .patient-choice:has(input:focus) {
+    outline: var(--b-3) solid var(--ink);
+    outline-offset: 3px;
+  }
+}
+
+.patient-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--s-3);
+}
+
+.patient-people .patient-choice {
+  padding: var(--s-4);
+  line-height: 1.25;
+}
+
+.patient-people small {
+  font-size: var(--fs-2);
+  margin-top: var(--s-1);
+  color: inherit;
+}
+
+.patient-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: var(--s-2);
+}
+
+.patient-day {
+  justify-items: center;
+  text-align: center;
+  line-height: 1.05;
+  padding-block: var(--s-3);
+}
+
+.patient-day b {
+  font-size: var(--fs-6);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-day span {
+  font-size: var(--fs-1);
+  font-weight: 700;
+}
+
+.patient-other-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-4);
+}
+
+.patient-other-day label {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.patient-input {
+  min-height: var(--h-control);
+  max-width: 100%;
+  padding: var(--s-2) var(--s-4);
+  border: var(--b-2) solid var(--control-line);
+  border-radius: var(--r-2);
+  background-color: var(--white);
+  color: var(--ink);
+  font: 500 var(--fs-3)/1.3 var(--font);
+  transition: border-color 0.15s ease;
+}
+
+/* WebKit sizes an empty date field to its padding without an explicit width. */
+.patient-input[type="date"] {
+  width: 13rem;
+}
+
+.patient-input:focus-visible {
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+  border-color: var(--ink);
+}
+
+.patient-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  border-width: var(--b-3);
+}
+
+.patient-textarea {
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.patient-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: var(--s-2);
+}
+
+.patient-times .patient-choice {
+  justify-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-times + .patient-slot-title {
+  margin-top: var(--s-5);
+}
+
+.patient-slot-title {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-2);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.patient-blank {
+  padding: var(--s-5);
+  border-radius: var(--r-2);
+  background-color: var(--sky-pale);
+  color: var(--ink);
+}
+
+.patient-blank .btn {
+  margin-top: var(--s-4);
+}
+
+.patient-field-error {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  color: var(--danger-dark);
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+
+.patient-summary {
+  position: sticky;
+  top: calc(var(--header-h) + var(--s-4));
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-5);
+  border-radius: var(--r-3);
+  background-color: var(--sky);
+  color: var(--ink);
+}
+
+.patient-summary-big {
+  font-size: var(--fs-7);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-summary-date {
+  font-size: var(--fs-5);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.patient-summary .btn {
+  width: 100%;
+}
+
+/* === Dentist directory === */
+.patient-directory {
+  padding-block: var(--s-2);
+  margin: 0;
+  list-style: none;
+}
+
+.patient-directory li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-4);
+  padding-block: var(--s-6);
+}
+
+.patient-directory li + li {
+  border-top: var(--b-1) solid var(--line);
+}
+
+.patient-directory li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.patient-directory h2 {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-5);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.patient-directory p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* === Native modal <dialog> (Modern Web Guidance) === */
+dialog.patient-dialog {
+  width: min(100% - 2rem, 30rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: var(--s-6);
+  border: 0;
+  border-radius: var(--r-3);
+  background-color: var(--white);
+  color: var(--ink);
+  box-shadow: var(--e-2);
+}
+
+dialog.patient-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.patient-dialog::backdrop {
+  background-color: var(--backdrop-ink);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.patient-dialog h2 {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-6);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.patient-dialog p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.patient-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+
+/* === Responsive === */
+@media (max-width: 52rem) {
+  .patient-booking {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patient-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .patient-summary {
+    position: static;
+  }
+}
+
+@media (max-width: 40rem) {
+  .patient-page {
+    padding-block: var(--s-5) var(--s-8);
+  }
+
+  .patient-sheet {
+    padding: var(--s-5) var(--s-4);
+  }
+
+  .patient-poster {
+    padding-block: var(--s-5) var(--s-4);
+  }
+
+  .patient-appt {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-2);
+    margin-top: var(--s-2);
+  }
+
+  .patient-when {
+    column-gap: var(--s-4);
+    flex-wrap: nowrap;
+  }
+
+  .patient-when-num {
+    font-size: clamp(7.5rem, 42vw, 11rem);
+  }
+
+  .patient-when-words {
+    font-size: clamp(1.6rem, 8vw, 2.5rem);
+  }
+
+  .patient-sun {
+    justify-self: end;
+    width: 13rem;
+  }
+
+  .patient-strip {
+    padding-block: var(--s-5);
+  }
+
+  .patient-strip .patient-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .patient-ticket {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .patient-stamp b {
+    font-size: 3.25rem;
+  }
+
+  .patient-ticket .btn {
+    grid-column: 1 / -1;
+  }
+
+  .patient-directory .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 24rem) {
+  .patient-when {
+    column-gap: var(--s-3);
+  }
+
+  .patient-when-num {
+    font-size: clamp(6rem, 36vw, 7.5rem);
+  }
+
+  .patient-when-words {
+    font-size: clamp(1.35rem, 7.2vw, 1.75rem);
+  }
+
+  .patient-sun {
+    width: 11rem;
+  }
+
+  .patient-sun strong {
+    font-size: 3rem;
+  }
+
+  .patient-ticket {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+
+  .patient-stamp {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: var(--s-2);
+  }
+
+  .patient-stamp b {
+    font-size: 2.5rem;
+  }
+
+  .patient-dialog {
+    padding: var(--s-5);
+  }
+
+  .patient-dialog-actions .btn {
+    width: 100%;
+  }
+}
+
+/* === Reduced motion === */
+@media (prefers-reduced-motion: reduce) {
+  .patient-sun {
+    animation: none;
+  }
+
+  .patient-choice,
+  .patient-input {
+    transition: none;
+  }
+}
