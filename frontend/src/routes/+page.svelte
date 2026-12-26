@@ -248,7 +248,7 @@
       </svg>
       <h1>No pudimos cargar tu próximo turno</h1>
       <p>Falló la conexión. Esto no significa que no tengas turnos.</p>
-      <a href="/" class="btn btn-primary">Reintentar</a>
+      <a href="/" class="btn btn-primary" data-sveltekit-reload>Reintentar</a>
     </section>
   {:else if nextAppointment}
     <section class="patient-poster">
