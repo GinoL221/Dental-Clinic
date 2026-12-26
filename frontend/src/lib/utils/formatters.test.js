@@ -213,7 +213,7 @@ describe("formatters", () => {
   describe("APPOINTMENT_HOURS_HELP", () => {
     it("matches the clinical schedule hours copy", () => {
       expect(APPOINTMENT_HOURS_HELP).toBe(
-        "Atención de lunes a viernes, de 08:00 a 18:00.",
+        "Atención de lunes a viernes. Turnos de 30 minutos, con inicios de 08:00 a 17:30.",
       );
     });
   });

@@ -26,6 +26,19 @@
   let selectedPatientId = initialPatientId ? String(initialPatientId) : "";
   const initialDentistId = data.appointment?.dentistId;
   let selectedDentistId = initialDentistId ? String(initialDentistId) : "";
+  let selectedDate =
+    form?.oldData?.appointmentDate ?? data.appointment?.date ?? "";
+  let selectedTime =
+    form?.oldData?.appointmentTime ?? data.appointment?.time ?? "";
+
+  // Mirrors the backend: a stored schedule outside business hours stays
+  // editable only while date, time and participants are kept. Any change is a
+  // new reservation, so the 08:00–17:30 bounds apply again.
+  $: keepsReservation =
+    selectedDate === data.appointment?.date &&
+    selectedTime === data.appointment?.time &&
+    selectedPatientId === String(data.appointment?.patientId) &&
+    selectedDentistId === String(data.appointment?.dentistId);
 
   $: selectedPatient = data.patients.find(function (/** @type {any} */ p) {
     return p.id === parseInt(selectedPatientId);
@@ -52,6 +65,12 @@
     }
     if (form.oldData.dentistId !== undefined) {
       selectedDentistId = String(form.oldData.dentistId);
+    }
+    if (form.oldData.appointmentDate !== undefined) {
+      selectedDate = String(form.oldData.appointmentDate);
+    }
+    if (form.oldData.appointmentTime !== undefined) {
+      selectedTime = String(form.oldData.appointmentTime);
     }
     if (form.oldData.status !== undefined && form.oldData.status !== "") {
       selectedStatus = String(form.oldData.status);
@@ -190,7 +209,7 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "date"))}
           id="appointmentDate"
           name="appointmentDate"
-          value={form?.oldData?.appointmentDate ?? appointment.date ?? ""}
+          bind:value={selectedDate}
           aria-invalid={fieldErrorFor(fieldErrors, "date") ? "true" : undefined}
           aria-describedby={fieldErrorFor(fieldErrors, "date")
             ? "appointmentDate-error appointment-hours-help"
@@ -213,9 +232,9 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "time"))}
           id="appointmentTime"
           name="appointmentTime"
-          min="08:00"
-          max="18:00"
-          value={form?.oldData?.appointmentTime ?? appointment.time ?? ""}
+          min={keepsReservation ? undefined : "08:00"}
+          max={keepsReservation ? undefined : "17:30"}
+          bind:value={selectedTime}
           aria-invalid={fieldErrorFor(fieldErrors, "time") ? "true" : undefined}
           aria-describedby={fieldErrorFor(fieldErrors, "time")
             ? "appointmentTime-error appointment-hours-help"
