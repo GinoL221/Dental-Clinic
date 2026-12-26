@@ -71,7 +71,7 @@ export default defineConfig({
             use: { ...devices["Desktop Firefox"] },
             dependencies: ["setup"],
             testMatch:
-              /(auth|authorization|booking|role-locked-forms)\.spec\.js/,
+              /(auth|authorization|booking|patient-journey|role-locked-forms)\.spec\.js/,
           },
         ]
       : []),

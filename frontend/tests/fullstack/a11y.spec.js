@@ -1,6 +1,12 @@
 // Automated WCAG 2.0/2.1 A/AA accessibility audit across primary routes and
 // interactive dialogs using @axe-core/playwright.
-import { test, expect, expectNoA11yViolations } from "./fixtures/e2e.js";
+import {
+  test,
+  expect,
+  backendUrl,
+  readAuthToken,
+  expectNoA11yViolations,
+} from "./fixtures/e2e.js";
 import { ListPage } from "./pages/lists.js";
 
 test("public routes (/, /login, and /users/register) have zero WCAG A/AA violations", async ({
@@ -51,4 +57,44 @@ test("open delete ConfirmDialog has zero WCAG A/AA violations", async ({
 
   await dialog.getByRole("button", { name: "Cancelar" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("authenticated patient views (/, /appointments, /appointments/add, /dentists, /patients/edit/{id}) and cancel dialog have zero WCAG A/AA violations", async ({
+  nonAdminPage,
+}) => {
+  const token = await readAuthToken(nonAdminPage);
+  expect(token).toBeTruthy();
+  const meRes = await nonAdminPage.request.get(`${backendUrl()}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(meRes.ok()).toBe(true);
+  const me = await meRes.json();
+  const patientId = me.id;
+
+  const routes = [
+    "/",
+    "/appointments",
+    "/appointments/add",
+    "/dentists",
+    `/patients/edit/${patientId}`,
+  ];
+
+  for (const route of routes) {
+    await nonAdminPage.goto(route);
+    await expect(nonAdminPage.locator("main, h1").first()).toBeVisible();
+    await expectNoA11yViolations(nonAdminPage);
+  }
+
+  await nonAdminPage.goto("/appointments");
+  const cancelBtn = nonAdminPage
+    .getByRole("button", { name: /Cancelar turno/i })
+    .first();
+  if (await cancelBtn.isVisible()) {
+    await cancelBtn.click();
+    const dialog = nonAdminPage.locator("dialog.patient-dialog");
+    await expect(dialog).toBeVisible();
+    await expectNoA11yViolations(nonAdminPage);
+    await dialog.getByRole("button", { name: "Mantener turno" }).click();
+    await expect(dialog).toBeHidden();
+  }
 });

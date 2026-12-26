@@ -69,6 +69,8 @@ const BOOKING_SLOTS = new Map([
   ["ui-booking/fullstack-firefox", "11:30"],
   ["status-transition/fullstack-chromium", "12:00"],
   ["delete-flow/fullstack-chromium", "12:30"],
+  ["patient-journey/fullstack-chromium", "13:00"],
+  ["patient-journey/fullstack-firefox", "13:30"],
 ]);
 
 /**
