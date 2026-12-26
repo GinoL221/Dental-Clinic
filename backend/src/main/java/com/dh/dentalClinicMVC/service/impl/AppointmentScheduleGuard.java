@@ -43,7 +43,13 @@ public class AppointmentScheduleGuard {
     return appointment;
   }
 
-  /** Locks both participants and rejects a start that overlaps one of their active appointments. */
+  /**
+   * Locks both participants and rejects a start that overlaps one of their active appointments.
+   *
+   * <p>The business-hours check is repeated here on purpose: schedule validation lets an unchanged
+   * stored date and time through, but reserving that slot again, for instance after changing the
+   * dentist or patient, requires a start within hours.
+   */
   public void reserve(
       Long dentistId,
       Long patientId,

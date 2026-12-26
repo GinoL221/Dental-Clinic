@@ -4,7 +4,7 @@
 import {
   test,
   expect,
-  nextUtcWeekday,
+  bookingDate,
   toIsoDate,
   bookableTime,
   backendUrl,
@@ -67,7 +67,7 @@ test("logout clears session cookies, revokes backend JWT, and blocks subsequent 
 test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) persists and removes status selector on terminal state", async ({
   adminPage,
 }, testInfo) => {
-  const date = toIsoDate(nextUtcWeekday());
+  const date = toIsoDate(bookingDate(testInfo));
   const time = bookableTime("status-transition", testInfo.project.name);
   const description = `E2E status transition ${Date.now()}`;
 
@@ -131,7 +131,7 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
 test("confirmed deletion removes an appointment and deleting a patient with appointments surfaces 409 error", async ({
   adminPage,
 }, testInfo) => {
-  const date = toIsoDate(nextUtcWeekday());
+  const date = toIsoDate(bookingDate(testInfo));
   const time = bookableTime("delete-flow", testInfo.project.name);
   const description = `E2E delete flow ${Date.now()}`;
 

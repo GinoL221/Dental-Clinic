@@ -25,7 +25,8 @@ public final class AppointmentScheduleValidator {
 
   public static void requireStartWithinHours(LocalTime time) {
     if (time.isBefore(FIRST_START) || time.isAfter(LAST_START)) {
-      throw new IllegalArgumentException("La hora debe estar entre 08:00 y 17:30");
+      throw new IllegalArgumentException(
+          "La hora debe estar entre " + FIRST_START + " y " + LAST_START);
     }
   }
 

@@ -133,6 +133,9 @@ test("an empty breakdown renders the empty state without an uncaught JS error", 
   const dashboard = new DashboardPage(adminPage);
   await dashboard.goto();
 
+  // Wait for client rendering so hydration cannot reset the first date.
+  await expect(dashboard.statusChartRendered()).toBeVisible();
+
   // A far-future range matches zero appointments, so the dentist breakdown
   // (unlike the status breakdown, which always zero-fills all 4 statuses)
   // is genuinely empty.
@@ -141,6 +144,9 @@ test("an empty breakdown renders the empty state without an uncaught JS error", 
     to: NO_MATCH_TO,
   });
 
+  const submitted = new URL(adminPage.url()).searchParams;
+  expect(submitted.get("from")).toBe(NO_MATCH_FROM);
+  expect(submitted.get("to")).toBe(NO_MATCH_TO);
   await expect(dashboard.dentistChartEmpty()).toBeVisible();
   await expect(dashboard.dentistChart()).toBeHidden();
   await expect(adminPage.locator("#stats-cards")).toBeVisible();

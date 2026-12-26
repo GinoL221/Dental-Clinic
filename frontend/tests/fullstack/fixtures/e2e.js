@@ -38,16 +38,32 @@ export function nextUtcWeekday(from = new Date()) {
   return date;
 }
 
+// Repeats and retries of a run share the database, so each gets its own weekday
+// after the seeded one. The Cantor pairing is unique for any pair and maps the
+// first run (0, 0) to the seeded appointment's date.
+/**
+ * @param {{ repeatEachIndex: number, retry: number }} testInfo
+ * @param {Date} [from]
+ */
+export function bookingDate({ repeatEachIndex, retry }, from = new Date()) {
+  const diagonal = repeatEachIndex + retry;
+  const offset = (diagonal * (diagonal + 1)) / 2 + retry;
+  let date = nextUtcWeekday(from);
+  for (let i = 0; i < offset; i++) date = nextUtcWeekday(date);
+  return date;
+}
+
 /** @param {Date} date */
 export function toIsoDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// Every booking journey shares the seeded patient, dentist, next-weekday date
-// and in-memory database across projects (the seeded appointment owns 10:00),
-// so each scenario/project run gets its own fixed, non-overlapping 30-minute
-// slot. The database is recreated per runner invocation, so reruns cannot
-// collide. Add a slot here when a new run books an appointment.
+// Every booking journey shares the seeded patient, dentist and in-memory
+// database across projects (the seeded appointment owns 10:00 on the next
+// weekday), so each scenario/project run gets its own fixed, non-overlapping
+// 30-minute slot; bookingDate separates repeats and retries. The database is
+// recreated per runner invocation, so reruns cannot collide. Add a slot here
+// when a new run books an appointment.
 const BOOKING_SLOTS = new Map([
   ["ui-booking/fullstack-chromium", "11:00"],
   ["ui-booking/fullstack-firefox", "11:30"],

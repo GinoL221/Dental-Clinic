@@ -423,6 +423,27 @@ test("bookableTime is deterministic and rejects unassigned booking runs", () => 
   );
 });
 
+test("bookingDate keeps the seeded date first and gives every repeat/retry its own weekday", () => {
+  const from = new Date("2026-03-06T12:00:00Z"); // Friday
+  const dateFor = (
+    /** @type {number} */ repeatEachIndex,
+    /** @type {number} */ retry,
+  ) => e2e.toIsoDate(e2e.bookingDate({ repeatEachIndex, retry }, from));
+
+  assert.equal(dateFor(0, 0), e2e.toIsoDate(e2e.nextUtcWeekday(from)));
+
+  const dates = [];
+  for (let repeatEachIndex = 0; repeatEachIndex < 5; repeatEachIndex++) {
+    for (let retry = 0; retry < 5; retry++) {
+      const date = dateFor(repeatEachIndex, retry);
+      assert.equal(date, dateFor(repeatEachIndex, retry));
+      assert.ok(![0, 6].includes(new Date(date).getUTCDay()), date);
+      dates.push(date);
+    }
+  }
+  assert.equal(new Set(dates).size, dates.length, dates.join(", "));
+});
+
 test("runner-signal-1 SIGINT sent during readiness wait triggers cleanup and exits 130", async () => {
   const fakeProcess = new EventEmitter();
   let cleanupCalled = false;

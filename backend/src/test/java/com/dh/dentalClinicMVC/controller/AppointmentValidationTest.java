@@ -348,7 +348,7 @@ public class AppointmentValidationTest {
         .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
 
     // Probar 17:31 -> 400
-    AppointmentRequestDTO app1801 =
+    AppointmentRequestDTO app1731 =
         new AppointmentRequestDTO(
             (long) dentistId, (long) patientId, dateStr, "17:31", "Outside working hours 17:31");
     mockMvc
@@ -356,7 +356,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1801)))
+                .content(objectMapper.writeValueAsString(app1731)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
   }
@@ -423,7 +423,7 @@ public class AppointmentValidationTest {
         .andExpect(status().isCreated());
 
     // Probar 17:30 -> 201
-    AppointmentRequestDTO app1800 =
+    AppointmentRequestDTO app1730 =
         new AppointmentRequestDTO(
             (long) dentistId,
             (long) patientId,
@@ -435,7 +435,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1800)))
+                .content(objectMapper.writeValueAsString(app1730)))
         .andExpect(status().isCreated());
   }
 
