@@ -300,6 +300,28 @@ public class AppointmentController {
             scopedPatient, scopedDentist, status, fromDate, toDate, pageable));
   }
 
+  @Operation(summary = "Cancela un turno propio futuro del paciente autenticado")
+  @ApiResponse(
+      responseCode = "404",
+      description = "Turno no encontrado",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "Solo se pueden cancelar turnos programados y futuros",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @PatchMapping("/{id}/cancel")
+  @PreAuthorize("hasRole('PATIENT')")
+  public ResponseEntity<AppointmentDTO> cancelOwn(@PathVariable Long id, Authentication auth)
+      throws ResourceNotFoundException {
+    return ResponseEntity.ok(appointmentService.cancelOwn(auth.getName(), id));
+  }
+
   @Operation(summary = "Cambia el estado de un turno")
   @ApiResponse(
       responseCode = "404",

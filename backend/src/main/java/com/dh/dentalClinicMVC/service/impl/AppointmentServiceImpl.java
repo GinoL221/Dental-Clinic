@@ -24,9 +24,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AppointmentServiceImpl implements IAppointmentService {
 
+  private static final Logger log = LoggerFactory.getLogger(AppointmentServiceImpl.class);
   private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
   private final IAppointmentRepository appointmentRepository;
@@ -248,6 +252,38 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throw new InvalidStatusTransitionException(appointment.getStatus(), status);
     }
     appointment.setStatus(status);
+    Appointment saved = appointmentRepository.save(appointment);
+    return AppointmentResponseMapper.toDTO(saved);
+  }
+
+  @Override
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
+  public AppointmentDTO cancelOwn(String patientEmail, Long id) throws ResourceNotFoundException {
+    Patient patient =
+        patientRepository.findByEmail(patientEmail).orElseThrow(StalePrincipalException::new);
+
+    Appointment appointment =
+        scheduleGuard
+            .lockAppointment(id)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("No se encontró el turno con id: " + id));
+
+    if (appointment.getPatient() == null
+        || !Objects.equals(appointment.getPatient().getId(), patient.getId())) {
+      log.warn("IDOR attempt: patient {} tried to cancel appointment {}", patient.getId(), id);
+      throw new AccessDeniedException("No tienes permisos para realizar esta acción");
+    }
+
+    if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
+      throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos programados");
+    }
+
+    if (!appointment.getDate().atTime(appointment.getTime()).isAfter(clinicClock.now())) {
+      throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos futuros");
+    }
+
+    appointment.setStatus(AppointmentStatus.CANCELLED);
     Appointment saved = appointmentRepository.save(appointment);
     return AppointmentResponseMapper.toDTO(saved);
   }

@@ -58,6 +58,19 @@ Las escrituras simultáneas se serializan con bloqueos de fila, porque la constr
 | `403`  | Rol distinto de `PATIENT`, o cambio de contraseña obligatorio pendiente (`mustChangePassword`). |
 | `404`  | El odontólogo no existe. |
 
+### Caso especial: cancelación propia de turno
+
+`PATCH /api/appointments/{id}/cancel` es exclusivo de `PATIENT`, no lleva cuerpo y valida bajo bloqueo de fila (`READ_COMMITTED`) propiedad, estado `SCHEDULED` e inicio estrictamente futuro en hora de Buenos Aires (`ClinicClock`).
+
+| Código | Cuándo |
+| ------ | ------ |
+| `200`  | Turno propio programado y futuro cancelado (`status: "CANCELLED"`), devolviendo el `AppointmentDTO` actualizado. |
+| `400`  | El parámetro de ruta `{id}` no es numérico (`MethodArgumentTypeMismatchException`). |
+| `401`  | Sin sesión válida, o la cuenta `PATIENT` ya no tiene un paciente asociado (`StalePrincipalException`). |
+| `403`  | Rol distinto de `PATIENT`, cambio de contraseña obligatorio pendiente (`mustChangePassword`), o el turno pertenece a otro paciente (sin filtrar estado ni fecha ajenos). |
+| `404`  | El turno no existe. |
+| `409`  | El turno no está en estado `SCHEDULED` (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) o su inicio no es estrictamente futuro (incluye igualdad exacta con `ClinicClock.now()`). |
+
 ### Caso especial: cambio de contraseña en la auto-actualización
 
 `PUT /api/patients/{id}` o `PUT /api/dentists/{id}` invocados por el propio paciente u odontólogo (rol no ADMIN): si el cuerpo incluye una `password` no vacía, el endpoint responde **400** con `error: "Cambio de contraseña no permitido"` y `message: "Password changes must go through /auth/change-password"`, sin persistir ningún campo del registro (la rotación de contraseña va por `POST /api/auth/change-password`; handler `PasswordChangeNotAllowedException` en `GlobalExceptionHandler`). Un `password` nulo o vacío sigue aceptándose y las actualizaciones ADMIN no están afectadas.
