@@ -54,7 +54,9 @@
     cancelling = null;
     if (!submitted) return;
     await tick();
-    messageEl?.focus();
+    // Start from the top so phones keep the result on screen.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    messageEl?.focus({ preventScroll: true });
   }
 
   /** @type {{ form: HTMLFormElement; name: string } | null} */

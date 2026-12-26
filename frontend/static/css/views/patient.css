@@ -563,6 +563,8 @@
 }
 
 .patient-day {
+  /* Day numbers never split, unlike the other choices' free text. */
+  overflow-wrap: normal;
   justify-items: center;
   text-align: center;
   line-height: 1.05;
