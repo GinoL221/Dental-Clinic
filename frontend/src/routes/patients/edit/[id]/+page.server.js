@@ -85,7 +85,12 @@ export const actions = {
         body: JSON.stringify(patientData),
       });
 
-      throw redirect(303, "/patients");
+      throw redirect(
+        303,
+        locals.user.role === "PATIENT"
+          ? `/patients/edit/${patientId}?saved=true`
+          : "/patients",
+      );
     } catch (error) {
       const err = /** @type {any} */ (error);
       if (err.status === 303 || err.status === 302 || err.status === 307) {
