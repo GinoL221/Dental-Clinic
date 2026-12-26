@@ -7,7 +7,6 @@ import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
-import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
 import com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
@@ -18,11 +17,13 @@ import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -33,22 +34,25 @@ public class AppointmentServiceImpl implements IAppointmentService {
   private final IPatientRepository patientRepository;
   private final AppointmentSearchQuery query;
   private final AppointmentScheduleValidator scheduleValidator;
+  private final AppointmentScheduleGuard scheduleGuard;
 
   public AppointmentServiceImpl(
       IAppointmentRepository appointmentRepository,
       IDentistRepository dentistRepository,
       IPatientRepository patientRepository,
       AppointmentSearchQuery query,
-      AppointmentScheduleValidator scheduleValidator) {
+      AppointmentScheduleValidator scheduleValidator,
+      AppointmentScheduleGuard scheduleGuard) {
     this.appointmentRepository = appointmentRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
     this.query = query;
     this.scheduleValidator = scheduleValidator;
+    this.scheduleGuard = scheduleGuard;
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AppointmentDTO save(AppointmentDTO appointmentDTO) {
     Patient patient =
@@ -75,11 +79,6 @@ public class AppointmentServiceImpl implements IAppointmentService {
         scheduleValidator.validateSchedule(
             appointmentDTO.getDate(), appointmentDTO.getTime(), null);
 
-    if (appointmentRepository.existsByDentist_IdAndDateAndTimeAndStatusNot(
-        dentist.getId(), schedule.date(), schedule.time(), AppointmentStatus.CANCELLED)) {
-      throw new DuplicateResourceException("El odontólogo ya tiene un turno en esa fecha y hora");
-    }
-
     appointment.setDate(schedule.date());
     appointment.setTime(schedule.time());
     appointment.setDescription(appointmentDTO.getDescription());
@@ -92,6 +91,10 @@ public class AppointmentServiceImpl implements IAppointmentService {
       }
     } else {
       appointment.setStatus(AppointmentStatus.SCHEDULED); // Default
+    }
+
+    if (appointment.getStatus() != AppointmentStatus.CANCELLED) {
+      scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, null);
     }
 
     Appointment savedAppointment = appointmentRepository.save(appointment);
@@ -109,12 +112,12 @@ public class AppointmentServiceImpl implements IAppointmentService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AppointmentDTO update(AppointmentDTO appointmentDTO) throws ResourceNotFoundException {
     Appointment existing =
-        appointmentRepository
-            .findById(appointmentDTO.getId())
+        scheduleGuard
+            .lockAppointment(appointmentDTO.getId())
             .orElseThrow(() -> new ResourceNotFoundException("El ID no puede ser nulo"));
 
     Patient patient =
@@ -137,13 +140,26 @@ public class AppointmentServiceImpl implements IAppointmentService {
         scheduleValidator.validateSchedule(
             appointmentDTO.getDate(), appointmentDTO.getTime(), existing);
 
-    if (appointmentRepository.existsByDentist_IdAndDateAndTimeAndStatusNotAndIdNot(
-        dentist.getId(),
-        schedule.date(),
-        schedule.time(),
-        AppointmentStatus.CANCELLED,
-        existing.getId())) {
-      throw new DuplicateResourceException("El odontólogo ya tiene un turno en esa fecha y hora");
+    AppointmentStatus status = existing.getStatus();
+    if (appointmentDTO.getStatus() != null) {
+      try {
+        status = AppointmentStatus.valueOf(appointmentDTO.getStatus());
+      } catch (IllegalArgumentException e) {
+        status = AppointmentStatus.SCHEDULED;
+      }
+    }
+
+    // An active appointment that keeps its slot and participants adds no new reservation.
+    boolean keepsReservation =
+        existing.getStatus() != AppointmentStatus.CANCELLED
+            && existing.getDate().equals(schedule.date())
+            && existing.getTime().equals(schedule.time())
+            && Objects.equals(existing.getDentist(), dentist)
+            && Objects.equals(existing.getPatient(), patient);
+
+    // Reserve before mutating the managed row: a query would otherwise flush it ahead of the locks.
+    if (status != AppointmentStatus.CANCELLED && !keepsReservation) {
+      scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, existing.getId());
     }
 
     existing.setPatient(patient);
@@ -151,14 +167,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
     existing.setDate(schedule.date());
     existing.setTime(schedule.time());
     existing.setDescription(appointmentDTO.getDescription());
-
-    if (appointmentDTO.getStatus() != null) {
-      try {
-        existing.setStatus(AppointmentStatus.valueOf(appointmentDTO.getStatus()));
-      } catch (IllegalArgumentException e) {
-        existing.setStatus(AppointmentStatus.SCHEDULED);
-      }
-    }
+    existing.setStatus(status);
 
     appointmentRepository.save(existing);
     return AppointmentResponseMapper.toDTO(existing);
@@ -180,13 +189,13 @@ public class AppointmentServiceImpl implements IAppointmentService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AppointmentDTO updateStatus(Long id, AppointmentStatus status)
       throws ResourceNotFoundException {
     Appointment appointment =
-        appointmentRepository
-            .findById(id)
+        scheduleGuard
+            .lockAppointment(id)
             .orElseThrow(
                 () -> new ResourceNotFoundException("No se encontró el turno con id: " + id));
     if (!appointment.getStatus().canTransitionTo(status)) {

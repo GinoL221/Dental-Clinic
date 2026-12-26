@@ -151,12 +151,12 @@ public class AppointmentValidationTest {
         today.getDayOfWeek() == java.time.DayOfWeek.SATURDAY
             || today.getDayOfWeek() == java.time.DayOfWeek.SUNDAY;
     boolean isWithinBusinessHours =
-        !pastTime.isBefore(LocalTime.of(8, 0)) && !pastTime.isAfter(LocalTime.of(18, 0));
+        !pastTime.isBefore(LocalTime.of(8, 0)) && !pastTime.isAfter(LocalTime.of(17, 30));
     String expectedMessage;
     if (isWeekend) {
       expectedMessage = "Solo se pueden programar citas de lunes a viernes";
     } else if (!isWithinBusinessHours) {
-      expectedMessage = "La hora debe estar entre 08:00 y 18:00";
+      expectedMessage = "La hora debe estar entre 08:00 y 17:30";
     } else {
       expectedMessage = "La hora seleccionada ya pasó";
     }
@@ -345,12 +345,12 @@ public class AppointmentValidationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(app0759)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 18:00"));
+        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
 
-    // Probar 18:01 -> 400
+    // Probar 17:31 -> 400
     AppointmentRequestDTO app1801 =
         new AppointmentRequestDTO(
-            (long) dentistId, (long) patientId, dateStr, "18:01", "Outside working hours 18:01");
+            (long) dentistId, (long) patientId, dateStr, "17:31", "Outside working hours 17:31");
     mockMvc
         .perform(
             post("/appointments")
@@ -358,7 +358,7 @@ public class AppointmentValidationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(app1801)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 18:00"));
+        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
   }
 
   @Test
@@ -422,14 +422,14 @@ public class AppointmentValidationTest {
                 .content(objectMapper.writeValueAsString(app0800)))
         .andExpect(status().isCreated());
 
-    // Probar 18:00 -> 201
+    // Probar 17:30 -> 201
     AppointmentRequestDTO app1800 =
         new AppointmentRequestDTO(
             (long) dentistId,
             (long) patientId,
             dateStr,
-            "18:00",
-            "Upper boundary working hours 18:00");
+            "17:30",
+            "Upper boundary working hours 17:30");
     mockMvc
         .perform(
             post("/appointments")

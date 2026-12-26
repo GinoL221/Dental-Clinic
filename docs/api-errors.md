@@ -33,13 +33,19 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `401`  | Sin token, token inválido/expirado, principal sin fila de respaldo (stale principal), credenciales incorrectas (login).                                                    | `No autenticado`, `Credenciales inválidas`                                                          |
 | `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
 | `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
-| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno duplicado, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
+| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno superpuesto, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
 | `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 
 El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**.
+
+### Caso especial: turnos superpuestos
+
+`POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.
+
+Las escrituras simultáneas se serializan con bloqueos de fila, porque la constraint única solo cubre inicios idénticos.
 
 ### Caso especial: cambio de contraseña en la auto-actualización
 

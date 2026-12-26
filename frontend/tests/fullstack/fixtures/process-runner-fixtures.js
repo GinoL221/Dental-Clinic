@@ -1,5 +1,5 @@
 // Fixtures for process-runner tests only (PR2 scope, plus the PR3 correction's
-// pickBookableTime coverage in process-runner.spec.js): env/readiness building
+// bookableTime coverage in process-runner.spec.js): env/readiness building
 // blocks and fake-service helpers, consumed only by process-runner.spec.js.
 // Playwright browser-journey fixtures (storage states, nextUtcWeekday, etc.)
 // live in ./e2e.js instead — split out for one coherent purpose per file.

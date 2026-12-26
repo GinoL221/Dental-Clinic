@@ -18,7 +18,7 @@ import {
   releasePort,
   isPortFree,
 } from "./fixtures/process-runner-fixtures.js";
-import { pickBookableTime } from "./fixtures/e2e.js";
+import * as e2e from "./fixtures/e2e.js";
 import {
   lazyFakeService,
   stopOwnedServices,
@@ -370,35 +370,56 @@ test("runner-fix-3 a cleanup failure during an early child-exit is reported, not
   assert.equal(result.cleanupOk, false);
 });
 
-// Correction: pickBookableTime() must be genuinely collision-resistant, not
-// merely a wall-clock-derived bucket (which is deterministic per second, so
-// nearby-in-time calls — the exact pattern that already caused a real RED
-// failure with a fixed '15:30' — correlate instead of being independent).
-test("pickBookableTime always returns a valid, non-seeded-conflicting slot", () => {
-  for (let i = 0; i < 50; i++) {
-    const time = pickBookableTime();
+// Every booking journey shares one seeded patient, one seeded dentist, one
+// date and one database across projects, so slots are assigned explicitly:
+// 30-minute appointments must never overlap, including the seeded 10:00 one.
+const BOOKING_RUNS = [
+  ["ui-booking", "fullstack-chromium"],
+  ["ui-booking", "fullstack-firefox"],
+  ["status-transition", "fullstack-chromium"],
+  ["delete-flow", "fullstack-chromium"],
+];
+
+/** @param {string} time */
+const toMinutes = (time) => {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+};
+
+test("bookableTime assigns non-overlapping in-hours slots to every booking run", () => {
+  const times = BOOKING_RUNS.map(([scenario, project]) =>
+    e2e.bookableTime(scenario, project),
+  );
+  for (const time of times) {
     assert.match(time, /^\d{2}:\d{2}$/);
     assert.ok(
-      time >= "08:30" && time <= "17:59",
-      `${time} must be within 08:30-17:59`,
+      time >= "08:00" && time <= "17:30",
+      `${time} must start within 08:00-17:30`,
     );
-    assert.notEqual(
-      time,
-      "10:00",
-      "must never collide with the seeded appointment slot",
+  }
+  const starts = ["10:00", ...times].map(toMinutes).sort((a, b) => a - b);
+  for (let i = 1; i < starts.length; i++) {
+    assert.ok(
+      starts[i] - starts[i - 1] >= 30,
+      `starts ${starts.join(", ")} (minutes) must not overlap`,
     );
   }
 });
 
-test("pickBookableTime is not deterministically tied to call timing (decorrelated)", () => {
-  const samples = new Set();
-  for (let i = 0; i < 30; i++) samples.add(pickBookableTime());
-  // 30 calls landing on a single identical value has probability ~(1/540)^29
-  // under genuine randomness — this only happens if calls are correlated
-  // (e.g. still derived from a slow-moving wall-clock bucket).
-  assert.ok(
-    samples.size > 1,
-    "repeated calls must not all collapse to one value",
+test("bookableTime is deterministic and rejects unassigned booking runs", () => {
+  for (const [scenario, project] of BOOKING_RUNS) {
+    assert.equal(
+      e2e.bookableTime(scenario, project),
+      e2e.bookableTime(scenario, project),
+    );
+  }
+  assert.throws(
+    () => e2e.bookableTime("delete-flow", "fullstack-firefox"),
+    /No booking slot assigned/,
+  );
+  assert.throws(
+    () => e2e.bookableTime("unknown", "fullstack-chromium"),
+    /No booking slot assigned/,
   );
 });
 

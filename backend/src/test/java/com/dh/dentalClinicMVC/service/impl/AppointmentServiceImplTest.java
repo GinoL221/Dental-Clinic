@@ -36,6 +36,7 @@ class AppointmentServiceImplTest {
   @Mock private IPatientRepository patientRepository;
   @Mock private AppointmentSearchQuery query;
   @Mock private AppointmentScheduleValidator scheduleValidator;
+  @Mock private AppointmentScheduleGuard scheduleGuard;
 
   private AppointmentServiceImpl service;
 
@@ -43,7 +44,12 @@ class AppointmentServiceImplTest {
   void setUp() {
     service =
         new AppointmentServiceImpl(
-            appointmentRepository, dentistRepository, patientRepository, query, scheduleValidator);
+            appointmentRepository,
+            dentistRepository,
+            patientRepository,
+            query,
+            scheduleValidator,
+            scheduleGuard);
   }
 
   private static Appointment buildAppointment(Long id, Long patientId, Long dentistId) {

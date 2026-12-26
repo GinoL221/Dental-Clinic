@@ -1,7 +1,9 @@
 package com.dh.dentalClinicMVC.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
@@ -13,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class AppointmentScheduleValidatorTest {
 
   private static final LocalTime OPENING_TIME = LocalTime.of(8, 0);
-  private static final LocalTime CLOSING_TIME = LocalTime.of(18, 0);
+  private static final LocalTime CLOSING_TIME = LocalTime.of(17, 30);
 
   private final AppointmentScheduleValidator validator = new AppointmentScheduleValidator();
 
@@ -22,7 +24,7 @@ class AppointmentScheduleValidatorTest {
     LocalDate date = nextWeekday(LocalDate.now().plusDays(1));
 
     assertEquals(OPENING_TIME, validator.validateSchedule(date.toString(), "08:00", null).time());
-    assertEquals(CLOSING_TIME, validator.validateSchedule(date.toString(), "18:00", null).time());
+    assertEquals(CLOSING_TIME, validator.validateSchedule(date.toString(), "17:30", null).time());
   }
 
   @Test
@@ -48,6 +50,16 @@ class AppointmentScheduleValidatorTest {
   }
 
   @Test
+  void overlapsOnlyWhenStartsAreLessThanThirtyMinutesApart() {
+    LocalTime start = LocalTime.of(10, 15);
+
+    assertTrue(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 0)));
+    assertTrue(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 44)));
+    assertFalse(AppointmentScheduleValidator.overlaps(start, LocalTime.of(9, 45)));
+    assertFalse(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 45)));
+  }
+
+  @Test
   void rejectsPastDate() {
     assertValidationError(
         LocalDate.now().minusDays(1).toString(),
@@ -68,8 +80,8 @@ class AppointmentScheduleValidatorTest {
   void rejectsTimesOutsideBusinessHours() {
     LocalDate date = nextWeekday(LocalDate.now().plusDays(1));
 
-    assertValidationError(date.toString(), "07:59", null, "La hora debe estar entre 08:00 y 18:00");
-    assertValidationError(date.toString(), "18:01", null, "La hora debe estar entre 08:00 y 18:00");
+    assertValidationError(date.toString(), "07:59", null, "La hora debe estar entre 08:00 y 17:30");
+    assertValidationError(date.toString(), "17:31", null, "La hora debe estar entre 08:00 y 17:30");
   }
 
   @Test

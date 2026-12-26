@@ -6,7 +6,7 @@ import {
   expect,
   nextUtcWeekday,
   toIsoDate,
-  pickBookableTime,
+  bookableTime,
   backendUrl,
   readAuthToken,
 } from "./fixtures/e2e.js";
@@ -66,9 +66,9 @@ test("logout clears session cookies, revokes backend JWT, and blocks subsequent 
 
 test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) persists and removes status selector on terminal state", async ({
   adminPage,
-}) => {
+}, testInfo) => {
   const date = toIsoDate(nextUtcWeekday());
-  const time = pickBookableTime();
+  const time = bookableTime("status-transition", testInfo.project.name);
   const description = `E2E status transition ${Date.now()}`;
 
   const booking = new BookingPage(adminPage);
@@ -130,9 +130,9 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
 
 test("confirmed deletion removes an appointment and deleting a patient with appointments surfaces 409 error", async ({
   adminPage,
-}) => {
+}, testInfo) => {
   const date = toIsoDate(nextUtcWeekday());
-  const time = pickBookableTime();
+  const time = bookableTime("delete-flow", testInfo.project.name);
   const description = `E2E delete flow ${Date.now()}`;
 
   const booking = new BookingPage(adminPage);

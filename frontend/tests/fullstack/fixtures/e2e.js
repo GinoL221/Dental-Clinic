@@ -4,7 +4,6 @@
 // (spawnFakeService, occupyPort, isPortFree, validEnv, etc.) live in
 // ./process-runner-fixtures.js instead — split out for one coherent
 // purpose per file.
-import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base, expect } from "@playwright/test";
@@ -44,21 +43,27 @@ export function toIsoDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// A valid (08:30-17:59), collision-resistant time for the seeded dentist's
-// next-weekday slot: the seeded appointment already owns 10:00, and repeated
-// full-stack runs against the same live backend (e.g. local iteration, CI
-// retries) must not collide with a previous run's booking on the same date.
-// Uses genuine per-call randomness (crypto.randomInt), not a wall-clock
-// derivation: a Date.now()-based bucket is deterministic per second, so
-// nearby-in-time calls (the exact pattern one already-fixed RED failure hit
-// with a fixed value) correlate instead of being independent.
-export function pickBookableTime() {
-  const bucket = crypto.randomInt(0, 570); // 0..569
-  const totalMinutes = 8 * 60 + 30 + bucket; // 08:30..17:59
-  const hour = Math.floor(totalMinutes / 60);
-  const minute = totalMinutes % 60;
-  const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-  return time === "10:00" ? "10:01" : time;
+// Every booking journey shares the seeded patient, dentist, next-weekday date
+// and in-memory database across projects (the seeded appointment owns 10:00),
+// so each scenario/project run gets its own fixed, non-overlapping 30-minute
+// slot. The database is recreated per runner invocation, so reruns cannot
+// collide. Add a slot here when a new run books an appointment.
+const BOOKING_SLOTS = new Map([
+  ["ui-booking/fullstack-chromium", "11:00"],
+  ["ui-booking/fullstack-firefox", "11:30"],
+  ["status-transition/fullstack-chromium", "12:00"],
+  ["delete-flow/fullstack-chromium", "12:30"],
+]);
+
+/**
+ * @param {string} scenario
+ * @param {string} projectName Playwright's testInfo.project.name
+ */
+export function bookableTime(scenario, projectName) {
+  const run = `${scenario}/${projectName}`;
+  const time = BOOKING_SLOTS.get(run);
+  if (!time) throw new Error(`No booking slot assigned to ${run}`);
+  return time;
 }
 
 // The authToken cookie is httpOnly (unreadable from page JS by design — see

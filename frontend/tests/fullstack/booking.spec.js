@@ -8,7 +8,7 @@ import {
   expect,
   nextUtcWeekday,
   toIsoDate,
-  pickBookableTime,
+  bookableTime,
   backendUrl,
   readAuthToken,
 } from "./fixtures/e2e.js";
@@ -17,13 +17,11 @@ import { AppointmentsPage } from "./pages/appointments.js";
 
 test("UI booking proves persistence and rendering, not just a heading", async ({
   adminPage,
-}) => {
-  // Same next-UTC-weekday slot as the seeded appointment, but a time that
-  // never collides with the seeded 10:00 slot nor a previous run's booking
-  // against the same live backend, and a unique description so this run's
-  // row is unambiguous among any others.
+}, testInfo) => {
+  // Same next-UTC-weekday as the seeded appointment, in this project's own
+  // slot, and a unique description so this run's row is unambiguous.
   const date = toIsoDate(nextUtcWeekday());
-  const time = pickBookableTime();
+  const time = bookableTime("ui-booking", testInfo.project.name);
   const description = `E2E booking journey ${Date.now()}`;
 
   const booking = new BookingPage(adminPage);
