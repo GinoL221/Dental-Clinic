@@ -388,16 +388,39 @@
 }
 
 /* Bootstrap repaints focused buttons; keep the poster colours. */
+.patient-after .btn-outline-primary:focus-visible:not(:hover),
 .patient-dialog .btn-outline-primary:focus-visible:not(:hover) {
   background-color: var(--white);
   border-color: var(--ink);
   color: var(--ink);
 }
 
+.patient-strip .btn-danger-outline:focus-visible:not(:hover),
 .patient-ticket .btn-danger-outline:focus-visible:not(:hover) {
   background-color: var(--white);
   border-color: var(--danger);
   color: var(--danger);
+}
+
+.patient-dialog .btn-danger:focus-visible:not(:hover) {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: var(--white);
+}
+
+/* Long surnames must wrap instead of widening their grid or flex parents. */
+.patient-strip .patient-wrap > div:not(.patient-actions),
+.patient-past li > div,
+.patient-choice,
+.patient-summary,
+.patient-dialog {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.patient-steps,
+.patient-summary {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .patient-chip-done {
