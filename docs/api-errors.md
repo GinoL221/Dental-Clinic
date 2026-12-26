@@ -47,6 +47,17 @@ El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceE
 
 Las escrituras simultáneas se serializan con bloqueos de fila, porque la constraint única solo cubre inicios idénticos.
 
+### Caso especial: horarios libres
+
+`GET /api/appointments/availability?dentistId=&date=` es exclusivo de `PATIENT`. Responde **200** con un array JSON ordenado de inicios `HH:mm` (vacío si no hay, si la fecha es pasada o si cae en fin de semana).
+
+| Código | Cuándo |
+| ------ | ------ |
+| `400`  | Falta `dentistId` o `date`, `dentistId` no es numérico o `date` no es una fecha `yyyy-MM-dd` válida. |
+| `401`  | Sin sesión válida, o la cuenta ya no tiene un paciente asociado. |
+| `403`  | Rol distinto de `PATIENT`, o cambio de contraseña obligatorio pendiente (`mustChangePassword`). |
+| `404`  | El odontólogo no existe. |
+
 ### Caso especial: cambio de contraseña en la auto-actualización
 
 `PUT /api/patients/{id}` o `PUT /api/dentists/{id}` invocados por el propio paciente u odontólogo (rol no ADMIN): si el cuerpo incluye una `password` no vacía, el endpoint responde **400** con `error: "Cambio de contraseña no permitido"` y `message: "Password changes must go through /auth/change-password"`, sin persistir ningún campo del registro (la rotación de contraseña va por `POST /api/auth/change-password`; handler `PasswordChangeNotAllowedException` en `GlobalExceptionHandler`). Un `password` nulo o vacío sigue aceptándose y las actualizaciones ADMIN no están afectadas.

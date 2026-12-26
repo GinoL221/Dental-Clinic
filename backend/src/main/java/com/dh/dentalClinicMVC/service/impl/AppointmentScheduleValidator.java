@@ -1,6 +1,7 @@
 package com.dh.dentalClinicMVC.service.impl;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -28,6 +29,10 @@ public final class AppointmentScheduleValidator {
     }
   }
 
+  public static boolean isWeekend(LocalDate date) {
+    return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+  }
+
   public ValidatedSchedule validateSchedule(String dateStr, String timeStr, Appointment existing) {
     DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     LocalDate date;
@@ -42,8 +47,7 @@ public final class AppointmentScheduleValidator {
       throw new IllegalArgumentException("La fecha no puede ser anterior a hoy");
     }
 
-    if (date.getDayOfWeek() == java.time.DayOfWeek.SATURDAY
-        || date.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) {
+    if (isWeekend(date)) {
       throw new IllegalArgumentException("Solo se pueden programar citas de lunes a viernes");
     }
 

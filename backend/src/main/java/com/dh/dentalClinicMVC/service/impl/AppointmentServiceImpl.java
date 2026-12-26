@@ -16,9 +16,13 @@ import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AppointmentServiceImpl implements IAppointmentService {
+
+  private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
   private final IAppointmentRepository appointmentRepository;
   private final IDentistRepository dentistRepository;
@@ -186,6 +192,42 @@ public class AppointmentServiceImpl implements IAppointmentService {
     } else {
       throw new ResourceNotFoundException("No se encontró el turno con id: " + id);
     }
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<String> findAvailableStarts(String patientEmail, Long dentistId, LocalDate date)
+      throws ResourceNotFoundException {
+    Patient patient =
+        patientRepository.findByEmail(patientEmail).orElseThrow(StalePrincipalException::new);
+    if (!dentistRepository.existsById(dentistId)) {
+      throw new ResourceNotFoundException("Dentista no encontrado con ID: " + dentistId);
+    }
+
+    LocalDateTime now = LocalDateTime.now();
+    if (date.isBefore(now.toLocalDate()) || AppointmentScheduleValidator.isWeekend(date)) {
+      return List.of();
+    }
+
+    List<LocalTime> reserved =
+        Stream.concat(
+                appointmentRepository.findActiveTimesByDentist(dentistId, date, null).stream(),
+                appointmentRepository
+                    .findActiveTimesByPatient(patient.getId(), date, null)
+                    .stream())
+            .toList();
+
+    return Stream.iterate(
+            AppointmentScheduleValidator.FIRST_START,
+            start -> !start.isAfter(AppointmentScheduleValidator.LAST_START),
+            start -> start.plus(AppointmentScheduleValidator.APPOINTMENT_DURATION))
+        .filter(start -> !date.atTime(start).isBefore(now))
+        .filter(
+            start ->
+                reserved.stream()
+                    .noneMatch(other -> AppointmentScheduleValidator.overlaps(start, other)))
+        .map(START_FORMAT::format)
+        .toList();
   }
 
   @Override

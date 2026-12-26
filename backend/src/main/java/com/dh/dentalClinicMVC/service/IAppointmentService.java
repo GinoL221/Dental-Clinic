@@ -32,5 +32,12 @@ public interface IAppointmentService {
       @Nullable LocalDate toDate,
       Pageable pageable);
 
+  /**
+   * Free {@code HH:mm} starts, in order, on the half-hour grid for a dentist and the calling
+   * patient. Read-only and advisory: booking revalidates.
+   */
+  List<String> findAvailableStarts(String patientEmail, Long dentistId, LocalDate date)
+      throws ResourceNotFoundException;
+
   AppointmentDTO updateStatus(Long id, AppointmentStatus status) throws ResourceNotFoundException;
 }

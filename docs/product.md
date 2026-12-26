@@ -66,6 +66,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Odontólogos: crear/borrar     | Sí      | —                                       | —                                    |
 | Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
+| Turnos: horarios libres   | —       | —                                       | Sí (para sí mismo)                   |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
 | Turnos: crear             | Sí      | Sí                                      | Sí (se fuerza su propio `patientId`) |
 | Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    |
@@ -123,6 +124,7 @@ Una transición inválida lanza `InvalidStatusTransitionException` (`Appointment
 - Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
 - Se valida al crear y al editar (el turno editado no choca consigo mismo), también ante solicitudes simultáneas. Cancelar libera el horario.
 - Si un turno de hoy o de una fecha futura se creó antes de estas reglas, se puede editar el motivo sin cambiar la fecha, la hora, el odontólogo ni el paciente. Las fechas pasadas siguen rechazándose. No se modifican los datos existentes.
+- Un `PATIENT` puede consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del propio paciente. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. El frontend todavía no la usa.
 - La landing y los formularios del frontend todavía ofrecen inicios hasta las `18:00`; el backend los rechaza después de las `17:30`.
 
 ## 6. Validación de entradas
