@@ -1,10 +1,16 @@
 import { redirect } from "@sveltejs/kit";
-import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
+import {
+  apiFetch,
+  getAuthHeaders,
+  isUncertainBackendError,
+} from "../../../lib/api.js";
 import {
   handleLoaderError,
   resolveMutationError,
 } from "../../../lib/serverErrors.js";
 import { requireSession } from "../../../lib/sessionGuard.js";
+import { validateBookingDate } from "../../../lib/utils/landingBooking.js";
+import { parseNumericId } from "../../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -19,7 +25,63 @@ export async function load({ locals, url }) {
       apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
     ]);
 
-    return { patients, dentists, isPatient, user };
+    if (isPatient) {
+      const searchParams = url?.searchParams;
+      const rawDentistId = parseNumericId(searchParams?.get("dentistId"));
+      const initialDentistId =
+        rawDentistId &&
+        Array.isArray(dentists) &&
+        dentists.some((/** @type {any} */ d) => String(d.id) === rawDentistId)
+          ? rawDentistId
+          : null;
+      const rawDate = (searchParams?.get("date") || "").trim();
+      const initialDate =
+        rawDate && validateBookingDate(rawDate) === "" ? rawDate : "";
+      const fromCover = searchParams?.get("fromCover") === "1";
+
+      /** @type {string[] | null} */
+      let initialSlots = null;
+      let initialSlotsError = "";
+
+      if (initialDentistId && initialDate) {
+        try {
+          const slots = await apiFetch(
+            `/api/appointments/availability?dentistId=${initialDentistId}&date=${encodeURIComponent(initialDate)}`,
+            { headers: getAuthHeaders(token) },
+          );
+          if (
+            Array.isArray(slots) &&
+            slots.every((slot) => typeof slot === "string")
+          ) {
+            initialSlots = slots;
+          } else {
+            initialSlotsError =
+              "No pudimos consultar los horarios libres en este momento.";
+          }
+        } catch (availErr) {
+          initialSlotsError = resolveMutationError(availErr, {
+            uncertainMessage:
+              "No pudimos consultar los horarios libres en este momento.",
+            fallbackMessage: "No pudimos consultar los horarios libres.",
+          });
+        }
+      }
+
+      return {
+        patients: [],
+        dentists,
+        isPatient: true,
+        user,
+        initialDentistId,
+        initialDate,
+        fromCover,
+        initialSlots,
+        initialSlotsError,
+        clinicNowIso: new Date().toISOString(),
+      };
+    }
+
+    return { patients, dentists, isPatient: false, user };
   } catch (err) {
     handleLoaderError(err, {
       forbiddenMessage: "No tenés permisos para programar turnos.",
@@ -60,7 +122,7 @@ export const actions = {
     };
 
     try {
-      await apiFetch("/api/appointments", {
+      const created = await apiFetch("/api/appointments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -68,6 +130,13 @@ export const actions = {
         },
         body: JSON.stringify(appointmentData),
       });
+
+      if (isPatient) {
+        return {
+          success: true,
+          confirmedAppointment: created,
+        };
+      }
 
       throw redirect(303, "/appointments");
     } catch (error) {
@@ -78,6 +147,12 @@ export const actions = {
 
       return {
         success: false,
+        ...(isPatient
+          ? {
+              conflict: err.status === 409,
+              uncertain: isUncertainBackendError(err),
+            }
+          : {}),
         // A validation 400 carries fieldErrors whose joined message would duplicate
         // what FormCard's list and the inline marks already show — expose the map alone.
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
