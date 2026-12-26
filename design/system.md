@@ -1,7 +1,7 @@
 # Sistema de Diseño — Dental Clinic (`design/system.md`)
 
 Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/charts/dashboardCharts.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
-Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común** y **Etapa 2 — Portada y acceso** de la identidad «Afiche de escuela» implementadas; paciente, odontólogo y administración migran en etapas posteriores).
+Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso** y **Etapa 3 — Recorrido del paciente** de la identidad «Afiche de escuela» implementadas; odontólogo y administración migran en etapas posteriores).
 
 ---
 
@@ -23,7 +23,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 2. **Componentes:** `components/buttons.css`, `components/cards.css`, `components/forms.css`, `components/alerts.css`, `components/tables.css`
 3. **Layout:** `layout/header.css`, `layout/footer.css`
 4. **Utilidades (movimiento):** `utilities/animations.css`
-5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`
+5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`
 6. **Responsive:** `utilities/responsive.css` (cargado después de `views/*` sin `!important`).
 
 ---
@@ -116,5 +116,20 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 
 ### 3.5 Portada y acceso (`+page.svelte`, `views/landing.css`, `views/auth.css`)
 
-- **Portada («Afiche de escuela», `+page.svelte` + `views/landing.css`):** bandas sólidas a ancho completo (`--mint` hero «Decí aaa.» con la muela vectorial del logo + selector rápido de día/hora en radios nativos `:has(:checked)` y `<select>`; pasos en `--white` + horarios en `--mint-pale`; odontólogos en `--sky` con espejo dental geométrico; cierre en `--mint`; bloque técnico/demo separado `#proyecto` en `--ink` con tarjetas blancas y botones de copia `.btn-copy-cred`). Para invitados, el botón «Pedir turno» abre `<dialog>` nativo (`showModal()`, con `overscroll-behavior: contain` en `dialog:modal` y `dialog::backdrop` sin mutar `body`).
+- **Portada («Afiche de escuela», `+page.svelte` + `views/landing.css`):** bandas sólidas a ancho completo (`--mint` hero «Decí aaa.» con la muela vectorial del logo + selector rápido de solo día en radios nativos `:has(:checked)` y campo de fecha condicional, alineado a turnos de 30 minutos de lunes a viernes de `08:00` a `17:30`, propagando `fromCover=1` mediante `redirectTo` hacia login/registro y sin la frase anterior de contacto para reprogramar o cancelar; pasos en `--white` + horarios en `--mint-pale`; odontólogos en `--sky` con espejo dental geométrico; cierre en `--mint`; bloque técnico/demo separado `#proyecto` en `--ink` con tarjetas blancas y botones de copia `.btn-copy-cred`). Para invitados, el botón «Pedir turno» abre `<dialog>` nativo (`showModal()`, con `overscroll-behavior: contain` en `dialog:modal` y `dialog::backdrop` sin mutar `body`).
 - **Acceso (`/login`, `/users/register`, `/users/change-password`, `views/auth.css`):** tarjetas `.auth-card` sólidas `--white` con borde `1px solid var(--line)`, `--r-3`, inputs `12px` con `:is(:user-invalid, .is-invalid)`, atributos estándar de autofill (`autocomplete="username" / "current-password" / "new-password"`, `enterkeyhint`, `spellcheck="false"`) y aviso obligatorio de cambio de clave en nivel 2 (`.alert-warning`).
+
+### 3.6 Recorrido del paciente (`views/patient.css`, `PatientPosterDate`, `PatientCancelDialog`, `clinicClock.js`)
+
+- **Navegación plana de paciente (`+layout.svelte`, `layout/header.css`):** para `role === "PATIENT"`, la barra superior reemplaza el desplegable por cuatro enlaces planos (`Inicio`, `Mis turnos`, `Odontólogos` y `Pedir turno` con estilo destacado `.nav-link.nav-book`), manteniendo el menú de usuario con `Mi perfil`, `Cambiar contraseña` y `Cerrar Sesión`.
+- **Reloj y utilidades de agenda (`frontend/src/lib/utils/clinicClock.js`):** todas las vistas de paciente operan sobre la zona `America/Argentina/Buenos_Aires` (espejando `ClinicClock` del backend) para calcular hoy, días hábiles próximos, orden determinista, etiquetas largas en español y si un turno es programado y futuro (`08:00`–`17:30`, bloques de 30 minutos).
+- **Componentes compartidos de paciente:**
+  - `PatientPosterDate.svelte`: afiche tipográfico con número de día tabular, día de la semana/mes y círculo `--sky` con la hora y muela vectorial del logo (reutilizado en inicio y confirmación).
+  - `PatientCancelDialog.svelte`: `<dialog>` nativo (`showModal()`) con foco inicial en «Mantener turno», cierre seguro en `Escape`, bloqueo de doble envío (`busy`) y acción `PATCH /api/appointments/{id}/cancel` vía form action `?/cancel`.
+- **Endpoint BFF de disponibilidad (`GET /api/appointments/availability`):** proxy privado (`Cache-Control: private, no-store`) que exige sesión `PATIENT`, valida `dentistId` numérico y fecha ISO, y reenvía los inicios libres de 30 minutos desde el backend sin exponer el token al cliente.
+- **Vistas por rol:**
+  - **Inicio (`/`):** para `PATIENT` muestra el próximo turno en afiche `--mint` con banda de detalles y botón «Cancelar turno» (o estado vacío `--mint` / error recuperable); para invitados y otros roles conserva la portada/acceso habitual.
+  - **Mis turnos (`/appointments`):** carga `GET /api/appointments`, separa `Próximos` (tarjetas `.patient-ticket` con cancelación propia mediante `PatientCancelDialog`) e `Historial` (lista `.patient-past` con chips de estado `Completada` / `Cancelada` / `En curso` / `Programada`).
+  - **Pedir turno (`/appointments/add`):** preserva `date` + `fromCover=1` (banda `.patient-from-cover`) y `dentistId` preseleccionado, consulta `/api/appointments/availability` al cambiar odontólogo o día (mañana/tarde, sin horarios ocupados ni `18:00`), revalida conflictos `409` al confirmar y muestra pantalla de confirmación `.patient-done` con enlace a «Ver mis turnos».
+  - **Directorio (`/dentists`):** vista simplificada `.patient-directory` con acceso directo a `/appointments/add?dentistId={id}`.
+  - **Mi perfil (`/patients/edit/[id]?saved=true`):** DNI y email de solo lectura para `PATIENT`, guardado en el mismo perfil con redirección a `?saved=true` y confirmación `.alert-success`.

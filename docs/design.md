@@ -136,7 +136,7 @@ Cada pantalla indica su acción principal, su contenido y sus estados. Los permi
 | `/dentists/add`           | Guardar odontólogo               | Formulario con matrícula, nombre, apellido y email.                                                                                                                          |
 | `/dentists/edit/[id]`     | Guardar cambios                  | Datos precargados; email y matrícula deshabilitados para `DENTIST`. Gestión de especialidades asignadas y creación rápida desde el formulario para `ADMIN`.                  |
 | `/appointments`           | Encontrar o programar un turno   | Listado según §6.1 con insignia de estado, fecha y hora; el rol `PATIENT` ve solo «Programar turno» y sus turnos, sin «Editar».                                              |
-| `/appointments/add`       | Programar turno                  | Odontólogo, fecha, hora (franja 08:00–18:00, lunes a viernes) y descripción; `ADMIN` y `DENTIST` eligen paciente con vista previa; `PATIENT` no ve ese selector (brecha G2). |
+| `/appointments/add`       | Programar turno                  | Inicios de lunes a viernes, 08:00–17:30 (Buenos Aires). `PATIENT` elige odontólogo, día y horario libre; `ADMIN` y `DENTIST` eligen también al paciente. |
 | `/appointments/edit/[id]` | Guardar cambios                  | Mismos campos precargados; `DENTIST` no puede reasignar odontólogo; selector de estado con transiciones válidas.                                                             |
 | `/users/logout`           | —                                | Acción POST sin pantalla; confirma con mensaje en la landing.                                                                                                                |
 

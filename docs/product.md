@@ -120,15 +120,15 @@ Una transición inválida lanza `InvalidStatusTransitionException` (`Appointment
 
 - Fecha `yyyy-MM-dd`, hora `HH:mm`.
 - No se admiten fechas pasadas; el mismo día, tampoco horas anteriores a la actual.
-- «Hoy» y «ahora» se toman de la hora de Buenos Aires (`America/Argentina/Buenos_Aires`, `ClinicClock.java`), aunque el servidor esté en otra zona, tanto al crear y editar turnos como al consultar horarios libres. Las fechas y horas guardadas ya son hora local de la clínica y no se convierten. El dashboard, los datos demo y el frontend todavía usan su propia referencia de «hoy».
+- «Hoy» y «ahora» se toman de la hora de Buenos Aires (`America/Argentina/Buenos_Aires`, `ClinicClock.java`), aunque el servidor esté en otra zona, tanto al crear y editar turnos como al consultar horarios libres. Las fechas y horas guardadas ya son hora local de la clínica y no se convierten. La agenda del frontend usa la misma zona (`clinicClock.js`). El dashboard y los datos demo mantienen su propia referencia de «hoy».
 - Solo lunes a viernes.
 - Cada turno dura 30 minutos. Los inicios van de `08:00` a `17:30` y admiten cualquier minuto.
 - Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
 - Se valida al crear y al editar (el turno editado no choca consigo mismo), también ante solicitudes simultáneas. Cancelar libera el horario.
 - Si un turno de hoy o de una fecha futura se creó antes de estas reglas, se puede editar el motivo sin cambiar la fecha, la hora, el odontólogo ni el paciente. Las fechas pasadas siguen rechazándose. No se modifican los datos existentes.
-- Un `PATIENT` puede consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del propio paciente. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. El frontend todavía no la usa.
+- Un `PATIENT` puede consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del propio paciente. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En «Pedir turno», el paciente elige odontólogo y día y ve solo los horarios libres.
 - Un `PATIENT` puede cancelar sus propios turnos (`PATCH /api/appointments/{id}/cancel`) cuando pertenecen al paciente autenticado, están en estado `SCHEDULED` y su inicio es estrictamente futuro en hora de Buenos Aires (`ClinicClock.now()`). La operación corre bajo bloqueo de fila y `READ_COMMITTED`, pasa el turno a `CANCELLED`, libera de inmediato la disponibilidad del horario para nuevas reservas y evicta el caché del dashboard (`dashboardSnapshot`).
-- La landing y los formularios del frontend todavía ofrecen inicios hasta las `18:00`; el backend los rechaza después de las `17:30`.
+- La portada pide solo el día y lo conserva durante el acceso o registro. El último inicio para una reserva nueva es a las `17:30`. Desde Inicio y «Mis turnos», el paciente puede confirmar la cancelación de un turno propio programado y futuro.
 
 ## 6. Validación de entradas
 
@@ -186,7 +186,7 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 
 ## Decisiones pendientes de producto
 
-- Cancelación propia de `PATIENT`: el backend ya expone `PATCH /api/appointments/{id}/cancel` (solo turnos propios, `SCHEDULED` y estrictamente futuros en hora de Buenos Aires); falta integrarla en la UI del paciente (T5) y definir si más adelante puede consultar el detalle por id.
-- ¿Debe existir un perfil propio («Mi cuenta») para `PATIENT` y `DENTIST`?
+- ¿Debe poder consultar `PATIENT` el detalle de un turno propio por id?
+- ¿Debe existir un perfil propio («Mi cuenta») para `DENTIST`?
 - ¿Las especialidades se gestionan desde la interfaz y se usan para elegir odontólogo al reservar?
 - ¿Horario y días laborables configurables por odontólogo, o se mantiene la franja fija?

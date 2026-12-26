@@ -97,7 +97,7 @@
   border-radius: var(--r-3);
   padding: var(--s-5);
   display: grid;
-  grid-template-columns: auto minmax(10rem, 14rem) minmax(11rem, 14rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   justify-content: space-between;
   gap: var(--s-4) var(--s-5);
   align-items: end;
@@ -586,11 +586,7 @@ dialog.poster-dlg::backdrop {
 /* === Responsive === */
 @media (max-width: 80rem) and (min-width: 45.01rem) {
   .poster-picker {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .poster-days-group {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .poster-day {
@@ -648,6 +644,10 @@ dialog.poster-dlg::backdrop {
     grid-template-columns: minmax(0, 1fr);
     margin-top: 0;
     padding: var(--s-4);
+  }
+
+  .poster-submit {
+    width: 100%;
   }
 
   .poster-days {
