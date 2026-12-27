@@ -118,4 +118,27 @@ public interface IDashboardService {
    */
   List<DashboardSnapshotDTO.DentistCountDTO> getAppointmentsByDentist(
       @Nullable LocalDate from, @Nullable LocalDate to, @Nullable Long dentistId);
+
+  /** Ventana de días hábiles y marca de recorte cuando el rango excede el máximo de días. */
+  record DailyLoadWindow(List<DashboardSnapshotDTO.DailyLoadDTO> days, boolean capped) {}
+
+  /**
+   * Obtiene la carga de turnos activos (excluyendo CANCELLED) por día hábil (lunes a viernes).
+   *
+   * @return ventana de días hábiles con conteos completados con cero
+   */
+  default DailyLoadWindow getDailyLoad(
+      @Nullable LocalDate from, @Nullable LocalDate to, @Nullable Long dentistId) {
+    return new DailyLoadWindow(List.of(), false);
+  }
+
+  /**
+   * Obtiene los turnos actualmente en curso (IN_PROGRESS), opcionalmente filtrados por odontólogo.
+   *
+   * @return lista de turnos activos en curso por odontólogo
+   */
+  default List<DashboardSnapshotDTO.InProgressDentistDTO> getInProgressByDentist(
+      @Nullable Long dentistId) {
+    return List.of();
+  }
 }

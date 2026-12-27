@@ -264,19 +264,68 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
       @Param("toDate") @Nullable LocalDate toDate,
       @Param("dentistId") @Nullable Long dentistId);
 
-  // Próximas citas con detalles, respetando el mismo filtro opcional toDate/dentistId; fromDate
-  // siempre llega ya resuelto a max(hoy, from) desde el servicio.
   @Query(
-      "SELECT a.id, a.time, CONCAT(p.firstName, ' ', p.lastName) AS patientName, CONCAT(d.firstName, ' ', d.lastName) AS dentistName, a.date, a.status "
+      "SELECT COUNT(a) FROM Appointment a "
+          + "WHERE (:fromDate IS NULL OR a.date >= :fromDate) "
+          + "AND (:toDate IS NULL OR a.date <= :toDate) "
+          + "AND (:dentistId IS NULL OR a.dentist.id = :dentistId) "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED")
+  long countActiveFiltered(
+      @Param("fromDate") @Nullable LocalDate fromDate,
+      @Param("toDate") @Nullable LocalDate toDate,
+      @Param("dentistId") @Nullable Long dentistId);
+
+  @Query(
+      "SELECT COUNT(a) FROM Appointment a "
+          + "WHERE (:fromDate IS NULL OR a.date >= :fromDate) "
+          + "AND (:toDate IS NULL OR a.date <= :toDate) "
+          + "AND (:dentistId IS NULL OR a.dentist.id = :dentistId) "
+          + "AND a.status = :status")
+  long countByStatusFiltered(
+      @Param("fromDate") @Nullable LocalDate fromDate,
+      @Param("toDate") @Nullable LocalDate toDate,
+      @Param("dentistId") @Nullable Long dentistId,
+      @Param("status") AppointmentStatus status);
+
+  @Query(
+      "SELECT a.date, COUNT(a) "
+          + "FROM Appointment a "
+          + "WHERE a.date >= :fromDate "
+          + "AND a.date <= :toDate "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
+          + "AND (:dentistId IS NULL OR a.dentist.id = :dentistId) "
+          + "GROUP BY a.date")
+  List<Object[]> countGroupedByDateActive(
+      @Param("fromDate") LocalDate fromDate,
+      @Param("toDate") LocalDate toDate,
+      @Param("dentistId") @Nullable Long dentistId);
+
+  // Próximas citas activas (SCHEDULED / IN_PROGRESS) con detalles e id de odontólogo, respetando
+  // el mismo filtro opcional toDate/dentistId; fromDate siempre llega resuelto a max(hoy, from).
+  @Query(
+      "SELECT a.id, a.time, CONCAT(p.firstName, ' ', p.lastName) AS patientName, "
+          + "CONCAT(d.firstName, ' ', d.lastName) AS dentistName, a.date, a.status, d.id "
           + "FROM Appointment a "
           + "JOIN a.patient p "
           + "JOIN a.dentist d "
           + "WHERE a.date >= :fromDate "
           + "AND (:toDate IS NULL OR a.date <= :toDate) "
           + "AND (:dentistId IS NULL OR a.dentist.id = :dentistId) "
+          + "AND a.status IN (com.dh.dentalClinicMVC.entity.AppointmentStatus.SCHEDULED, "
+          + "com.dh.dentalClinicMVC.entity.AppointmentStatus.IN_PROGRESS) "
           + "ORDER BY a.date ASC, a.time ASC")
   List<Object[]> findUpcomingAppointmentsFiltered(
       @Param("fromDate") LocalDate fromDate,
       @Param("toDate") @Nullable LocalDate toDate,
       @Param("dentistId") @Nullable Long dentistId);
+
+  @Query(
+      "SELECT a.id, d.id, CONCAT(p.firstName, ' ', p.lastName), a.date, a.time "
+          + "FROM Appointment a "
+          + "JOIN a.patient p "
+          + "JOIN a.dentist d "
+          + "WHERE a.status = com.dh.dentalClinicMVC.entity.AppointmentStatus.IN_PROGRESS "
+          + "AND (:dentistId IS NULL OR d.id = :dentistId) "
+          + "ORDER BY a.date ASC, a.time ASC")
+  List<Object[]> findActiveInProgressDetails(@Param("dentistId") @Nullable Long dentistId);
 }

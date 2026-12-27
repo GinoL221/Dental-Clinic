@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,8 @@ public class DashboardSnapshotService implements IDashboardSnapshotService {
     applyUpcomingSection(snapshot, from, to, dentistId);
     applyStatusSection(snapshot, from, to, dentistId);
     applyDentistSection(snapshot, from, to, dentistId);
+    applyDailyLoadSection(snapshot, from, to, dentistId);
+    applyInProgressSection(snapshot, dentistId);
 
     return snapshot;
   }
@@ -46,6 +49,7 @@ public class DashboardSnapshotService implements IDashboardSnapshotService {
       snapshot.setTotalDentists(extractLong(stats.get("totalDentists")));
       snapshot.setTotalPatients(extractLong(stats.get("totalPatients")));
       snapshot.setTodayAppointments(extractLong(stats.get("todayAppointments")));
+      snapshot.setTodayCancelledAppointments(extractLong(stats.get("todayCancelledAppointments")));
     } catch (RuntimeException ignored) {
       // Keep safe defaults for this section
     }
@@ -105,6 +109,7 @@ public class DashboardSnapshotService implements IDashboardSnapshotService {
             new DashboardSnapshotDTO.UpcomingAppointmentDTO();
         dto.setId(extractLong(appointment.get("id")));
         dto.setPatientName(extractString(appointment.get("patientName")));
+        dto.setDentistId(extractNullableLong(appointment.get("dentistId")));
         dto.setDentistName(extractString(appointment.get("dentistName")));
         dto.setDate(extractString(appointment.get("date")));
         dto.setTime(extractString(appointment.get("time")));
@@ -133,6 +138,42 @@ public class DashboardSnapshotService implements IDashboardSnapshotService {
       snapshot.setDentistBreakdown(dashboardService.getAppointmentsByDentist(from, to, dentistId));
     } catch (RuntimeException ignored) {
       // Keep safe defaults for this section
+    }
+  }
+
+  private void applyDailyLoadSection(
+      DashboardSnapshotDTO snapshot,
+      @Nullable LocalDate from,
+      @Nullable LocalDate to,
+      @Nullable Long dentistId) {
+    try {
+      IDashboardService.DailyLoadWindow window = dashboardService.getDailyLoad(from, to, dentistId);
+      snapshot.setDailyLoad(window.days());
+      snapshot.setDailyLoadCapped(window.capped());
+    } catch (RuntimeException ignored) {
+      // Keep safe defaults for this section
+    }
+  }
+
+  private void applyInProgressSection(DashboardSnapshotDTO snapshot, @Nullable Long dentistId) {
+    try {
+      snapshot.setInProgressByDentist(dashboardService.getInProgressByDentist(dentistId));
+    } catch (RuntimeException ignored) {
+      // Keep safe defaults for this section
+    }
+  }
+
+  private @Nullable Long extractNullableLong(@Nullable Object value) {
+    if (value instanceof Number number) {
+      return number.longValue();
+    }
+    if (value == null) {
+      return null;
+    }
+    try {
+      return Long.parseLong(value.toString());
+    } catch (NumberFormatException ex) {
+      return null;
     }
   }
 
