@@ -9,6 +9,7 @@ import {
   nextUtcWeekday,
   toIsoDate,
   bookableTime,
+  longListDates,
   backendUrl,
   readAuthToken,
 } from "./fixtures/e2e.js";
@@ -391,7 +392,12 @@ test("narrow booking and cancellation move focus to their confirmation, which su
     expect.soft(days.filter((day) => day.lines !== 1)).toEqual([]);
 
     await chooseDentistAndDay(nonAdminPage, date);
-    await nonAdminPage.locator('input[name="timeChoice"]').first().check();
+    // The page scrolls smoothly, and WebKit can move a radio out from under
+    // the pointer mid-click: bring it into view and let the scroll end first.
+    const firstTime = nonAdminPage.locator('input[name="timeChoice"]').first();
+    await firstTime.scrollIntoViewIfNeeded();
+    await waitForScrollToSettle(nonAdminPage);
+    await firstTime.check();
     await nonAdminPage.fill("#description", description);
     await nonAdminPage.getByRole("button", { name: "Confirmar turno" }).click();
 
@@ -452,5 +458,113 @@ test("narrow booking and cancellation move focus to their confirmation, which su
     await cancelLeftoverBooking(nonAdminPage, description).catch((error) =>
       expect.soft(error, "cleanup of focus booking").toBeUndefined(),
     );
+  }
+});
+
+/**
+ * Resolves once the page stops scrolling, so a position that is only passed
+ * through cannot satisfy a viewport assertion.
+ * @param {import('@playwright/test').Page} page
+ */
+async function waitForScrollToSettle(page) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let last = window.scrollY;
+        let since = performance.now();
+        const sample = (/** @type {number} */ now) => {
+          if (window.scrollY !== last) {
+            last = window.scrollY;
+            since = now;
+          }
+          if (now - since >= 500) resolve(undefined);
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+}
+
+test("narrow keyboard cancellation of the last appointment in a long list, confirmed while the page is still scrolling, ends on the visible confirmation", async ({
+  nonAdminPage,
+  adminPage,
+}, testInfo) => {
+  const adminToken = await readAuthToken(adminPage);
+  expect(adminToken).toBeTruthy();
+  /** @type {number[]} */
+  const seededIds = [];
+  const dates = longListDates(testInfo, 8).map(toIsoDate);
+  const time = bookableTime("patient-long-list", testInfo.project.name);
+  const description = `E2E long list ${Date.now()}`;
+  await nonAdminPage.setViewportSize(NARROW_VIEWPORT);
+
+  try {
+    const token = await readAuthToken(nonAdminPage);
+    expect(token).toBeTruthy();
+    const headers = { Authorization: `Bearer ${token}` };
+    const dentistsRes = await nonAdminPage.request.get(
+      `${backendUrl()}/api/dentists`,
+      { headers },
+    );
+    expect(dentistsRes.status()).toBe(200);
+    // The same full-name match as the dentist label chosen in the UI.
+    const matches = (await dentistsRes.json()).filter((/** @type {any} */ d) =>
+      `${d.firstName} ${d.lastName}`.includes("E2E Dentist"),
+    );
+    expect(matches).toHaveLength(1);
+    const [dentist] = matches;
+    for (const date of dates) {
+      const created = await nonAdminPage.request.post(
+        `${backendUrl()}/api/appointments`,
+        {
+          headers,
+          // The backend replaces patientId with the signed-in patient.
+          data: {
+            dentistId: dentist.id,
+            patientId: 1,
+            date,
+            time,
+            description,
+          },
+        },
+      );
+      expect(created.status(), `seeding ${date} ${time}`).toBe(201);
+      const { id } = await created.json();
+      expect(id).toBeGreaterThan(0);
+      seededIds.push(id);
+    }
+
+    // Idle network: the cancel buttons only work once the page has hydrated.
+    await nonAdminPage.goto("/appointments", { waitUntil: "networkidle" });
+    const tickets = nonAdminPage.locator(".patient-ticket");
+    const own = tickets.filter({ hasText: description });
+    await expect(own).toHaveCount(dates.length);
+    const last = tickets.last();
+    await expect(last).toContainText(description);
+    const trigger = last.getByRole("button", { name: /Cancelar turno/i });
+    await expect(trigger).not.toBeInViewport();
+
+    // No waits for the scroll that focusing the far-away button starts.
+    await trigger.press("Enter");
+    await nonAdminPage
+      .locator("dialog.patient-dialog")
+      .getByRole("button", { name: "Sí, cancelar" })
+      .press("Enter");
+
+    await expect(own).toHaveCount(dates.length - 1);
+    const message = nonAdminPage.locator("#turnos-msg");
+    await expect(message).toContainText("Turno cancelado");
+    await waitForScrollToSettle(nonAdminPage);
+    await expect.soft(message).toBeFocused();
+    await expect.soft(message).toBeInViewport({ ratio: 1 });
+  } finally {
+    // Cancelled rows still count towards pagination in the admin workflows.
+    for (const id of seededIds) {
+      const deleted = await adminPage.request.delete(
+        `${backendUrl()}/api/appointments/${id}`,
+        { headers: { Authorization: `Bearer ${adminToken}` } },
+      );
+      expect.soft(deleted.status(), `cleanup of appointment ${id}`).toBe(204);
+    }
   }
 });

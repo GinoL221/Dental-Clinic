@@ -53,6 +53,23 @@ export function bookingDate({ repeatEachIndex, retry }, from = new Date()) {
   return date;
 }
 
+// Long-list journeys need several appointments at once. They start well past
+// every other booking (so they sort last) and each repeat/retry gets its own
+// block of weekdays.
+/**
+ * @param {{ repeatEachIndex: number, retry: number }} testInfo
+ * @param {number} count
+ * @param {Date} [from]
+ */
+export function longListDates({ repeatEachIndex, retry }, count, from) {
+  const diagonal = repeatEachIndex + retry;
+  const block = (diagonal * (diagonal + 1)) / 2 + retry;
+  let date = new Date(from ?? Date.now());
+  date.setUTCDate(date.getUTCDate() + 90);
+  for (let i = 0; i < block * count; i++) date = nextUtcWeekday(date);
+  return Array.from({ length: count }, () => (date = nextUtcWeekday(date)));
+}
+
 /** @param {Date} date */
 export function toIsoDate(date) {
   return date.toISOString().slice(0, 10);
@@ -71,6 +88,9 @@ const BOOKING_SLOTS = new Map([
   ["delete-flow/fullstack-chromium", "12:30"],
   ["patient-journey/fullstack-chromium", "13:00"],
   ["patient-journey/fullstack-firefox", "13:30"],
+  ["patient-long-list/fullstack-chromium", "14:00"],
+  ["patient-long-list/fullstack-firefox", "14:30"],
+  ["patient-long-list/fullstack-webkit", "15:00"],
 ]);
 
 /**
