@@ -68,7 +68,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
 | Turnos: horarios libres   | —       | —                                       | Sí (para sí mismo)                   |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
-| Turnos: crear             | Sí      | Sí                                      | Sí (se fuerza su propio `patientId`) |
+| Turnos: crear             | Sí      | Sí (se fuerza su propio `dentistId`)    | Sí (se fuerza su propio `patientId`) |
 | Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    |
 | Turnos: cambiar estado    | Sí      | Solo los suyos                          | —                                    |
 | Turnos: cancelar propio   | —       | —                                       | Sí (solo propios, programados y futuros) |
@@ -113,6 +113,8 @@ Reglas de integridad relevantes:
 | `CANCELLED`   | Cancelado               | Ninguna (terminal)                                   |
 
 Una transición inválida lanza `InvalidStatusTransitionException` (`AppointmentStatus.java:9-20`, `AppointmentServiceImpl.java:200`).
+
+Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez**: pasar un segundo turno a `IN_PROGRESS` (mientras otro del mismo odontólogo sigue en curso) se valida bajo bloqueo de fila del odontólogo (`AppointmentScheduleGuard.ensureSingleInProgress`) y responde `409` hasta que el turno activo pase a `COMPLETED` o `CANCELLED`.
 
 ### Reglas de agenda
 

@@ -47,6 +47,14 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
       @Param("date") LocalDate date,
       @Param("excludedId") @Nullable Long excludedId);
 
+  @Query(
+      "SELECT COUNT(a) > 0 FROM Appointment a "
+          + "WHERE a.dentist.id = :dentistId "
+          + "AND a.status = com.dh.dentalClinicMVC.entity.AppointmentStatus.IN_PROGRESS "
+          + "AND (:excludedId IS NULL OR a.id <> :excludedId)")
+  boolean existsInProgressByDentist(
+      @Param("dentistId") Long dentistId, @Param("excludedId") @Nullable Long excludedId);
+
   List<Appointment> findByPatient_Id(Long patientId);
 
   // S3 (frontend-debt-and-cascade): guard for blocking patient deletion when appointments exist.

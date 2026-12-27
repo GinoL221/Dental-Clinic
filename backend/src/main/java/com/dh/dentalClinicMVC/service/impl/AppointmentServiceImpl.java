@@ -110,6 +110,9 @@ public class AppointmentServiceImpl implements IAppointmentService {
     if (appointment.getStatus() != AppointmentStatus.CANCELLED) {
       scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, null);
     }
+    if (appointment.getStatus() == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
+      scheduleGuard.ensureSingleInProgress(dentist.getId(), null);
+    }
 
     Appointment savedAppointment = appointmentRepository.save(appointment);
     return AppointmentResponseMapper.toDTO(savedAppointment);
@@ -174,6 +177,9 @@ public class AppointmentServiceImpl implements IAppointmentService {
     // Reserve before mutating the managed row: a query would otherwise flush it ahead of the locks.
     if (status != AppointmentStatus.CANCELLED && !keepsReservation) {
       scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, existing.getId());
+    }
+    if (status == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
+      scheduleGuard.ensureSingleInProgress(dentist.getId(), existing.getId());
     }
 
     existing.setPatient(patient);
@@ -250,6 +256,13 @@ public class AppointmentServiceImpl implements IAppointmentService {
                 () -> new ResourceNotFoundException("No se encontró el turno con id: " + id));
     if (!appointment.getStatus().canTransitionTo(status)) {
       throw new InvalidStatusTransitionException(appointment.getStatus(), status);
+    }
+    if (status == AppointmentStatus.IN_PROGRESS
+        && appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
+      Dentist dentist = appointment.getDentist();
+      if (dentist != null && dentist.getId() != null) {
+        scheduleGuard.ensureSingleInProgress(dentist.getId(), appointment.getId());
+      }
     }
     appointment.setStatus(status);
     Appointment saved = appointmentRepository.save(appointment);
