@@ -35,17 +35,19 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 | Token CSS        | Valor     | Uso observado                                                                   |
 | :--------------- | :-------- | :------------------------------------------------------------------------------ |
 | `--blue`         | `#4a90e2` | Trazo decorativo de marca (`3.29:1` sobre blanco; nunca texto chico).           |
-| `--blue-dark`    | `#2b6cb0` | Enlaces, hover primario, estado `in-progress`, icono informativo (`5.42:1` AA). |
-| `--mint`         | `#a4e2c2` | Hover de botones secundarios, estado `completed`, acento de marca (`8.10:1` con `--ink`). |
-| `--sky`          | `#b3ddf2` | Estado `scheduled` (`8.28:1` con `--ink`), campo secundario.                    |
+| `--blue-dark`    | `#2b6cb0` | Relleno primario, enlaces, estado `in-progress`, nav/filtros activos, icono informativo (`5.42:1` AA con blanco). |
+| `--mint`         | `#a4e2c2` | Bandas de la portada («Afiche de escuela»), estado `completed`, acento de marca (`8.10:1` con `--ink`). |
+| `--sky`          | `#b3ddf2` | Banda de odontólogos en portada, estado `scheduled` (`8.28:1` con `--ink`), campo secundario. |
 | `--logo-blue`    | `#55a0d4` | Trazo azul propio del logo (`BrandLogo.svelte`); nunca texto.                   |
 | `--logo-mint`    | `#80cdc0` | Curva menta propia del logo y de la muela vacía (`BrandLogo`, `EmptyState`).    |
-| `--ink`          | `#12385f` | Texto principal, botón primario, cabecera de tabla, nav activo (`11.95:1` AAA). |
-| `--ink-2`        | `#3b5878` | Texto secundario, etiquetas de tabla móvil, pie (`7.36:1` AAA).                 |
+| `--canvas`       | `#f4f7fa` | Fondo base neutro de vistas operativas (`11.12:1` con `--ink`, `6.97:1` con `--ink-2`). |
+| `--ink`          | `#12385f` | Tinta de texto, títulos, foco, hover primario y banda `#proyecto` en portada (`11.95:1` AAA). |
+| `--ink-2`        | `#475569` | Texto secundario en slate neutro, etiquetas de tabla móvil, pie (`7.58:1` AAA sobre blanco). |
 | `--white`        | `#ffffff` | Superficie sólida de tarjetas, inputs, encabezado, pie y avisos de nivel 1/2.   |
-| `--mint-pale`    | `#e4f5ec` | Fondo base sólido del `body` y riel de filtros (`10.57:1` con `--ink`).         |
-| `--sky-pale`     | `#e8f4fb` | Hover sólido de filas de tabla, enlaces de navegación y menús (`10.68:1`).      |
-| `--line`         | `#c9d8e6` | Divisores decorativos, bordes de tarjeta, encabezado, pie y avisos nivel 1.     |
+| `--mint-pale`    | `#e4f5ec` | Bandas y campos suaves de la portada (`10.57:1` con `--ink`); ya no se usa como lienzo operativo. |
+| `--sky-pale`     | `#e8f4fb` | Cabecera ligera de tabla, hover sólido de filas/enlaces/botones secundarios y menús (`10.68:1`). |
+| `--track`        | `#e9eef4` | Pista neutra de barras horizontales y gráficos operativos.                      |
+| `--line`         | `#d0d9e4` | Divisores decorativos, bordes de tarjeta, encabezado, pie y avisos nivel 1.     |
 | `--control-line` | `#5b7590` | Bordes de controles interactivos (`4.78:1` sobre blanco, WCAG 1.4.11 AA).       |
 | `--disabled-bg`  | `#e6ebf0` | Fondo de controles deshabilitados.                                              |
 | `--disabled-ink` | `#52667c` | Texto deshabilitado sobre `--disabled-bg` (`4.93:1` AA).                        |
@@ -89,11 +91,12 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 
 ### 3.1 Botones y filtros (`components/buttons.css`, `components/tables.css`)
 
-- **Primarios (`.btn-primary`, `.btn-add-primary`, `.auth-btn-primary`, `.error-btn-primary`):** píldora completa (`--r-pill`), `--ink` sólido con texto `--white` (`11.95:1`), hover `--blue-dark` (`5.42:1`), `font-weight: 800`, `min-height: 44px`, sin gradientes ni sombras flotantes.
-- **Secundarios (`.btn-outline-primary`, `.btn-outline-dark`, `.auth-btn-secondary`, `.error-btn-secondary`):** píldora `--white` con borde `2px solid var(--ink)` y texto `--ink`; hover rellena en `--mint` manteniendo texto y borde `--ink` (`8.10:1` AAA).
-- **Destructivos (`.btn-danger`, `.btn-danger-outline`):** píldora `--danger` sólido (hover `--danger-dark`) y variante outline blanca con hover `--danger-pale` / `--danger-dark`.
+- **Primarios (`.btn-primary`, `.btn-add-primary`, `.auth-btn-primary`, `.error-btn-primary`):** píldora completa (`--r-pill`), `--blue-dark` sólido con texto `--white` (`5.42:1`), borde `1px`, hover `--ink` (`11.95:1`), `font-weight: 700`, `min-height: 44px`, sin gradientes ni sombras flotantes.
+- **Secundarios (`.btn-outline-primary`, `.btn-outline-dark`, `.auth-btn-secondary`, `.error-btn-secondary`):** píldora `--white` con borde `1px solid var(--control-line)` y texto `--ink` (`font-weight: 600`); hover rellena en `--sky-pale` con borde `--ink` (`10.68:1` AAA).
+- **Silenciosos (`.btn-ghost`, `.btn-ghost-danger`):** acciones sin borde para filas operativas densas (`--ink-2` → hover `--sky-pale`/`--ink`; `--danger-dark` → hover `--danger-pale`), manteniendo `min-height: 44px`.
+- **Destructivos (`.btn-danger`, `.btn-danger-outline`):** píldora `--danger` sólido (`1px`, hover `--danger-dark`) y variante outline blanca (`1px`) con texto `--danger-dark` y hover `--danger-pale`.
 - **Botones de icono (`.btn-icon`, acciones de fila en tabla, `.list-clear-btn`, `.navbar-toggler`):** círculos perfectos (`border-radius: 50%`, `44×44px`).
-- **Filtros de estado (`.status-filter-chips`):** riel píldora sobre `--mint-pale` con píldoras sin borde y estado activo `[aria-pressed="true"]` en `--ink` sólido; en `<= 767.98px` pasa a grilla compacta de 2 columnas con `Todos` en fila superior completa.
+- **Filtros de estado (`.status-filter-chips`):** riel píldora sobre `--white` con borde `1px solid var(--line)`, píldoras sin borde (`font-weight: 600`) y estado activo `[aria-pressed="true"]` en `--blue-dark` sólido con texto `--white`; en `<= 767.98px` pasa a grilla compacta de 2 columnas con `Todos` en fila superior completa.
 
 ### 3.2 Avisos minimalistas de 3 niveles (`components/alerts.css`)
 
@@ -103,20 +106,20 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 
 ### 3.3 Tablas y chips de estado (`components/tables.css`)
 
-- **Cabecera `thead th`:** `--ink` sólido con texto `--white` (`11.95:1`), radio `--r-1` en extremos; hover de fila sólido en `--sky-pale`.
-- **Chips de estado (`.badge.status-*`):** etiquetas rectangulares `--r-1` (`8px`, nunca píldora): `scheduled` (`--sky` + `--ink`, `8.28:1`), `in-progress` (`--blue-dark` + `--white`, `5.42:1`), `completed` (`--mint` + `--ink`, `8.10:1`), `cancelled` (`--white` + borde `--danger` + `--danger-dark`, `9.27:1`) y `neutral` (`--ink-2` + `--white`, `7.36:1`).
+- **Cabecera `thead th`:** `--sky-pale` con texto `--ink` (`10.68:1`) y borde inferior `1px solid var(--line)`, radio `--r-1` en extremos; hover de fila sólido en `--sky-pale`.
+- **Chips de estado (`.badge.status-*`):** etiquetas rectangulares `--r-1` (`8px`, nunca píldora): `scheduled` (`--sky` + `--ink`, `8.28:1`), `in-progress` (`--blue-dark` + `--white`, `5.42:1`), `completed` (`--mint` + `--ink`, `8.10:1`), `cancelled` (`--white` + borde `--danger` + `--danger-dark`, `9.27:1`) y `neutral` (`--ink-2` + `--white`, `7.58:1`).
 - **Responsive móvil (`<= 767.98px` y `<= 24rem`):** tarjetas blancas con borde `--line`, pie de acciones sobre `--sky-pale` con botones circulares de `44×44px`, y apilamiento vertical bajo `24rem` (`384px`) para evitar cualquier colisión a `320px`.
 
 ### 3.4 Encabezado, pie, diálogo y estado vacío
 
-- **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), `<BrandLogo variant="full" decorative={true} />`, estado activo sólido en `--ink` + `--white` y dropdown de usuario en píldora.
+- **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), `<BrandLogo variant="full" decorative={true} />`, estado activo píldora en `--blue-dark` + `--white` (hover `--ink`) y dropdown de usuario en píldora con borde `1px solid var(--control-line)`.
 - **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, `<BrandLogo variant="full" />` y texto `--ink-2`.
 - **`EmptyState.svelte`:** usa la silueta vectorial unificada de la muela del logo (`variant="empty"` con sonrisa `--logo-mint`, `variant="error"` con curva neutra y sello `--danger`).
 - **`ConfirmDialog.svelte`:** telón `--backdrop-ink`, diálogo `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», trampa de `Tab`, `Escape` y restauración de foco.
 
 ### 3.5 Portada y acceso (`+page.svelte`, `views/landing.css`, `views/auth.css`)
 
-- **Portada («Afiche de escuela», `+page.svelte` + `views/landing.css`):** bandas sólidas a ancho completo (`--mint` hero «Decí aaa.» con la muela vectorial del logo + selector rápido de solo día en radios nativos `:has(:checked)` y campo de fecha condicional, alineado a turnos de 30 minutos de lunes a viernes de `08:00` a `17:30`, propagando `fromCover=1` mediante `redirectTo` hacia login/registro y sin la frase anterior de contacto para reprogramar o cancelar; pasos en `--white` + horarios en `--mint-pale`; odontólogos en `--sky` con espejo dental geométrico; cierre en `--mint`; bloque técnico/demo separado `#proyecto` en `--ink` con tarjetas blancas y botones de copia `.btn-copy-cred`). Para invitados, el botón «Pedir turno» abre `<dialog>` nativo (`showModal()`, con `overscroll-behavior: contain` en `dialog:modal` y `dialog::backdrop` sin mutar `body`).
+- **Portada («Afiche de escuela», `+page.svelte` + `views/landing.css`):** conserva intactas sus bandas sólidas a ancho completo (`--mint` hero «Decí aaa.» con la muela vectorial del logo + selector rápido de solo día en radios nativos `:has(:checked)` y campo de fecha condicional, alineado a turnos de 30 minutos de lunes a viernes de `08:00` a `17:30`, propagando `fromCover=1` mediante `redirectTo` hacia login/registro y sin la frase anterior de contacto para reprogramar o cancelar; pasos en `--white` + horarios en `--mint-pale`; odontólogos en `--sky` con espejo dental geométrico; cierre en `--mint`; bloque técnico/demo separado `#proyecto` en `--ink` con tarjetas blancas y botones de copia `.btn-copy-cred`). Mientras tanto, las vistas operativas (`Paciente`, `Odontólogo`, `Administración`, listados y formularios) usan el sistema calmo `--canvas` + `--blue-dark` con `--ink` reservado a lectura/títulos/foco. Para invitados, el botón «Pedir turno» abre `<dialog>` nativo (`showModal()`, con `overscroll-behavior: contain` en `dialog:modal` y `dialog::backdrop` sin mutar `body`).
 - **Acceso (`/login`, `/users/register`, `/users/change-password`, `views/auth.css`):** tarjetas `.auth-card` sólidas `--white` con borde `1px solid var(--line)`, `--r-3`, inputs `12px` con `:is(:user-invalid, .is-invalid)`, atributos estándar de autofill (`autocomplete="username" / "current-password" / "new-password"`, `enterkeyhint`, `spellcheck="false"`) y aviso obligatorio de cambio de clave en nivel 2 (`.alert-warning`).
 
 ### 3.6 Recorrido del paciente (`views/patient.css`, `PatientPosterDate`, `PatientCancelDialog`, `clinicClock.js`)

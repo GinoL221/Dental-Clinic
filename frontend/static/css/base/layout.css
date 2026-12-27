@@ -1,7 +1,7 @@
 /* ================================================================
    Dental Clinic — Base Layout Styles («Afiche de escuela»)
    ================================================================
-   Solid mint-pale work surface (no background gradients behind text),
+   Calm neutral --canvas work surface (no background gradients behind text),
    sticky footer flex shell, and consistent main-content rhythm.
    ================================================================ */
 
@@ -11,7 +11,7 @@ body {
 }
 
 body {
-  background-color: var(--mint-pale);
+  background-color: var(--canvas);
   display: flex;
   flex-direction: column;
   margin: 0;

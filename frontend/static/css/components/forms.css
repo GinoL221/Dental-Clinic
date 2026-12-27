@@ -2,20 +2,20 @@
    Dental Clinic — Form Element Styles («Afiche de escuela»)
    ================================================================
    12px rectangular inputs (visually distinct from 999px pill
-   buttons), 2px --control-line borders, 44px touch targets, and
+   buttons), 1px --control-line borders, 44px touch targets, and
    high-contrast ink focus states.
    ================================================================ */
 
 .form-control,
 .form-select {
   min-height: var(--h-control);
-  border: var(--b-2) solid var(--control-line);
+  border: var(--b-1) solid var(--control-line);
   border-radius: var(--r-2);
   background-color: var(--white);
   color: var(--ink);
   font-family: var(--font);
   font-size: var(--fs-2);
-  font-weight: 500;
+  font-weight: 400;
   padding: var(--s-2) var(--s-4);
 }
 
@@ -53,7 +53,7 @@
 
 .form-label {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Per-field validation errors (ErrorResponse.fieldErrors) */

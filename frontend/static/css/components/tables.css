@@ -1,20 +1,20 @@
 /* ================================================================
    Dental Clinic — Data Table Styles («Afiche de escuela»)
    ================================================================
-   Ink table headers, solid sky-pale row hover, rectangular status
-   chips (8px) distinct from pill buttons (999px), segmented filter
-   rail, circular 44px row actions, and mobile cards without overlap.
+   Light sky-pale table headers, solid sky-pale row hover, rectangular
+   status chips (8px) distinct from pill buttons (999px), calm segmented
+   filter rail, circular 44px row actions, and mobile cards without overlap.
    ================================================================ */
 
 /* Shared primary "add" action for list headers (ListPageHeader) */
 .btn-add-primary {
-  background-color: var(--ink);
+  background-color: var(--blue-dark);
   background-image: none;
-  border: var(--b-2) solid var(--ink);
+  border: var(--b-1) solid var(--blue-dark);
   border-radius: var(--r-pill);
   color: var(--white);
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   min-height: var(--h-control);
   padding: var(--s-2) var(--s-5);
@@ -30,9 +30,9 @@
 }
 
 .btn-add-primary:hover {
-  background-color: var(--blue-dark);
+  background-color: var(--ink);
   background-image: none;
-  border-color: var(--blue-dark);
+  border-color: var(--ink);
   color: var(--white);
   box-shadow: var(--e-0);
 }
@@ -79,7 +79,7 @@
   margin: 0;
   font-size: var(--fs-6);
   line-height: 1.15;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--ink);
 }
 
@@ -127,8 +127,9 @@
   flex-wrap: wrap;
   gap: var(--s-1);
   padding: var(--s-1);
+  border: var(--b-1) solid var(--line);
   border-radius: var(--r-pill);
-  background-color: var(--mint-pale);
+  background-color: var(--white);
   margin-bottom: var(--s-4);
 }
 
@@ -144,7 +145,7 @@
   color: var(--ink);
   font-family: var(--font);
   font-size: var(--fs-2);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   cursor: pointer;
   transition:
@@ -153,12 +154,12 @@
 }
 
 .status-filter-chip:hover {
-  background-color: var(--white);
+  background-color: var(--sky-pale);
   color: var(--ink);
 }
 
 .status-filter-chip[aria-pressed="true"] {
-  background-color: var(--ink);
+  background-color: var(--blue-dark);
   color: var(--white);
 }
 
@@ -231,13 +232,13 @@
 }
 
 .table > thead:not(caption) > tr > th {
-  --bs-table-bg: var(--ink);
-  --bs-table-color: var(--white);
-  background-color: var(--ink);
+  --bs-table-bg: var(--sky-pale);
+  --bs-table-color: var(--ink);
+  background-color: var(--sky-pale);
   background-image: none;
-  color: var(--white);
+  color: var(--ink);
   border-top: none;
-  border-bottom: none;
+  border-bottom: var(--b-1) solid var(--line);
   padding: var(--s-3);
   font-weight: 700;
   font-size: var(--fs-2);

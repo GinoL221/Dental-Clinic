@@ -19,12 +19,14 @@
   --logo-mint: #80cdc0;
 
   /* === Ink & solid surfaces === */
+  --canvas: #f4f7fa;
   --ink: #12385f;
-  --ink-2: #3b5878;
+  --ink-2: #475569;
   --white: #ffffff;
   --mint-pale: #e4f5ec;
   --sky-pale: #e8f4fb;
-  --line: #c9d8e6;
+  --track: #e9eef4;
+  --line: #d0d9e4;
   --control-line: #5b7590;
   --disabled-bg: #e6ebf0;
   --disabled-ink: #52667c;
@@ -84,7 +86,7 @@
   --color-primario-dark: var(--blue-dark);
   --color-secundario: var(--mint);
   --color-acento: var(--sky);
-  --color-fondo-claro: var(--mint-pale);
+  --color-fondo-claro: var(--canvas);
   --color-blanco: var(--white);
 
   --color-texto: var(--ink);
@@ -123,15 +125,15 @@
   --surface-tint-active: linear-gradient(var(--sky-pale), var(--sky-pale));
   --border-tint-active: var(--blue-dark);
 
-  --gradient-brand-aa: linear-gradient(var(--ink), var(--ink));
-  --gradient-brand-hover: linear-gradient(var(--blue-dark), var(--blue-dark));
+  --gradient-brand-aa: linear-gradient(var(--blue-dark), var(--blue-dark));
+  --gradient-brand-hover: linear-gradient(var(--ink), var(--ink));
   --gradient-mint-sky: var(--mint);
   --gradient-primary: var(--sky);
 
   /* === Bootstrap 5 root integration === */
   --bs-body-font-family: var(--font);
   --bs-body-color: var(--ink);
-  --bs-body-bg: var(--mint-pale);
+  --bs-body-bg: var(--canvas);
   --bs-link-color: var(--blue-dark);
   --bs-link-hover-color: var(--ink);
   --bs-border-color: var(--line);

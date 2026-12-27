@@ -2,7 +2,7 @@
    Dental Clinic — Header / Navigation Styles («Afiche de escuela»)
    ================================================================
    Opaque white header with crisp 1px --line bottom border (no
-   backdrop blur, no decorative gradient underline), solid ink
+   backdrop blur, no decorative gradient underline), brand blue-dark
    active state, and circular 44px mobile toggle.
    ================================================================ */
 
@@ -51,7 +51,7 @@
   height: var(--h-control);
   padding: 0;
   border-radius: 50%;
-  border: var(--b-2) solid var(--control-line);
+  border: var(--b-1) solid var(--control-line);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,7 +59,7 @@
 
 .navbar-toggler:hover {
   border-color: var(--ink);
-  background-color: var(--mint);
+  background-color: var(--sky-pale);
 }
 
 .navbar-toggler:focus-visible {
@@ -100,8 +100,8 @@
   min-height: var(--h-control);
   padding: var(--s-2) var(--s-3);
   border: 0;
-  border-radius: var(--r-2);
-  font-weight: 500;
+  border-radius: var(--r-pill);
+  font-weight: 600;
   color: var(--ink);
   transition:
     background-color 0.15s ease,
@@ -121,27 +121,28 @@
 
 .nav-link[aria-current="page"],
 .nav-link.is-active {
-  background-color: var(--ink);
+  background-color: var(--blue-dark);
   background-image: none;
   color: var(--white);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .nav-link[aria-current="page"]:hover,
 .nav-link.is-active:hover {
-  background-color: var(--blue-dark);
+  background-color: var(--ink);
   color: var(--white);
 }
 
 .nav-link.nav-book {
-  border: var(--b-2) solid var(--ink);
+  border: var(--b-1) solid var(--blue-dark);
   border-radius: var(--r-pill);
-  font-weight: 800;
+  color: var(--blue-dark);
+  font-weight: 700;
   padding: var(--s-2) var(--s-4);
 }
 
 .nav-link.nav-book:hover {
-  background-color: var(--mint);
+  background-color: var(--sky-pale);
   color: var(--ink);
 }
 
@@ -152,15 +153,15 @@
 
 .nav-link.nav-book[aria-current="page"],
 .nav-link.nav-book.is-active {
-  background-color: var(--ink);
-  border-color: var(--ink);
+  background-color: var(--blue-dark);
+  border-color: var(--blue-dark);
   color: var(--white);
 }
 
 .nav-link.nav-book[aria-current="page"]:hover,
 .nav-link.nav-book.is-active:hover {
-  background-color: var(--blue-dark);
-  border-color: var(--blue-dark);
+  background-color: var(--ink);
+  border-color: var(--ink);
   color: var(--white);
 }
 
@@ -199,7 +200,7 @@
 
 .dropdown-item[aria-current="page"] {
   font-weight: 700;
-  background-color: var(--ink);
+  background-color: var(--blue-dark);
   color: var(--white);
 }
 
@@ -219,12 +220,12 @@
 .user-dropdown .dropdown-toggle {
   background-color: var(--white);
   color: var(--ink);
-  border: var(--b-2) solid var(--control-line);
+  border: var(--b-1) solid var(--control-line);
   border-radius: var(--r-pill);
   box-shadow: var(--e-0);
   padding: var(--s-2) var(--s-4);
   min-height: var(--h-control);
-  font-weight: 700;
+  font-weight: 600;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
