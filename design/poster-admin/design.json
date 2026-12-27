@@ -1,0 +1,13 @@
+{
+  "title": "Dental Clinic — Administración en «Afiche de escuela»",
+  "brief": "Prototipo navegable del rol Administración en modo operativo (calma visual, alto contraste figura-fondo y grilla unificada de 2 columnas): fondo neutro --canvas, tinta oficial --ink solo para texto/títulos/foco, rellenos activos en azul de marca --blue-dark, --ink-2 en slate neutro y cabecera de tabla ligera (--sky-pale con texto --ink); pesos y bordes aligerados, acciones de fila silenciosas (.btn-ghost / .btn-ghost-danger, con .btn-active-action reservado a Completar en turnos En curso), reloj tabular dedicado y contador único en Próximos turnos, barras sólidas de alto contraste sobre --track (Hoy en --blue-dark, demás días en --control-line) en columna lateral unificada (.dash-grid); CRUD completo resiliente, especialidades aisladas sin tarjetas anidadas, selector de horarios 24h con ocupación visible, menú de cuenta y clave temporal monoespaciada.",
+  "artboards": [
+    {
+      "file": "01-admin.html",
+      "title": "Admin · Dashboard operativo, Turnos, Pacientes, Odontólogos, Altas, Especialidades, Programar y Cuenta",
+      "tradeoff": "Conserva la identidad oficial (--ink #12385F, --blue-dark #2B6CB0, logo y Gabarito) separando la tinta de texto de los rellenos activos y propone superficies neutras más serenas (--canvas, --ink-2 slate neutro y --track) pendientes de aprobación explícita en tokens.css antes de pasar a Stage 5. Elimina el vacío inferior de la columna derecha unificando .dash-grid, suprime el contador duplicado en Próximos turnos y aligera la cabecera de tabla a --sky-pale.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
