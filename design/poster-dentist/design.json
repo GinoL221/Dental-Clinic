@@ -1,0 +1,13 @@
+{
+  "title": "Dental Clinic — Odontólogo en «Afiche de escuela»",
+  "brief": "Prototipo navegable del rol Odontólogo en modo operativo: jornada de hoy con próximo turno destacado y cambio rápido de estado, agenda compacta sin columna redundante de odontólogo, directorio de pacientes de solo lectura sin columna de acciones vacía, alta/edición con odontólogo fijado y Mi perfil. Datos ficticios, sin red.",
+  "artboards": [
+    {
+      "file": "01-odontologo.html",
+      "title": "Odontólogo · Hoy, Agenda, Pacientes, Programar y Mi perfil",
+      "tradeoff": "Modo operativo compacto usando los tokens exactos de «Afiche de escuela». Solo se permite un turno «En curso» a la vez por odontólogo (simulación de conflicto 409; el botón «Iniciar» cede prioridad al turno activo). Las tablas usan @container (width < 52rem) dentro de regiones accesibles para pasar a tarjetas apiladas en 768px y móviles. Escenarios en «Revisar escenarios» o por URL: ?estado=vacio|error y ?al=ocupado|caido.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
