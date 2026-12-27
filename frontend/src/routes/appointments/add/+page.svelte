@@ -106,10 +106,10 @@
   $: if (form?.oldData && form.oldData !== lastAppliedOldData) {
     // eslint-disable-next-line no-useless-assignment -- Svelte reactive $: block re-reads this guard on subsequent updates
     lastAppliedOldData = form.oldData;
-    if (form.oldData.patientId !== undefined) {
+    if (form.oldData.patientId != null) {
       selectedPatientId = String(form.oldData.patientId);
     }
-    if (!isDentistRole && form.oldData.dentistId !== undefined) {
+    if (!isDentistRole && form.oldData.dentistId != null) {
       selectedDentistId = String(form.oldData.dentistId);
     }
   }

@@ -130,12 +130,14 @@
                 <caption class="visually-hidden"
                   >Directorio de pacientes</caption
                 >
-                <thead>
-                  <tr>
-                    <th scope="col">DNI</th>
-                    <th scope="col">Nombre completo</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Admisión</th>
+                <!-- svelte-ignore a11y-no-redundant-roles -->
+                <thead role="rowgroup">
+                  <!-- svelte-ignore a11y-no-redundant-roles -->
+                  <tr role="row">
+                    <th scope="col" role="columnheader">DNI</th>
+                    <th scope="col" role="columnheader">Nombre completo</th>
+                    <th scope="col" role="columnheader">Email</th>
+                    <th scope="col" role="columnheader">Admisión</th>
                   </tr>
                 </thead>
                 <!-- svelte-ignore a11y-no-redundant-roles -->

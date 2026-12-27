@@ -583,7 +583,11 @@
           </div>
         </div>
       {:else}
-        <div class="dentist-day-summary" aria-label="Resumen del día">
+        <div
+          class="dentist-day-summary"
+          role="group"
+          aria-label="Resumen del día"
+        >
           <span
             ><strong>{dentistDay.counts.total}</strong>
             {dentistDay.counts.total === 1 ? "turno hoy" : "turnos hoy"}</span

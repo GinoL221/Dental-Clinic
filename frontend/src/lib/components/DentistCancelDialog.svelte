@@ -29,6 +29,8 @@
   let keepButton = null;
   let submitting = false;
   let isShown = false;
+  /** @type {CancelAppointment | null} */
+  let closedForAppointment = null;
 
   /**
    * @param {boolean} nextBusy
@@ -45,7 +47,8 @@
   async function syncDialog(current, el) {
     if (!el) return;
     if (current) {
-      if (!isShown) {
+      if (!isShown && current !== closedForAppointment) {
+        closedForAppointment = null;
         isShown = true;
         if (typeof el.showModal === "function" && !el.open) {
           el.showModal();
@@ -53,10 +56,13 @@
         await tick();
         keepButton?.focus();
       }
-    } else if (isShown) {
-      isShown = false;
-      if (typeof el.close === "function" && el.open) {
-        el.close();
+    } else {
+      closedForAppointment = null;
+      if (isShown) {
+        isShown = false;
+        if (typeof el.close === "function" && el.open) {
+          el.close();
+        }
       }
     }
   }
@@ -92,6 +98,13 @@
   function handleClose() {
     if (dialogEl) {
       dialogEl.returnValue = "";
+    }
+    if (isShown) {
+      isShown = false;
+      closedForAppointment = appointment;
+      if (!effectiveBusy) {
+        onClose();
+      }
     }
   }
 

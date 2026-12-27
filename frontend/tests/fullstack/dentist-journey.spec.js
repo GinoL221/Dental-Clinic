@@ -95,18 +95,15 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
 
   /** @type {number[]} */
   const createdIds = [];
-  /** @type {Array<{ id: number; status: string }>} */
-  const pausedActive = [];
 
   try {
-    // Temporarily complete any pre-existing IN_PROGRESS turn so our test starts clean.
+    // Ensure no pre-existing IN_PROGRESS turn interferes with the single-IN_PROGRESS test.
     for (const appt of existing) {
       if (appt.status === "IN_PROGRESS") {
-        const res = await dentistPage.request.patch(
+        await dentistPage.request.patch(
           `${backendUrl()}/api/appointments/${appt.id}/status`,
           { headers, data: { status: "COMPLETED" } },
         );
-        if (res.ok()) pausedActive.push({ id: appt.id, status: appt.status });
       }
     }
 
@@ -219,7 +216,6 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
           .catch(() => {});
       }
     }
-    void pausedActive;
   }
 });
 

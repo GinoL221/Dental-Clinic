@@ -571,14 +571,20 @@
               <!-- svelte-ignore a11y-no-redundant-roles -->
               <table class="dentist-data-table" role="table">
                 <caption class="visually-hidden">Agenda de turnos</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Fecha</th>
-                    <th scope="col">Hora</th>
-                    <th scope="col">Paciente</th>
-                    <th scope="col">Motivo</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col" class="dentist-col-actions">Acciones</th>
+                <!-- svelte-ignore a11y-no-redundant-roles -->
+                <thead role="rowgroup">
+                  <!-- svelte-ignore a11y-no-redundant-roles -->
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Fecha</th>
+                    <th scope="col" role="columnheader">Hora</th>
+                    <th scope="col" role="columnheader">Paciente</th>
+                    <th scope="col" role="columnheader">Motivo</th>
+                    <th scope="col" role="columnheader">Estado</th>
+                    <th
+                      scope="col"
+                      role="columnheader"
+                      class="dentist-col-actions">Acciones</th
+                    >
                   </tr>
                 </thead>
                 <!-- svelte-ignore a11y-no-redundant-roles -->
