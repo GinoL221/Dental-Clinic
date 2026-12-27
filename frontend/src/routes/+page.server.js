@@ -4,6 +4,7 @@ import {
   getAuthHeaders,
   isUncertainBackendError,
 } from "../lib/api.js";
+import { executeAppointmentStatusUpdate } from "../lib/server/appointmentStatusAction.js";
 import { resolveMutationError } from "../lib/serverErrors.js";
 import { BACKEND_UNAVAILABLE_MESSAGE } from "../lib/sessionGuard.js";
 import { parseNumericId } from "../lib/validation/routeId.js";
@@ -13,12 +14,60 @@ export async function load({ locals }) {
   const demoMode =
     typeof process !== "undefined" && process.env?.APP_DEMO_ENABLED === "true";
 
-  if (!locals?.user || locals.user.role !== "PATIENT" || !locals.authToken) {
+  if (!locals?.user || !locals.authToken) {
     return { demoMode };
   }
 
   const token = locals.authToken;
   const clinicNowIso = new Date().toISOString();
+
+  if (locals.user.role === "DENTIST") {
+    let auxiliaryFailed = false;
+    try {
+      const [rawAppointments, rawPatients] = await Promise.all([
+        apiFetch("/api/appointments", { headers: getAuthHeaders(token) }),
+        apiFetch("/api/patients", { headers: getAuthHeaders(token) }).catch(
+          () => {
+            auxiliaryFailed = true;
+            return [];
+          },
+        ),
+      ]);
+
+      const appointments = Array.isArray(rawAppointments)
+        ? rawAppointments
+        : [];
+      const patients = Array.isArray(rawPatients) ? rawPatients : [];
+
+      return {
+        demoMode,
+        isDentistHome: true,
+        appointments,
+        patients,
+        clinicNowIso,
+        ...(auxiliaryFailed
+          ? {
+              partialWarning:
+                "No pudimos cargar los datos de los pacientes en este momento.",
+            }
+          : {}),
+      };
+    } catch {
+      return {
+        demoMode,
+        isDentistHome: true,
+        appointments: [],
+        patients: [],
+        clinicNowIso,
+        loadError: "No pudimos cargar tu jornada de hoy.",
+      };
+    }
+  }
+
+  if (locals.user.role !== "PATIENT") {
+    return { demoMode };
+  }
+
   let auxiliaryFailed = false;
 
   try {
@@ -123,4 +172,10 @@ export const actions = {
       });
     }
   },
+  updateStatus: async ({ request, locals }) =>
+    executeAppointmentStatusUpdate({
+      request,
+      locals,
+      allowedRoles: ["DENTIST"],
+    }),
 };

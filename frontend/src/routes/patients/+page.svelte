@@ -34,6 +34,8 @@
     pending.form.submit();
   }
 
+  $: isDentist = data.user?.role === "DENTIST";
+
   $: filteredPatients = data.patients.filter(
     function (/** @type {any} */ patient) {
       const search = searchQuery.toLowerCase();
@@ -54,137 +56,261 @@
 </script>
 
 <svelte:head>
-  <title>Lista de Pacientes | Dental Clinic</title>
+  <title
+    >{isDentist
+      ? "Pacientes | Dental Clinic"
+      : "Lista de Pacientes | Dental Clinic"}</title
+  >
 </svelte:head>
 
-<div class="main-content">
-  <div class="container">
-    <div class="content-card">
-      <ListPageHeader
-        title="Lista de Pacientes"
-        bind:searchQuery
-        searchLabel="Buscar paciente"
-        searchPlaceholder="Nombre, email o DNI..."
-        resultCount={filteredPatients.length}
-        addHref="/patients/add"
-        addLabel="Agregar Paciente"
-        canAdd={data.user?.role === "ADMIN"}
-      />
+{#if isDentist}
+  <section class="dentist-page">
+    <div class="dentist-wrap">
+      <div class="dentist-page-head">
+        <div class="dentist-head-title">
+          <h1>Pacientes</h1>
+          <p class="dentist-head-meta">
+            Directorio de consulta. Para dar de alta o editar datos, contactá a
+            administración.
+          </p>
+        </div>
+      </div>
 
       {#if data.error}
-        <div
-          class="alert alert-danger d-flex align-items-center justify-content-between flex-wrap gap-2"
-          role="alert"
-        >
-          <span>{data.error}</span>
-          <a href="/patients" class="btn btn-sm btn-outline-danger">
-            Reintentar
-          </a>
-        </div>
-      {/if}
-
-      {#if form?.error}
-        <!-- Surface the delete action's structured 409 (e.g. blocked deletion) -->
-        <div class="alert alert-danger" role="alert">{form.error}</div>
-      {:else if form?.success}
-        <div class="alert alert-success" role="status">
-          <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
-          Paciente eliminado correctamente.
-        </div>
-      {/if}
-
-      <!-- Tabla de pacientes -->
-      {#if filteredPatients.length > 0}
-        <div class="table-container">
-          <!-- svelte-ignore a11y-no-redundant-roles -->
-          <!-- role is redundant on desktop but load-bearing below 768px, where
-               display:block strips the implicit table roles. See tables.css. -->
-          <table class="table table-striped table-hover mb-0" role="table">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">DNI</th>
-                <th scope="col">Nombre Completo</th>
-                <th scope="col">Email</th>
-                <th scope="col">Fecha Admisión</th>
-                <th scope="col" class="text-center">Acciones</th>
-              </tr>
-            </thead>
-            <!-- svelte-ignore a11y-no-redundant-roles -->
-            <tbody role="rowgroup">
-              {#each filteredPatients as patient, index (patient.id ?? `idx-${index}`)}
-                <!-- svelte-ignore a11y-no-redundant-roles -->
-                <tr role="row">
-                  <td data-label="#" role="cell">{index + 1}</td>
-                  <td data-label="DNI" role="cell"
-                    >{patient.cardIdentity || "N/A"}</td
-                  >
-                  <td data-label="Nombre Completo" role="cell"
-                    >{patient.firstName} {patient.lastName}</td
-                  >
-                  <td data-label="Email" role="cell">{patient.email}</td>
-                  <td data-label="Fecha Admisión" role="cell"
-                    >{formatLocalDate(patient.admissionDate) || "N/A"}</td
-                  >
-                  <td data-label="Acciones" role="cell" class="text-center">
-                    <div class="d-flex justify-content-center gap-2">
-                      {#if data.user?.role === "ADMIN"}
-                        <a
-                          href="/patients/edit/{patient.id}"
-                          class="btn btn-sm btn-outline-primary"
-                          title="Editar"
-                          aria-label="Editar paciente {patient.firstName} {patient.lastName}"
-                        >
-                          <i class="bi bi-pencil" aria-hidden="true"></i>
-                        </a>
-                        <form
-                          method="POST"
-                          action="?/delete"
-                          on:submit|preventDefault={(e) =>
-                            requestDelete(
-                              e,
-                              `al paciente ${patient.firstName} ${patient.lastName}`,
-                            )}
-                        >
-                          <input type="hidden" name="id" value={patient.id} />
-                          <button
-                            type="submit"
-                            class="btn btn-sm btn-danger-outline"
-                            title="Eliminar"
-                            aria-label="Eliminar paciente {patient.firstName} {patient.lastName}"
-                          >
-                            <i class="bi bi-trash" aria-hidden="true"></i>
-                          </button>
-                        </form>
-                      {:else}
-                        <span class="text-token-muted">—</span>
-                      {/if}
-                    </div>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+        <div class="dentist-sheet">
+          <EmptyState
+            variant="error"
+            title="No pudimos cargar los pacientes"
+            message="Falló la conexión. Intentá nuevamente en unos segundos."
+            level={2}
+          />
+          <div class="dentist-state-actions">
+            <a href="/patients" class="btn btn-primary" data-sveltekit-reload>
+              Reintentar
+            </a>
+          </div>
         </div>
       {:else}
-        <EmptyState
-          title="No se encontraron pacientes"
-          message={data.user?.role === "ADMIN"
-            ? "Agregá un paciente o modificá tu búsqueda."
-            : "Modificá tu búsqueda para ver otros pacientes."}
-        />
+        <div class="dentist-toolbar">
+          <div class="dentist-search-box">
+            <i class="bi bi-search dentist-search-icon" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="patients-search"
+              class="dentist-search-input"
+              placeholder="Buscar por nombre, DNI o email…"
+              aria-label="Buscar paciente"
+              bind:value={searchQuery}
+            />
+            {#if searchQuery}
+              <button
+                type="button"
+                class="dentist-search-clear"
+                aria-label="Limpiar búsqueda"
+                on:click={() => {
+                  searchQuery = "";
+                  document.getElementById("patients-search")?.focus();
+                }}
+              >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            {/if}
+          </div>
+          <p class="dentist-result-count" aria-live="polite">
+            {filteredPatients.length}
+            {filteredPatients.length === 1 ? "paciente" : "pacientes"}
+          </p>
+        </div>
+
+        {#if filteredPatients.length > 0}
+          <div class="dentist-table-region">
+            <div class="dentist-sheet dentist-sheet-table">
+              <!-- svelte-ignore a11y-no-redundant-roles -->
+              <table class="dentist-data-table" role="table">
+                <caption class="visually-hidden"
+                  >Directorio de pacientes</caption
+                >
+                <thead>
+                  <tr>
+                    <th scope="col">DNI</th>
+                    <th scope="col">Nombre completo</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Admisión</th>
+                  </tr>
+                </thead>
+                <!-- svelte-ignore a11y-no-redundant-roles -->
+                <tbody role="rowgroup">
+                  {#each filteredPatients as patient, index (patient.id ?? `dentist-patient-${index}`)}
+                    <!-- svelte-ignore a11y-no-redundant-roles -->
+                    <tr role="row">
+                      <td
+                        data-label="DNI"
+                        role="cell"
+                        class="dentist-cell-nowrap"
+                        >{patient.cardIdentity || "N/A"}</td
+                      >
+                      <td data-label="Nombre completo" role="cell"
+                        >{patient.firstName} {patient.lastName}</td
+                      >
+                      <td
+                        data-label="Email"
+                        role="cell"
+                        class="dentist-cell-muted">{patient.email}</td
+                      >
+                      <td
+                        data-label="Admisión"
+                        role="cell"
+                        class="dentist-cell-nowrap"
+                        >{formatLocalDate(patient.admissionDate) || "N/A"}</td
+                      >
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {:else}
+          <div class="dentist-sheet">
+            <EmptyState
+              title="No se encontraron pacientes"
+              message="Modificá tu búsqueda para ver otros pacientes."
+              level={2}
+            />
+          </div>
+        {/if}
       {/if}
     </div>
-  </div>
-</div>
+  </section>
+{:else}
+  <div class="main-content">
+    <div class="container">
+      <div class="content-card">
+        <ListPageHeader
+          title="Lista de Pacientes"
+          bind:searchQuery
+          searchLabel="Buscar paciente"
+          searchPlaceholder="Nombre, email o DNI..."
+          resultCount={filteredPatients.length}
+          addHref="/patients/add"
+          addLabel="Agregar Paciente"
+          canAdd={data.user?.role === "ADMIN"}
+        />
 
-<ConfirmDialog
-  open={!!pendingDelete}
-  busy={deleting}
-  title="Eliminar paciente"
-  message={pendingDelete
-    ? `¿Querés eliminar ${pendingDelete.name}? Esta acción no se puede deshacer.`
-    : ""}
-  on:confirm={confirmDelete}
-  on:cancel={() => (pendingDelete = null)}
-/>
+        {#if data.error}
+          <div
+            class="alert alert-danger d-flex align-items-center justify-content-between flex-wrap gap-2"
+            role="alert"
+          >
+            <span>{data.error}</span>
+            <a href="/patients" class="btn btn-sm btn-outline-danger">
+              Reintentar
+            </a>
+          </div>
+        {/if}
+
+        {#if form?.error}
+          <!-- Surface the delete action's structured 409 (e.g. blocked deletion) -->
+          <div class="alert alert-danger" role="alert">{form.error}</div>
+        {:else if form?.success}
+          <div class="alert alert-success" role="status">
+            <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+            Paciente eliminado correctamente.
+          </div>
+        {/if}
+
+        <!-- Tabla de pacientes -->
+        {#if filteredPatients.length > 0}
+          <div class="table-container">
+            <!-- svelte-ignore a11y-no-redundant-roles -->
+            <!-- role is redundant on desktop but load-bearing below 768px, where
+               display:block strips the implicit table roles. See tables.css. -->
+            <table class="table table-striped table-hover mb-0" role="table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">DNI</th>
+                  <th scope="col">Nombre Completo</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Fecha Admisión</th>
+                  <th scope="col" class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <!-- svelte-ignore a11y-no-redundant-roles -->
+              <tbody role="rowgroup">
+                {#each filteredPatients as patient, index (patient.id ?? `idx-${index}`)}
+                  <!-- svelte-ignore a11y-no-redundant-roles -->
+                  <tr role="row">
+                    <td data-label="#" role="cell">{index + 1}</td>
+                    <td data-label="DNI" role="cell"
+                      >{patient.cardIdentity || "N/A"}</td
+                    >
+                    <td data-label="Nombre Completo" role="cell"
+                      >{patient.firstName} {patient.lastName}</td
+                    >
+                    <td data-label="Email" role="cell">{patient.email}</td>
+                    <td data-label="Fecha Admisión" role="cell"
+                      >{formatLocalDate(patient.admissionDate) || "N/A"}</td
+                    >
+                    <td data-label="Acciones" role="cell" class="text-center">
+                      <div class="d-flex justify-content-center gap-2">
+                        {#if data.user?.role === "ADMIN"}
+                          <a
+                            href="/patients/edit/{patient.id}"
+                            class="btn btn-sm btn-outline-primary"
+                            title="Editar"
+                            aria-label="Editar paciente {patient.firstName} {patient.lastName}"
+                          >
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                          </a>
+                          <form
+                            method="POST"
+                            action="?/delete"
+                            on:submit|preventDefault={(e) =>
+                              requestDelete(
+                                e,
+                                `al paciente ${patient.firstName} ${patient.lastName}`,
+                              )}
+                          >
+                            <input type="hidden" name="id" value={patient.id} />
+                            <button
+                              type="submit"
+                              class="btn btn-sm btn-danger-outline"
+                              title="Eliminar"
+                              aria-label="Eliminar paciente {patient.firstName} {patient.lastName}"
+                            >
+                              <i class="bi bi-trash" aria-hidden="true"></i>
+                            </button>
+                          </form>
+                        {:else}
+                          <span class="text-token-muted">—</span>
+                        {/if}
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <EmptyState
+            title="No se encontraron pacientes"
+            message={data.user?.role === "ADMIN"
+              ? "Agregá un paciente o modificá tu búsqueda."
+              : "Modificá tu búsqueda para ver otros pacientes."}
+          />
+        {/if}
+      </div>
+    </div>
+  </div>
+
+  <ConfirmDialog
+    open={!!pendingDelete}
+    busy={deleting}
+    title="Eliminar paciente"
+    message={pendingDelete
+      ? `¿Querés eliminar ${pendingDelete.name}? Esta acción no se puede deshacer.`
+      : ""}
+    on:confirm={confirmDelete}
+    on:cancel={() => (pendingDelete = null)}
+  />
+{/if}

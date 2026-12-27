@@ -115,7 +115,12 @@ test("DENTIST en /dentists/edit/{id} tiene matrícula y email bloqueados y prese
     );
     await dentistPage.click('form[action="?/update"] button[type="submit"]');
 
-    await expect(dentistPage).toHaveURL(/\/dentists$/);
+    await expect(dentistPage).toHaveURL(
+      new RegExp(`/dentists/edit/${dentistId}\\?saved=true$`),
+    );
+    await expect(
+      dentistPage.locator('.alert-success[role="status"]'),
+    ).toContainText("Tus datos se actualizaron correctamente.");
 
     const afterRes = await dentistPage.request.get(
       `${backendUrl()}/api/dentists/${dentistId}`,
@@ -203,4 +208,24 @@ test("DENTIST en /appointments/edit/{id} tiene odontólogo bloqueado y preserva 
     );
     expect(restoreRes.ok()).toBe(true);
   }
+});
+
+test("DENTIST en /appointments/add tiene odontólogo precargado y bloqueado", async ({
+  dentistPage,
+}) => {
+  const token = await readAuthToken(dentistPage);
+  expect(token).toBeTruthy();
+  const meRes = await dentistPage.request.get(`${backendUrl()}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(meRes.ok()).toBe(true);
+  const me = await meRes.json();
+
+  await dentistPage.goto("/appointments/add");
+
+  await expect(dentistPage.locator("#dentistId")).toBeDisabled();
+  await expect(dentistPage.locator("#dentistId")).toHaveValue(String(me.id));
+  await expect(dentistPage.locator("#dentistId-role-note")).toContainText(
+    "Este turno quedará asignado a tu agenda.",
+  );
 });

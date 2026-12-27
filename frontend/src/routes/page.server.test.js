@@ -47,7 +47,7 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       expect(await load(createMockEvent())).toEqual({ demoMode: true });
     });
 
-    it("returns exact demoMode shape for ADMIN, DENTIST, and PATIENT without authToken", async () => {
+    it("returns exact demoMode shape for ADMIN, DENTIST without authToken, and PATIENT without authToken", async () => {
       process.env.APP_DEMO_ENABLED = "true";
       expect(
         await load(
@@ -60,7 +60,7 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       expect(
         await load(
           createMockEvent({
-            locals: { user: { id: 2, role: "DENTIST" }, authToken: "tok" },
+            locals: { user: { id: 2, role: "DENTIST" }, authToken: null },
           }),
         ),
       ).toEqual({ demoMode: true });
@@ -74,6 +74,116 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       ).toEqual({ demoMode: true });
 
       expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("loads appointments and patients for authenticated DENTIST", async () => {
+      const mockAppointments = [
+        {
+          id: 1,
+          date: "2026-12-28",
+          time: "09:30",
+          status: "IN_PROGRESS",
+          patientId: 10,
+          dentistId: 2,
+        },
+      ];
+      const mockPatients = [
+        { id: 10, firstName: "Lucía", lastName: "Pérez", cardIdentity: 1234 },
+      ];
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockAppointments)
+        .mockResolvedValueOnce(mockPatients);
+
+      const result = /** @type {Record<string, any>} */ (
+        await load(
+          createMockEvent({
+            locals: {
+              user: { id: 2, role: "DENTIST", firstName: "María" },
+              authToken: "dentist-tok",
+            },
+          }),
+        )
+      );
+
+      expect(result).toMatchObject({
+        demoMode: false,
+        isDentistHome: true,
+        appointments: mockAppointments,
+        patients: mockPatients,
+      });
+      expect(typeof result.clinicNowIso).toBe("string");
+      expect(result).not.toHaveProperty("partialWarning");
+      expect(result).not.toHaveProperty("loadError");
+      expect(api.apiFetch).toHaveBeenCalledWith("/api/appointments", {
+        headers: { Authorization: "Bearer dentist-tok" },
+      });
+      expect(api.apiFetch).toHaveBeenCalledWith("/api/patients", {
+        headers: { Authorization: "Bearer dentist-tok" },
+      });
+    });
+
+    it("guards non-array backend responses and partial/load errors for DENTIST", async () => {
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce({ unexpected: true })
+        .mockResolvedValueOnce(null);
+
+      expect(
+        await load(
+          createMockEvent({
+            locals: {
+              user: { id: 2, role: "DENTIST" },
+              authToken: "dentist-tok",
+            },
+          }),
+        ),
+      ).toMatchObject({
+        isDentistHome: true,
+        appointments: [],
+        patients: [],
+      });
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce([{ id: 1, status: "SCHEDULED" }])
+        .mockRejectedValueOnce(new Error("patients down"));
+
+      expect(
+        await load(
+          createMockEvent({
+            locals: {
+              user: { id: 2, role: "DENTIST" },
+              authToken: "dentist-tok",
+            },
+          }),
+        ),
+      ).toMatchObject({
+        isDentistHome: true,
+        patients: [],
+        partialWarning:
+          "No pudimos cargar los datos de los pacientes en este momento.",
+      });
+
+      vi.mocked(api.apiFetch)
+        .mockRejectedValueOnce(
+          Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+        )
+        .mockResolvedValueOnce([]);
+
+      expect(
+        await load(
+          createMockEvent({
+            locals: {
+              user: { id: 2, role: "DENTIST" },
+              authToken: "dentist-tok",
+            },
+          }),
+        ),
+      ).toMatchObject({
+        isDentistHome: true,
+        appointments: [],
+        patients: [],
+        loadError: "No pudimos cargar tu jornada de hoy.",
+      });
     });
 
     it("loads full appointments array and dentists for authenticated PATIENT", async () => {
@@ -412,6 +522,173 @@ describe("Landing / Home Page Server Loader & Actions", () => {
           cancelError:
             "No pudimos confirmar si el turno se canceló. Recargá la página para comprobar su estado antes de volver a intentarlo.",
           cancelConflict: false,
+        },
+      });
+    });
+  });
+
+  describe("actions.updateStatus", () => {
+    it("returns 503 fail when locals.backendUnavailable is true", async () => {
+      const formData = new URLSearchParams({ id: "42", status: "IN_PROGRESS" });
+      const result = await actions.updateStatus(
+        createMockEvent({
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: { backendUnavailable: true, user: null, authToken: null },
+        }),
+      );
+
+      expect(result).toMatchObject({
+        status: 503,
+        data: { statusSuccess: false, statusConflict: false },
+      });
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("redirects to /login when unauthenticated or missing authToken", async () => {
+      await expect(
+        actions.updateStatus(createMockEvent()),
+      ).rejects.toMatchObject({ status: 303, location: "/login" });
+    });
+
+    it("returns 403 fail when user is not DENTIST", async () => {
+      const formData = new URLSearchParams({ id: "10", status: "COMPLETED" });
+      const result = await actions.updateStatus(
+        createMockEvent({
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: { user: { id: 3, role: "PATIENT" }, authToken: "p-tok" },
+        }),
+      );
+
+      expect(result).toMatchObject({
+        status: 403,
+        data: { statusSuccess: false },
+      });
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("validates appointment id and target status", async () => {
+      const makeEvent = (/** @type {Record<string, string>} */ params) =>
+        createMockEvent({
+          request: {
+            formData: vi.fn().mockResolvedValue(new URLSearchParams(params)),
+          },
+          locals: { user: { id: 2, role: "DENTIST" }, authToken: "d-tok" },
+        });
+
+      expect(
+        await actions.updateStatus(
+          makeEvent({ id: "abc", status: "COMPLETED" }),
+        ),
+      ).toMatchObject({
+        status: 400,
+        data: { statusError: "Identificador de turno inválido." },
+      });
+
+      expect(
+        await actions.updateStatus(
+          makeEvent({ id: "42", status: "SCHEDULED" }),
+        ),
+      ).toMatchObject({
+        status: 400,
+        data: { statusError: "Estado de turno inválido." },
+      });
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    });
+
+    it("updates status via PATCH and returns statusSuccess", async () => {
+      const formData = new URLSearchParams({ id: "42", status: "IN_PROGRESS" });
+      vi.mocked(api.apiFetch).mockResolvedValueOnce({
+        id: 42,
+        status: "IN_PROGRESS",
+      });
+
+      const result = await actions.updateStatus(
+        createMockEvent({
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: { user: { id: 2, role: "DENTIST" }, authToken: "d-tok" },
+        }),
+      );
+
+      expect(result).toEqual({
+        statusSuccess: true,
+        updatedId: "42",
+        updatedStatus: "IN_PROGRESS",
+      });
+      expect(api.apiFetch).toHaveBeenCalledWith("/api/appointments/42/status", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer d-tok",
+        },
+        body: JSON.stringify({ status: "IN_PROGRESS" }),
+      });
+    });
+
+    it("maps 409 conflict, 404/403/400, and 5xx uncertain outcomes", async () => {
+      const makeEvent = () =>
+        createMockEvent({
+          request: {
+            formData: vi
+              .fn()
+              .mockResolvedValue(
+                new URLSearchParams({ id: "42", status: "IN_PROGRESS" }),
+              ),
+          },
+          locals: { user: { id: 2, role: "DENTIST" }, authToken: "d-tok" },
+        });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("El odontólogo ya tiene un turno en curso"), {
+          status: 409,
+        }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 409,
+        data: {
+          statusSuccess: false,
+          statusError: "El odontólogo ya tiene un turno en curso",
+          statusConflict: true,
+        },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("No encontrado"), { status: 404 }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 404,
+        data: { statusSuccess: false, statusConflict: false },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("Sin permisos"), { status: 403 }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 403,
+        data: { statusSuccess: false, statusConflict: false },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 400"), { status: 400 }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 400,
+        data: {
+          statusSuccess: false,
+          statusError: "No pudimos actualizar el estado del turno.",
+          statusConflict: false,
+        },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 500"), { status: 500 }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 503,
+        data: {
+          statusSuccess: false,
+          statusError:
+            "No pudimos confirmar si cambió el estado del turno. Recargá la página para comprobarlo antes de volver a intentarlo.",
+          statusConflict: false,
         },
       });
     });

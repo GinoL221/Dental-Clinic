@@ -1,7 +1,7 @@
 # Sistema de Diseño — Dental Clinic (`design/system.md`)
 
 Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/charts/dashboardCharts.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
-Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso** y **Etapa 3 — Recorrido del paciente** de la identidad «Afiche de escuela» implementadas; odontólogo y administración migran en etapas posteriores).
+Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso**, **Etapa 3 — Recorrido del paciente** y **Etapa 4 — Odontólogo** de la identidad «Afiche de escuela» implementadas; administración migra en la etapa siguiente).
 
 ---
 
@@ -23,7 +23,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 2. **Componentes:** `components/buttons.css`, `components/cards.css`, `components/forms.css`, `components/alerts.css`, `components/tables.css`
 3. **Layout:** `layout/header.css`, `layout/footer.css`
 4. **Utilidades (movimiento):** `utilities/animations.css`
-5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`
+5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`, `views/dentist.css`
 6. **Responsive:** `utilities/responsive.css` (cargado después de `views/*` sin `!important`).
 
 ---
@@ -133,3 +133,19 @@ Importadas en este orden exacto en `frontend/src/app.css`:
   - **Pedir turno (`/appointments/add`):** preserva `date` + `fromCover=1` (banda `.patient-from-cover`) y `dentistId` preseleccionado, consulta `/api/appointments/availability` al cambiar odontólogo o día (mañana/tarde, sin horarios ocupados ni `18:00`), revalida conflictos `409` al confirmar y muestra pantalla de confirmación `.patient-done` con enlace a «Ver mis turnos».
   - **Directorio (`/dentists`):** vista simplificada `.patient-directory` con acceso directo a `/appointments/add?dentistId={id}`.
   - **Mi perfil (`/patients/edit/[id]?saved=true`):** DNI y email de solo lectura para `PATIENT`, guardado en el mismo perfil con redirección a `?saved=true` y confirmación `.alert-success`.
+
+### 3.7 Recorrido del odontólogo (`views/dentist.css`, `DentistCancelDialog`, `dentistSchedule.js`)
+
+- **Modo Operate compacto (`views/dentist.css`):** reutiliza exclusivamente tokens de `base/tokens.css` (sin hex literales ni `!important`), superficies sólidas blancas con bordes `--line`, densidad compacta para jornada clínica continua, chips rectangulares `--r-1` (`.dentist-chip-*`), botones píldora (`--r-pill`), acciones de icono circulares de `44×44px` y muela vectorial (`EmptyState`) reservada solo para estados vacíos y de error.
+- **Navegación plana de odontólogo (`+layout.svelte`):** para `role === "DENTIST"`, reemplaza el desplegable de turnos y oculta `Odontólogos` (`/dentists`), dejando cuatro enlaces planos (`Hoy` → `/`, `Agenda` → `/appointments`, `Pacientes` → `/patients`, `Programar turno` → `/appointments/add` con `.nav-link.nav-book`) más el menú de usuario (`Mi perfil` → `/dentists/edit/{id}`, `Cambiar contraseña`, `Cerrar Sesión`).
+- **Utilidades y acción compartida (`dentistSchedule.js`, `appointmentStatusAction.js`, `DentistCancelDialog.svelte`):**
+  - `getDentistDaySnapshot` agrupa y ordena turnos de hoy en hora de Buenos Aires (`clinicClock.js`), calcula contadores inline y prioriza el spotlight (`IN_PROGRESS` antes que `SCHEDULED`).
+  - `findInProgressAppointment` y `getDentistQuickActions` reflejan la regla del backend de un único turno `IN_PROGRESS` por odontólogo: mientras haya otro turno en curso, el botón `Iniciar` pasa a contorno secundario (`btn-outline-primary`) dejando `Completar` del turno activo como única acción primaria.
+  - `executeAppointmentStatusUpdate` centraliza `PATCH /api/appointments/{id}/status` con validación de rol/estado y manejo explícito de conflictos `409` (nivel 2 `.alert-warning`) y respuestas inciertas `503`.
+  - `DentistCancelDialog.svelte` usa `<dialog>` nativo (`showModal()`, `overflow: hidden` y `overscroll-behavior: contain` en `dialog::backdrop`, `returnValue = ""` en `close`) con foco inicial en «Mantener turno» y confirmación destructiva.
+- **Vistas del rol `DENTIST`:**
+  - **Hoy (`/`):** encabezado con fecha local, resumen en línea con espacios literales, spotlight del turno en curso o próximo, resto de la jornada con transiciones de 1 clic (`Iniciar`, `Completar`, `Cancelar` vía diálogo, `Editar`) y estados vacíos/error.
+  - **Agenda (`/appointments`):** carga la lista completa (`GET /api/appointments`, no el buscador paginado), ofrece búsqueda por paciente/DNI/fecha/motivo y riel de filtros sobre superficie blanca, tabla de 6 columnas (sin `Odontólogo` ni `Eliminar`) con `@container (width < 52rem)` para tarjetas sin anidación.
+  - **Pacientes (`/patients`):** directorio de solo lectura de 4 columnas (`DNI`, `Nombre completo`, `Email`, `Admisión`) sin columna vacía de `Acciones`, con `@container (width < 52rem)` y `@container (width < 24rem)` para evitar desborde en `768px` y `320px`.
+  - **Programar turno (`/appointments/add`):** precarga y bloquea `#dentistId` al odontólogo autenticado (`disabled` + hidden mirror + `#dentistId-role-note`), consistente con `/appointments/edit/[id]` y el backend.
+  - **Mi perfil (`/dentists/edit/[id]?saved=true`):** título y retorno a `/` («Volver a hoy»), matrícula y email de solo lectura, especialidades de solo lectura y confirmación `.alert-success` al guardar.

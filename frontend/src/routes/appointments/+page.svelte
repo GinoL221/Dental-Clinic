@@ -1,8 +1,10 @@
 <script>
+  import { enhance } from "$app/forms";
   import { tick } from "svelte";
   import ListPageHeader from "#lib/components/ListPageHeader.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+  import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import {
     compareAppointmentsAsc,
@@ -13,6 +15,12 @@
     getClinicDateDisplayParts,
     isUpcomingPatientAppointment,
   } from "#lib/utils/clinicClock.js";
+  import {
+    findInProgressAppointment,
+    getDentistQuickActions,
+    getDentistStatusChipMeta,
+    getDentistStatusSuccessMessage,
+  } from "#lib/utils/dentistSchedule.js";
   import {
     formatLocalDate,
     getStatusClass,
@@ -31,6 +39,38 @@
 
   /** @type {{ id: number | string; date: string; time: string; dentistName: string } | null} */
   let cancelling = null;
+
+  /** @type {{ id: number | string; date: string; time: string; patientName: string } | null} */
+  let dentistCancelling = null;
+  let dentistStatusBusy = false;
+  /** @type {HTMLElement | null} */
+  let dentistMessageEl = null;
+  /** @type {import('./$types').ActionData | undefined} */
+  let dentistFormWhenDialogOpened;
+
+  /** @type {import('$app/forms').SubmitFunction} */
+  function handleDentistStatusEnhance() {
+    dentistStatusBusy = true;
+    return async ({ update }) => {
+      try {
+        await update();
+        await tick();
+        window.scrollTo({ top: 0, behavior: "instant" });
+        dentistMessageEl?.focus({ preventScroll: true });
+      } finally {
+        dentistStatusBusy = false;
+      }
+    };
+  }
+
+  async function closeDentistCancelDialog() {
+    const submitted = form !== dentistFormWhenDialogOpened;
+    dentistCancelling = null;
+    if (!submitted) return;
+    await tick();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    dentistMessageEl?.focus({ preventScroll: true });
+  }
 
   const STATUS_FILTERS = [
     { value: "ALL", label: "Todos" },
@@ -161,7 +201,19 @@
     return reason ? `${base} · ${reason}` : base;
   }
 
+  /**
+   * @param {any} patientId
+   * @returns {string}
+   */
+  function getPatientDni(patientId) {
+    const patient = (Array.isArray(data.patients) ? data.patients : []).find(
+      (/** @type {any} */ p) => String(p.id) === String(patientId),
+    );
+    return patient?.cardIdentity ? String(patient.cardIdentity) : "";
+  }
+
   $: isPatient = data.user?.role === "PATIENT";
+  $: isDentist = data.user?.role === "DENTIST";
   $: clinicNow = data.clinicNowIso ? new Date(data.clinicNowIso) : new Date();
   $: upcomingAppointments = isPatient
     ? data.appointments
@@ -175,6 +227,38 @@
         .filter(
           (/** @type {any} */ a) => !isUpcomingPatientAppointment(a, clinicNow),
         )
+        .sort(compareAppointmentsDesc)
+    : [];
+
+  $: dentistFilteredAppointments = isDentist
+    ? data.appointments
+        .filter((/** @type {any} */ appointment) => {
+          if (statusFilter !== "ALL") {
+            const normalized =
+              appointment.status === "CANCELED"
+                ? "CANCELLED"
+                : appointment.status;
+            if (normalized !== statusFilter) return false;
+          }
+          const search = searchQuery.trim().toLowerCase();
+          if (!search) return true;
+          const patientName = getPatientName(
+            appointment.patientId,
+          ).toLowerCase();
+          const dni = getPatientDni(appointment.patientId).toLowerCase();
+          const desc = (appointment.description || "").toLowerCase();
+          const rawDate = (appointment.date || "").toLowerCase();
+          const formattedDate = formatLocalDate(appointment.date).toLowerCase();
+          const time = (appointment.time || "").toLowerCase();
+          return (
+            patientName.includes(search) ||
+            dni.includes(search) ||
+            desc.includes(search) ||
+            rawDate.includes(search) ||
+            formattedDate.includes(search) ||
+            time.includes(search)
+          );
+        })
         .sort(compareAppointmentsDesc)
     : [];
 
@@ -207,7 +291,9 @@
   <title
     >{isPatient
       ? "Mis turnos | Dental Clinic"
-      : "Lista de Turnos | Dental Clinic"}</title
+      : isDentist
+        ? "Agenda | Dental Clinic"
+        : "Lista de Turnos | Dental Clinic"}</title
   >
 </svelte:head>
 
@@ -337,6 +423,301 @@
     busy={cancelBusy}
     onClose={closeCancelDialog}
     onBusyChange={(nextBusy) => (cancelBusy = nextBusy)}
+  />
+{:else if isDentist}
+  <section class="dentist-page">
+    <div class="dentist-wrap">
+      <div class="dentist-page-head">
+        <div class="dentist-head-title">
+          <h1>Agenda</h1>
+          <p class="dentist-head-meta">
+            Todos tus turnos programados, en curso y pasados.
+          </p>
+        </div>
+        <div class="dentist-head-actions">
+          <a href="/appointments/add" class="btn btn-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Programar turno
+          </a>
+        </div>
+      </div>
+
+      <div
+        id="agenda-msg"
+        class="dentist-msg-slot"
+        tabindex="-1"
+        bind:this={dentistMessageEl}
+      >
+        {#if form?.statusSuccess}
+          <div class="alert alert-success" role="status">
+            <div class="alert-msg">
+              <i class="bi bi-check-circle" aria-hidden="true"></i>
+              <div class="alert-body">
+                <strong class="alert-title"
+                  >{getDentistStatusSuccessMessage(form.updatedStatus)}</strong
+                >
+              </div>
+            </div>
+          </div>
+        {:else if form?.statusError}
+          <div
+            class={form.statusConflict
+              ? "alert alert-warning"
+              : "alert alert-danger"}
+            role="alert"
+          >
+            <div class="alert-msg">
+              <i
+                class={form.statusConflict
+                  ? "bi bi-exclamation-triangle"
+                  : "bi bi-exclamation-octagon"}
+                aria-hidden="true"
+              ></i>
+              <div class="alert-body">
+                <strong class="alert-title"
+                  >{form.statusConflict
+                    ? "No se pudo cambiar el estado"
+                    : "Error al actualizar el turno"}</strong
+                >
+                <span class="alert-text">{form.statusError}</span>
+              </div>
+            </div>
+          </div>
+        {/if}
+
+        {#if data.partialWarning}
+          <div class="alert alert-warning" role="status">
+            <div class="alert-msg">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <div class="alert-body">
+                <strong class="alert-title">Información parcial</strong>
+                <span class="alert-text">{data.partialWarning}</span>
+              </div>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      {#if data.error}
+        <div class="dentist-sheet">
+          <EmptyState
+            variant="error"
+            title="No pudimos cargar tu agenda"
+            message="Falló la conexión. Intentá nuevamente en unos segundos."
+            level={2}
+          />
+          <div class="dentist-state-actions">
+            <a
+              href="/appointments"
+              class="btn btn-primary"
+              data-sveltekit-reload
+            >
+              Reintentar
+            </a>
+          </div>
+        </div>
+      {:else}
+        <div class="dentist-toolbar">
+          <div class="dentist-search-box">
+            <i class="bi bi-search dentist-search-icon" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="agenda-search"
+              class="dentist-search-input"
+              placeholder="Buscar paciente, DNI, fecha o motivo…"
+              aria-label="Buscar en la agenda"
+              bind:value={searchQuery}
+            />
+            {#if searchQuery}
+              <button
+                type="button"
+                class="dentist-search-clear"
+                aria-label="Limpiar búsqueda"
+                on:click={() => {
+                  searchQuery = "";
+                  document.getElementById("agenda-search")?.focus();
+                }}
+              >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            {/if}
+          </div>
+          <p class="dentist-result-count" aria-live="polite">
+            {dentistFilteredAppointments.length}
+            {dentistFilteredAppointments.length === 1 ? "turno" : "turnos"}
+          </p>
+        </div>
+
+        <div
+          class="dentist-filter-rail"
+          role="group"
+          aria-label="Filtrar turnos por estado"
+        >
+          {#each STATUS_FILTERS as option (option.value)}
+            <button
+              type="button"
+              class="dentist-filter-chip"
+              aria-pressed={statusFilter === option.value}
+              on:click={() => (statusFilter = option.value)}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+
+        {#if dentistFilteredAppointments.length > 0}
+          <div class="dentist-table-region">
+            <div class="dentist-sheet dentist-sheet-table">
+              <!-- svelte-ignore a11y-no-redundant-roles -->
+              <table class="dentist-data-table" role="table">
+                <caption class="visually-hidden">Agenda de turnos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Hora</th>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Motivo</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="dentist-col-actions">Acciones</th>
+                  </tr>
+                </thead>
+                <!-- svelte-ignore a11y-no-redundant-roles -->
+                <tbody role="rowgroup">
+                  {#each dentistFilteredAppointments as appointment, index (appointment.id ?? `dentist-idx-${index}`)}
+                    {@const chip = getDentistStatusChipMeta(appointment.status)}
+                    {@const patientName = getPatientName(appointment.patientId)}
+                    {@const hasOtherActive = Boolean(
+                      findInProgressAppointment(
+                        data.appointments,
+                        appointment.id,
+                      ),
+                    )}
+                    {@const quickActions = getDentistQuickActions(
+                      appointment,
+                      hasOtherActive,
+                    )}
+                    <!-- svelte-ignore a11y-no-redundant-roles -->
+                    <tr role="row">
+                      <td
+                        data-label="Fecha"
+                        role="cell"
+                        class="dentist-cell-nowrap"
+                        >{formatLocalDate(appointment.date) || "N/A"}</td
+                      >
+                      <td
+                        data-label="Hora"
+                        role="cell"
+                        class="dentist-cell-nowrap"
+                        >{appointment.time || "N/A"}</td
+                      >
+                      <td data-label="Paciente" role="cell">{patientName}</td>
+                      <td
+                        data-label="Motivo"
+                        role="cell"
+                        class="dentist-cell-muted"
+                        >{appointment.description ||
+                          "Sin motivo registrado"}</td
+                      >
+                      <td data-label="Estado" role="cell">
+                        <span class="dentist-chip {chip.cls}">
+                          <i class="bi {chip.icon}" aria-hidden="true"></i>
+                          {chip.label}
+                        </span>
+                      </td>
+                      <td
+                        data-label="Acciones"
+                        role="cell"
+                        class="dentist-cell-actions"
+                      >
+                        <div class="dentist-row-action-group">
+                          {#each quickActions as act (act.status)}
+                            {#if act.isCancelDialog}
+                              <button
+                                type="button"
+                                class="btn btn-danger-outline dentist-btn-compact"
+                                disabled={dentistStatusBusy}
+                                aria-label="Cancelar turno de {patientName} ({appointment.time})"
+                                on:click={() => {
+                                  dentistFormWhenDialogOpened = form;
+                                  dentistCancelling = {
+                                    id: appointment.id,
+                                    date: appointment.date,
+                                    time: appointment.time,
+                                    patientName,
+                                  };
+                                }}
+                              >
+                                {act.label}
+                              </button>
+                            {:else}
+                              <form
+                                method="POST"
+                                action="?/updateStatus"
+                                class="dentist-inline-form"
+                                use:enhance={handleDentistStatusEnhance}
+                              >
+                                <input
+                                  type="hidden"
+                                  name="id"
+                                  value={appointment.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="status"
+                                  value={act.status}
+                                />
+                                <button
+                                  type="submit"
+                                  class={act.variant === "primary"
+                                    ? "btn btn-primary dentist-btn-compact"
+                                    : "btn btn-outline-primary dentist-btn-compact"}
+                                  disabled={dentistStatusBusy}
+                                  aria-label="{act.label} turno de {patientName} ({appointment.time})"
+                                >
+                                  {#if act.icon}
+                                    <i class="bi {act.icon}" aria-hidden="true"
+                                    ></i>
+                                  {/if}
+                                  {act.label}
+                                </button>
+                              </form>
+                            {/if}
+                          {/each}
+                          <a
+                            href="/appointments/edit/{appointment.id}"
+                            class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
+                            title="Editar turno"
+                            aria-label="Editar turno de {patientName} ({appointment.time})"
+                          >
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {:else}
+          <div class="dentist-sheet">
+            <EmptyState
+              title="No hay turnos para ese filtro"
+              message="Probá con otra búsqueda o limpiá el filtro de estado."
+              level={2}
+            />
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </section>
+
+  <DentistCancelDialog
+    appointment={dentistCancelling}
+    action="?/updateStatus"
+    busy={dentistStatusBusy}
+    onClose={closeDentistCancelDialog}
+    onBusyChange={(nextBusy) => (dentistStatusBusy = nextBusy)}
   />
 {:else}
   <div class="main-content">
