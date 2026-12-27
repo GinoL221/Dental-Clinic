@@ -1,0 +1,13 @@
+{
+  "title": "Dental Clinic — Paciente en «Afiche de escuela»",
+  "brief": "Prototipo navegable del recorrido de paciente: el próximo turno como afiche, pedido con horarios libres de 30 minutos, Mis turnos, cancelación propia y directorio. Datos ficticios, sin red.",
+  "artboards": [
+    {
+      "file": "01-paciente.html",
+      "title": "Paciente · Inicio, reserva, Mis turnos y odontólogos",
+      "tradeoff": "El inicio le da casi toda la pantalla a la fecha y la hora del próximo turno; el resto queda a un clic. La entrada desde la portada pide solo el día (el ingreso a la cuenta no está simulado). Los escenarios de revisión están en «Revisar escenarios», al pie, o por URL: ?estado=vacio|error y ?al=ocupado|caido.",
+      "width": 1440,
+      "height": 1000
+    }
+  ]
+}
