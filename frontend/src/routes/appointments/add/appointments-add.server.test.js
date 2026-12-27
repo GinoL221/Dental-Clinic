@@ -289,6 +289,40 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       });
     });
 
+    it.each([
+      ["an empty 201/204 body", null],
+      ["an HTML 200 body", "<!doctype html><html></html>"],
+      ["an object without an id", { date: "2026-07-07", time: "10:00" }],
+      ["an object without a date", { id: 10, time: "10:00" }],
+      ["an object without a time", { id: 10, date: "2026-07-07" }],
+    ])(
+      "should report an uncertain PATIENT booking when the receipt is %s",
+      async (_label, receipt) => {
+        const formData = new URLSearchParams();
+        formData.append("dentistId", "2");
+        formData.append("appointmentDate", "2026-07-07");
+        formData.append("appointmentTime", "10:00");
+
+        const event = /** @type {any} */ ({
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: {
+            user: { id: 42, role: "PATIENT" },
+            authToken: "mock-token",
+          },
+        });
+        vi.mocked(api.apiFetch).mockResolvedValueOnce(receipt);
+
+        await expect(actions.default(event)).resolves.toEqual({
+          success: false,
+          conflict: false,
+          uncertain: true,
+          error:
+            "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+          oldData: expect.any(Object),
+        });
+      },
+    );
+
     it("should set conflict and uncertain flags for PATIENT creation failures", async () => {
       const formData = new URLSearchParams();
       formData.append("dentistId", "2");

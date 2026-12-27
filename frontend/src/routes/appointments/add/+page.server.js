@@ -12,6 +12,15 @@ import { requireSession } from "../../../lib/sessionGuard.js";
 import { validateBookingDate } from "../../../lib/utils/landingBooking.js";
 import { parseNumericId } from "../../../lib/validation/routeId.js";
 
+/**
+ * A 2xx only confirms a booking when it carries what the confirmation shows.
+ *
+ * @param {any} receipt
+ */
+function isBookingReceipt(receipt) {
+  return Boolean(receipt?.id && receipt.date && receipt.time);
+}
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
@@ -132,6 +141,10 @@ export const actions = {
       });
 
       if (isPatient) {
+        // Thrown without a status, so it is reported like a lost response.
+        if (!isBookingReceipt(created)) {
+          throw new Error("Invalid booking receipt");
+        }
         return {
           success: true,
           confirmedAppointment: created,

@@ -33,6 +33,11 @@
 
   const handleEnhance = createSubmitEnhance((v) => (isSubmitting = v));
 
+  // The booking may already exist, so sending again could duplicate it. Only
+  // leaving this page (e.g. to check "Mis turnos") unlocks a new request.
+  let bookingUncertain = Boolean(data.isPatient && form?.uncertain);
+  $: if (data.isPatient && form?.uncertain) bookingUncertain = true;
+
   const clinicNow = data.clinicNowIso
     ? new Date(data.clinicNowIso)
     : new Date();
@@ -341,13 +346,29 @@
 
   /** @type {import('$app/forms').SubmitFunction} */
   function handlePatientSubmit({ cancel }) {
-    if (!validatePatientForm()) {
+    if (bookingUncertain || isSubmitting || !validatePatientForm()) {
       cancel();
       return;
     }
     isSubmitting = true;
     return async ({ result, update }) => {
       try {
+        // An "error" result means the answer never arrived (or was unreadable).
+        const lostResponse = result.type === "error";
+        if (
+          lostResponse ||
+          ((result.type === "success" || result.type === "failure") &&
+            result.data?.uncertain)
+        ) {
+          bookingUncertain = true;
+          // Reloading here could replace this warning with an error page.
+          if (!lostResponse) {
+            await update({ reset: false, refreshAll: false });
+          }
+          await tick();
+          formAlertEl?.focus();
+          return;
+        }
         await update({ reset: false });
         const payload =
           result.type === "failure" || result.type === "success"
@@ -715,7 +736,22 @@
 
           <aside class="patient-summary" aria-label="Resumen de tu turno">
             <div id="form-alert" bind:this={formAlertEl} tabindex="-1">
-              {#if form?.conflict}
+              {#if bookingUncertain}
+                <div class="alert alert-warning mb-0" role="alert">
+                  <p class="mb-2">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"
+                    ></i>
+                    <strong>No sabemos si el turno se guardó</strong>
+                  </p>
+                  <p>
+                    Para no reservar dos veces, revisá tu lista antes de volver
+                    a pedirlo.
+                  </p>
+                  <a href="/appointments" class="btn btn-primary">
+                    Revisar Mis turnos
+                  </a>
+                </div>
+              {:else if form?.conflict}
                 <div class="alert alert-warning mb-0" role="alert">
                   <strong>Ese horario se acaba de ocupar</strong>
                   <p class="mb-0">
@@ -758,7 +794,7 @@
             <button
               type="submit"
               class="btn btn-primary poster-btn-lg"
-              disabled={isSubmitting}
+              disabled={isSubmitting || bookingUncertain}
             >
               {isSubmitting ? "Confirmando…" : "Confirmar turno"}
             </button>
@@ -970,3 +1006,15 @@
     </form>
   </FormCard>
 {/if}
+
+<style>
+  #form-alert {
+    scroll-margin-top: calc(var(--header-h) + var(--s-4));
+  }
+
+  #form-alert:focus:not(:empty) {
+    outline: var(--b-3) solid var(--ink);
+    outline-offset: 2px;
+    border-radius: var(--r-2);
+  }
+</style>
