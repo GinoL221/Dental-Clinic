@@ -115,7 +115,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 - **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), `<BrandLogo variant="full" decorative={true} />`, estado activo píldora en `--blue-dark` + `--white` (hover `--ink`) y dropdown de usuario en píldora con borde `1px solid var(--control-line)`.
 - **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, `<BrandLogo variant="full" />` y texto `--ink-2`.
 - **`EmptyState.svelte`:** usa la silueta vectorial unificada de la muela del logo (`variant="empty"` con sonrisa `--logo-mint`, `variant="error"` con curva neutra y sello `--danger`).
-- **`ConfirmDialog.svelte`:** telón `--backdrop-ink`, diálogo `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», trampa de `Tab`, `Escape` y restauración de foco.
+- **`ConfirmDialog.svelte`:** elemento `<dialog>` nativo (`showModal()`, `closedby="any"` / `"none"` en `busy` con fallback de puntero fuera del cuadro para Safari, `::backdrop` con `--backdrop-ink` y `overscroll-behavior: contain`), superficie `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», cierre por `Escape` y restauración nativa de foco.
 
 ### 3.5 Portada y acceso (`+page.svelte`, `views/landing.css`, `views/auth.css`)
 
