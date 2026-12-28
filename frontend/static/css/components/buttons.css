@@ -3,7 +3,8 @@
    ================================================================
    Full-pill action buttons (999px) and circular icon buttons (50%)
    to separate actions cleanly from inputs (12px) and status chips
-   (8px). Solid ink primary, mint hover on secondary, WCAG AA focus.
+   (8px). Brand blue-dark primary, calm sky-pale hover on secondary,
+   quiet ghost actions for dense operational rows, WCAG AA focus.
    ================================================================ */
 
 .navbar ul {
@@ -45,18 +46,18 @@
   text-decoration: none;
 }
 
-/* Primary action buttons (solid ink -> blue-dark on hover) */
+/* Primary action buttons (brand blue-dark -> ink on hover) */
 .btn-primary,
 .navbar .btn-primary,
 .auth-btn-primary,
 .error-btn-primary {
-  background-color: var(--ink);
+  background-color: var(--blue-dark);
   background-image: none;
-  border: var(--b-2) solid var(--ink);
+  border: var(--b-1) solid var(--blue-dark);
   border-radius: var(--r-pill);
   color: var(--white);
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   min-height: var(--h-control);
   padding-inline: var(--s-5);
@@ -72,14 +73,14 @@
 .navbar .btn-primary:hover,
 .auth-btn-primary:hover,
 .error-btn-primary:hover {
-  background-color: var(--blue-dark);
+  background-color: var(--ink);
   background-image: none;
-  border-color: var(--blue-dark);
+  border-color: var(--ink);
   color: var(--white);
   box-shadow: var(--e-0);
 }
 
-/* Secondary / outline buttons (white pill -> mint fill on hover) */
+/* Secondary / outline buttons (white pill -> sky-pale fill on hover) */
 .btn-outline-primary,
 .navbar .btn-outline-primary,
 .btn.auth-btn-secondary,
@@ -87,11 +88,11 @@
 .btn-outline-dark {
   background-color: var(--white);
   background-image: none;
-  border: var(--b-2) solid var(--ink);
+  border: var(--b-1) solid var(--control-line);
   border-radius: var(--r-pill);
   color: var(--ink);
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   min-height: var(--h-control);
   padding-inline: var(--s-5);
@@ -108,7 +109,7 @@
 .btn.auth-btn-secondary:hover,
 .error-btn-secondary:hover,
 .btn-outline-dark:hover {
-  background-color: var(--mint);
+  background-color: var(--sky-pale);
   background-image: none;
   border-color: var(--ink);
   color: var(--ink);
@@ -122,6 +123,8 @@
   .btn-outline-dark:active:not(:disabled),
   .btn-danger:active:not(:disabled),
   .btn-danger-outline:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .btn-ghost-danger:active:not(:disabled),
   .auth-btn-primary:active:not(:disabled),
   .btn.auth-btn-secondary:active:not(:disabled),
   .error-btn-primary:active:not(:disabled),
@@ -133,11 +136,11 @@
 /* Destructive solid & outline buttons */
 .btn-danger {
   background-color: var(--danger);
-  border: var(--b-2) solid var(--danger);
+  border: var(--b-1) solid var(--danger);
   border-radius: var(--r-pill);
   color: var(--white);
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   min-height: var(--h-control);
   padding-inline: var(--s-5);
@@ -158,11 +161,11 @@
 
 .btn-danger-outline {
   background-color: var(--white);
-  border: var(--b-2) solid var(--danger);
+  border: var(--b-1) solid var(--danger);
   border-radius: var(--r-pill);
-  color: var(--danger);
+  color: var(--danger-dark);
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   min-height: var(--h-control);
   padding-inline: var(--s-5);
@@ -177,6 +180,47 @@
 .btn-danger-outline:hover {
   background-color: var(--danger-pale);
   border-color: var(--danger-dark);
+  color: var(--danger-dark);
+  box-shadow: var(--e-0);
+}
+
+/* Quiet borderless actions for dense operational rows */
+.btn-ghost,
+.btn-ghost-danger {
+  background-color: transparent;
+  border: var(--b-1) solid transparent;
+  border-radius: var(--r-pill);
+  font-family: var(--font);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  min-height: var(--h-control);
+  padding-inline: var(--s-3);
+  box-shadow: var(--e-0);
+  transition:
+    background-color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
+}
+
+.btn-ghost {
+  color: var(--ink-2);
+}
+
+.btn-ghost:hover {
+  background-color: var(--sky-pale);
+  border-color: transparent;
+  color: var(--ink);
+  box-shadow: var(--e-0);
+}
+
+.btn-ghost-danger {
+  color: var(--danger-dark);
+}
+
+.btn-ghost-danger:hover {
+  background-color: var(--danger-pale);
+  border-color: transparent;
   color: var(--danger-dark);
   box-shadow: var(--e-0);
 }
@@ -202,6 +246,8 @@
 .btn-outline-dark:disabled,
 .btn-danger:disabled,
 .btn-danger-outline:disabled,
+.btn-ghost:disabled,
+.btn-ghost-danger:disabled,
 .auth-btn-primary:disabled,
 .btn.auth-btn-secondary:disabled,
 .error-btn-primary:disabled,
@@ -222,6 +268,8 @@
 .btn-outline-dark:focus-visible,
 .btn-danger:focus-visible,
 .btn-danger-outline:focus-visible,
+.btn-ghost:focus-visible,
+.btn-ghost-danger:focus-visible,
 .auth-btn-primary:focus-visible,
 .btn.auth-btn-secondary:focus-visible,
 .error-btn-primary:focus-visible,

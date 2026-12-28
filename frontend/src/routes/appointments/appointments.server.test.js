@@ -53,14 +53,11 @@ describe("Appointments Route Server Loader & Actions", () => {
         patients: mockPatients,
         dentists: mockDentists,
         user: { id: 1, email: "admin@clinic.com" },
+        clinicNowIso: expect.any(String),
       });
-      expect(api.apiFetch).toHaveBeenNthCalledWith(
-        1,
-        "/api/appointments/search",
-        {
-          headers: { Authorization: "Bearer mock-token" },
-        },
-      );
+      expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/appointments", {
+        headers: { Authorization: "Bearer mock-token" },
+      });
     });
 
     it("should resolve current PATIENT name from locals.user without calling /api/patients", async () => {

@@ -3,11 +3,19 @@
 // already proves login itself. Uses a far-future date range (guaranteed to
 // match zero seeded/booked appointments) so these assertions never depend on
 // what booking.spec.js or any other spec has created in the shared backend.
-import { test, expect } from "./fixtures/e2e.js";
+import {
+  test,
+  expect,
+  backendUrl,
+  readAuthToken,
+  longListDates,
+  toIsoDate,
+} from "./fixtures/e2e.js";
 import { DashboardPage } from "./pages/dashboard.js";
 
 const NO_MATCH_FROM = "2099-01-01";
 const NO_MATCH_TO = "2099-01-02";
+const NON_ADMIN_EMAIL = process.env.E2E_NON_ADMIN_EMAIL || "";
 
 test("filter round trip via URL params narrows the snapshot and survives a reload", async ({
   adminPage,
@@ -87,7 +95,7 @@ test("#filter-error becomes visible on an inverted date range and the page keeps
 // default view is guaranteed to have both a non-zero status entry and at
 // least one active dentist — real rendered data, not just an empty guard.
 
-test("status breakdown chart renders when data exists", async ({
+test("status breakdown and daily load bar charts render when data exists", async ({
   adminPage,
 }) => {
   const dashboard = new DashboardPage(adminPage);
@@ -95,9 +103,9 @@ test("status breakdown chart renders when data exists", async ({
 
   await expect(dashboard.statusChartRendered()).toBeVisible();
   await expect(dashboard.statusChartEmpty()).toHaveCount(0);
-  await expect(dashboard.monthlyChartRendered()).toBeVisible();
+  await expect(dashboard.dailyLoadChartRendered()).toBeVisible();
 
-  const statusLabels = await dashboard.xAxisLabels("statusChart");
+  const statusLabels = await dashboard.barLabels("statusChart");
   expect(statusLabels).toEqual([
     "Programada",
     "En curso",
@@ -105,12 +113,12 @@ test("status breakdown chart renders when data exists", async ({
     "Cancelada",
   ]);
 
-  const monthLabels = await dashboard.xAxisLabels("appointmentsChart");
-  expect(monthLabels.length).toBeGreaterThan(0);
-  expect(new Set(monthLabels).size).toBe(monthLabels.length);
+  const dailyLabels = await dashboard.barLabels("dailyLoadChart");
+  expect(dailyLabels.length).toBeGreaterThan(0);
+  expect(new Set(dailyLabels).size).toBe(dailyLabels.length);
 });
 
-test("dentist breakdown chart renders when data exists", async ({
+test("dentist breakdown bar chart renders when data exists", async ({
   adminPage,
 }) => {
   const dashboard = new DashboardPage(adminPage);
@@ -119,7 +127,7 @@ test("dentist breakdown chart renders when data exists", async ({
   await expect(dashboard.dentistChartRendered()).toBeVisible();
   await expect(dashboard.dentistChartEmpty()).toHaveCount(0);
 
-  const dentistLabels = await dashboard.xAxisLabels("dentistChart");
+  const dentistLabels = await dashboard.barLabels("dentistChart");
   expect(dentistLabels.length).toBeGreaterThan(0);
   expect(new Set(dentistLabels).size).toBe(dentistLabels.length);
 });
@@ -137,8 +145,7 @@ test("an empty breakdown renders the empty state without an uncaught JS error", 
   await expect(dashboard.statusChartRendered()).toBeVisible();
 
   // A far-future range matches zero appointments, so the dentist breakdown
-  // (unlike the status breakdown, which always zero-fills all 4 statuses)
-  // is genuinely empty.
+  // and daily load chart render their explicit empty states.
   await dashboard.applyDateRangeFilter({
     from: NO_MATCH_FROM,
     to: NO_MATCH_TO,
@@ -148,20 +155,19 @@ test("an empty breakdown renders the empty state without an uncaught JS error", 
   expect(submitted.get("from")).toBe(NO_MATCH_FROM);
   expect(submitted.get("to")).toBe(NO_MATCH_TO);
   await expect(dashboard.dentistChartEmpty()).toBeVisible();
-  await expect(dashboard.dentistChart()).toBeHidden();
+  await expect(dashboard.dentistChart()).toHaveCount(0);
+  await expect(dashboard.dailyLoadChartEmpty()).toBeVisible();
   await expect(adminPage.locator("#stats-cards")).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
-test("widening a filter that emptied the dentist chart brings it back (reactive-refill fix)", async ({
+test("widening a filter that emptied the dentist chart brings it back", async ({
   adminPage,
 }) => {
   const dashboard = new DashboardPage(adminPage);
   await dashboard.goto();
   await expect(dashboard.dentistChartRendered()).toBeVisible();
 
-  // Narrow to a range with zero matches: the chart is destroyed and the
-  // empty state takes over.
   await dashboard.applyDateRangeFilter({
     from: NO_MATCH_FROM,
     to: NO_MATCH_TO,
@@ -169,13 +175,132 @@ test("widening a filter that emptied the dentist chart brings it back (reactive-
   await expect(dashboard.dentistChartEmpty()).toBeVisible();
   await expect(dashboard.dentistChartRendered()).toHaveCount(0);
 
-  // Widen back to the unfiltered view: the latent defect this design fixes
-  // is a reactive block gated on the chart already being non-null, which
-  // would leave the chart permanently absent here.
   await Promise.all([
     adminPage.waitForURL(/\/dashboard$/),
     dashboard.clearFiltersLink().click(),
   ]);
   await expect(dashboard.dentistChartRendered()).toBeVisible();
   await expect(dashboard.dentistChartEmpty()).toHaveCount(0);
+});
+
+test("dashboard 1-click transitions surface real 409 conflicts, complete active rows, and cancel via modal", async ({
+  adminPage,
+}, testInfo) => {
+  const token = await readAuthToken(adminPage);
+  expect(token).toBeTruthy();
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const [patientsRes, dentistsRes] = await Promise.all([
+    adminPage.request.get(`${backendUrl()}/api/patients`, { headers }),
+    adminPage.request.get(`${backendUrl()}/api/dentists`, { headers }),
+  ]);
+  expect(patientsRes.ok()).toBe(true);
+  expect(dentistsRes.ok()).toBe(true);
+  const patients = await patientsRes.json();
+  const dentists = await dentistsRes.json();
+  const patient = patients.find(
+    (/** @type {any} */ p) => p.email === NON_ADMIN_EMAIL,
+  );
+  const dentist = dentists.find(
+    (/** @type {any} */ d) => d.email === "e2e.dentist@dentalclinic.test",
+  );
+  expect(patient?.id).toBeTruthy();
+  expect(dentist?.id).toBeTruthy();
+
+  const [day] = longListDates(testInfo, 1);
+  const isoDate = toIsoDate(day);
+  /** @type {number[]} */
+  const createdIds = [];
+
+  try {
+    const firstRes = await adminPage.request.post(
+      `${backendUrl()}/api/appointments`,
+      {
+        headers,
+        data: {
+          patientId: patient.id,
+          dentistId: dentist.id,
+          date: isoDate,
+          time: "15:30",
+          description: `E2E dash conflict A ${Date.now()}`,
+        },
+      },
+    );
+    expect(firstRes.status()).toBe(201);
+    const first = await firstRes.json();
+    createdIds.push(first.id);
+
+    const secondRes = await adminPage.request.post(
+      `${backendUrl()}/api/appointments`,
+      {
+        headers,
+        data: {
+          patientId: patient.id,
+          dentistId: dentist.id,
+          date: isoDate,
+          time: "16:00",
+          description: `E2E dash conflict B ${Date.now()}`,
+        },
+      },
+    );
+    expect(secondRes.status()).toBe(201);
+    const second = await secondRes.json();
+    createdIds.push(second.id);
+
+    const dashboard = new DashboardPage(adminPage);
+    await dashboard.goto();
+    await dashboard.applyDateRangeFilter({ from: isoDate, to: isoDate });
+
+    const firstRow = adminPage.locator(
+      `#upcoming-appointments .admin-upcoming-item[data-id="${first.id}"]`,
+    );
+    const secondRow = adminPage.locator(
+      `#upcoming-appointments .admin-upcoming-item[data-id="${second.id}"]`,
+    );
+    await expect(firstRow).toBeVisible();
+    await expect(secondRow).toBeVisible();
+
+    // Simulate another tab starting the first appointment before this tab clicks Iniciar on the second.
+    const raceRes = await adminPage.request.patch(
+      `${backendUrl()}/api/appointments/${first.id}/status`,
+      { headers, data: { status: "IN_PROGRESS" } },
+    );
+    expect(raceRes.ok()).toBe(true);
+
+    await secondRow.getByRole("button", { name: /Iniciar/i }).click();
+    const statusErr = adminPage.locator("#status-error");
+    await expect(statusErr).toBeVisible();
+    await expect(statusErr).toHaveClass(/alert-warning/);
+    await expect(adminPage.locator("#dash-msg .alert-success")).toHaveCount(0);
+
+    // Reloading reflects the active appointment and disables Iniciar on the second row.
+    await adminPage.reload();
+    await expect(
+      firstRow.locator(".admin-chip-progress", { hasText: "En curso" }),
+    ).toBeVisible();
+    await expect(
+      secondRow.getByRole("button", { name: /Iniciar/i }),
+    ).toBeDisabled();
+    await expect(secondRow.locator(".admin-upcoming-conflict")).toContainText(
+      "En curso con",
+    );
+
+    // 1-click Completar on active row removes it from upcoming.
+    await firstRow.getByRole("button", { name: /Completar/i }).click();
+    await expect(adminPage.locator("#dash-msg .alert-success")).toBeVisible();
+    await expect(firstRow).toHaveCount(0);
+
+    // Modal Cancelar on remaining row removes it from upcoming.
+    await secondRow.getByRole("button", { name: /Cancelar/i }).click();
+    const dialog = adminPage.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Sí, cancelar" }).click();
+    await expect(secondRow).toHaveCount(0);
+  } finally {
+    for (const id of createdIds) {
+      await adminPage.request.delete(`${backendUrl()}/api/appointments/${id}`, {
+        headers,
+      });
+    }
+  }
 });

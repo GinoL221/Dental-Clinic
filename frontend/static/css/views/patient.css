@@ -18,7 +18,7 @@
 }
 
 .patient-page {
-  background-color: var(--mint-pale);
+  background-color: var(--canvas);
   padding-block: var(--s-7) var(--s-9);
   flex: 1;
 }
@@ -35,7 +35,7 @@
 .patient-page-head h1 {
   margin: 0;
   font-size: var(--fs-7);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -490,7 +490,7 @@
   align-content: center;
   min-height: var(--h-control);
   padding: var(--s-2) var(--s-3);
-  border: var(--b-2) solid var(--control-line);
+  border: var(--b-1) solid var(--control-line);
   border-radius: var(--r-2);
   background-color: var(--white);
   color: var(--ink);
@@ -517,8 +517,8 @@
 }
 
 .patient-choice:has(:checked) {
-  background-color: var(--ink);
-  border-color: var(--ink);
+  background-color: var(--blue-dark);
+  border-color: var(--blue-dark);
   color: var(--white);
 }
 

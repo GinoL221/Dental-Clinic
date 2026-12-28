@@ -66,5 +66,8 @@ class DashboardSnapshotCacheBehaviourTest {
     when(dashboardService.getUpcomingAppointments(any(), any(), any())).thenReturn(new HashMap<>());
     when(dashboardService.getAppointmentsByStatus(any(), any(), any())).thenReturn(List.of());
     when(dashboardService.getAppointmentsByDentist(any(), any(), any())).thenReturn(List.of());
+    when(dashboardService.getDailyLoad(any(), any(), any()))
+        .thenReturn(new IDashboardService.DailyLoadWindow(List.of(), false));
+    when(dashboardService.getInProgressByDentist(any())).thenReturn(List.of());
   }
 }

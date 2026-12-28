@@ -7,12 +7,17 @@
   import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import {
+    findActiveConflictForUpcoming,
+    sortAdminAppointments,
+  } from "#lib/utils/adminDashboard.js";
+  import {
     compareAppointmentsAsc,
     compareAppointmentsDesc,
     formatClinicDateFull,
     formatClinicDateLong,
     formatDentistDisplayName,
     getClinicDateDisplayParts,
+    getClinicTodayIso,
     isUpcomingPatientAppointment,
   } from "#lib/utils/clinicClock.js";
   import {
@@ -35,7 +40,21 @@
 
   let searchQuery = "";
   let statusFilter = "ALL";
+  let dentistFilter = "";
   let cancelBusy = false;
+  let adminStatusBusy = false;
+
+  /** @type {import('$app/forms').SubmitFunction} */
+  function handleAdminStatusEnhance() {
+    adminStatusBusy = true;
+    return async ({ update }) => {
+      try {
+        await update();
+      } finally {
+        adminStatusBusy = false;
+      }
+    };
+  }
 
   /** @type {{ id: number | string; date: string; time: string; dentistName: string } | null} */
   let cancelling = null;
@@ -214,7 +233,9 @@
 
   $: isPatient = data.user?.role === "PATIENT";
   $: isDentist = data.user?.role === "DENTIST";
+  $: isAdmin = data.user?.role === "ADMIN";
   $: clinicNow = data.clinicNowIso ? new Date(data.clinicNowIso) : new Date();
+  $: clinicTodayIso = getClinicTodayIso(clinicNow);
   $: upcomingAppointments = isPatient
     ? data.appointments
         .filter((/** @type {any} */ a) =>
@@ -262,12 +283,15 @@
         .sort(compareAppointmentsDesc)
     : [];
 
-  $: filteredAppointments = data.appointments.filter(
+  $: adminMatchedAppointments = data.appointments.filter(
     function (/** @type {any} */ appointment) {
       if (statusFilter !== "ALL") {
         const normalized =
           appointment.status === "CANCELED" ? "CANCELLED" : appointment.status;
         if (normalized !== statusFilter) return false;
+      }
+      if (dentistFilter && String(appointment.dentistId) !== dentistFilter) {
+        return false;
       }
       const search = searchQuery.toLowerCase();
       if (!search) return true;
@@ -285,6 +309,9 @@
       );
     },
   );
+  $: filteredAppointments = isAdmin
+    ? sortAdminAppointments(adminMatchedAppointments, clinicTodayIso)
+    : adminMatchedAppointments;
 </script>
 
 <svelte:head>
@@ -765,32 +792,78 @@
             <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
             Turno eliminado correctamente.
           </div>
+        {:else if form?.statusError}
+          <div
+            class="alert {'statusConflict' in form && form.statusConflict
+              ? 'alert-warning'
+              : 'alert-danger'}"
+            role="alert"
+          >
+            {form.statusError}
+          </div>
+        {:else if form?.statusSuccess}
+          <div class="alert alert-success" role="status">
+            <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+            Estado del turno actualizado.
+          </div>
         {/if}
 
-        <div
-          class="status-filter-chips"
-          role="group"
-          aria-label="Filtrar turnos por estado"
-        >
-          {#each STATUS_FILTERS as option (option.value)}
-            <button
-              type="button"
-              class="status-filter-chip"
-              aria-pressed={statusFilter === option.value}
-              on:click={() => (statusFilter = option.value)}
-            >
-              {option.label}
-            </button>
-          {/each}
+        <div class="admin-list-toolbar">
+          <div
+            class="status-filter-chips mb-0"
+            role="group"
+            aria-label="Filtrar turnos por estado"
+          >
+            {#each STATUS_FILTERS as option (option.value)}
+              <button
+                type="button"
+                class="status-filter-chip"
+                aria-pressed={statusFilter === option.value}
+                on:click={() => (statusFilter = option.value)}
+              >
+                {option.label}
+              </button>
+            {/each}
+          </div>
+
+          {#if isAdmin && data.dentists.length > 0}
+            <div class="admin-dentist-filter">
+              <label for="admin-dentist-filter">Odontólogo</label>
+              <select
+                id="admin-dentist-filter"
+                class="form-select"
+                bind:value={dentistFilter}
+              >
+                <option value="">Todos los odontólogos</option>
+                {#each data.dentists as dentist (dentist.id)}
+                  <option value={String(dentist.id)}>
+                    {dentist.firstName}
+                    {dentist.lastName}
+                  </option>
+                {/each}
+              </select>
+            </div>
+          {/if}
         </div>
 
         <!-- Tabla de citas -->
         {#if filteredAppointments.length > 0}
-          <div class="table-container">
+          <!-- svelte-ignore a11y-no-noninteractive-tabindex -->
+          <!-- tabindex="0" lets keyboard-only users scroll the overflowing table horizontally. -->
+          <div
+            class="table-container"
+            tabindex="0"
+            role="region"
+            aria-labelledby="admin-appointments-table-caption"
+          >
             <!-- svelte-ignore a11y-no-redundant-roles -->
             <!-- role is redundant on desktop but load-bearing below 768px, where
                display:block strips the implicit table roles. See tables.css. -->
             <table class="table table-striped table-hover mb-0" role="table">
+              <caption
+                id="admin-appointments-table-caption"
+                class="visually-hidden">Lista de turnos</caption
+              >
               <thead>
                 <tr>
                   <th scope="col">#</th>
@@ -806,12 +879,24 @@
               <!-- svelte-ignore a11y-no-redundant-roles -->
               <tbody role="rowgroup">
                 {#each filteredAppointments as appointment, index (appointment.id ?? `idx-${index}`)}
+                  {@const isTodayRow =
+                    isAdmin && appointment.date === clinicTodayIso}
+                  {@const rowConflict = isAdmin
+                    ? findActiveConflictForUpcoming(
+                        appointment,
+                        null,
+                        data.appointments,
+                      )
+                    : null}
                   <!-- svelte-ignore a11y-no-redundant-roles -->
-                  <tr role="row">
+                  <tr role="row" class:admin-today-row={isTodayRow}>
                     <td data-label="#" role="cell">{index + 1}</td>
-                    <td data-label="Fecha" role="cell"
-                      >{formatLocalDate(appointment.date) || "N/A"}</td
-                    >
+                    <td data-label="Fecha" role="cell">
+                      <span>{formatLocalDate(appointment.date) || "N/A"}</span>
+                      {#if isTodayRow}
+                        <span class="admin-chip-today">Hoy</span>
+                      {/if}
+                    </td>
                     <td data-label="Hora" role="cell"
                       >{appointment.time || "N/A"}</td
                     >
@@ -833,7 +918,68 @@
                       >
                     </td>
                     <td data-label="Acciones" role="cell" class="text-center">
-                      <div class="d-flex justify-content-center gap-2">
+                      <div
+                        class="d-flex justify-content-center gap-2 flex-wrap"
+                      >
+                        {#if isAdmin && appointment.status === "SCHEDULED"}
+                          <form
+                            method="POST"
+                            action="?/updateStatus"
+                            class="admin-inline-form"
+                            use:enhance={handleAdminStatusEnhance}
+                          >
+                            <input
+                              type="hidden"
+                              name="id"
+                              value={appointment.id}
+                            />
+                            <input
+                              type="hidden"
+                              name="status"
+                              value="IN_PROGRESS"
+                            />
+                            <button
+                              type="submit"
+                              class="btn btn-sm btn-outline-primary admin-btn-compact"
+                              disabled={Boolean(rowConflict) || adminStatusBusy}
+                              aria-label={rowConflict
+                                ? `Iniciar no disponible para ${getPatientName(appointment.patientId)} (${appointment.time}): ya hay un turno en curso`
+                                : `Iniciar turno de ${getPatientName(appointment.patientId)} (${appointment.time})`}
+                            >
+                              <i class="bi bi-play-fill" aria-hidden="true"></i>
+                              Iniciar
+                            </button>
+                          </form>
+                        {:else if isAdmin && appointment.status === "IN_PROGRESS"}
+                          <form
+                            method="POST"
+                            action="?/updateStatus"
+                            class="admin-inline-form"
+                            use:enhance={handleAdminStatusEnhance}
+                          >
+                            <input
+                              type="hidden"
+                              name="id"
+                              value={appointment.id}
+                            />
+                            <input
+                              type="hidden"
+                              name="status"
+                              value="COMPLETED"
+                            />
+                            <button
+                              type="submit"
+                              class="btn btn-sm admin-btn-active-action admin-btn-compact"
+                              disabled={adminStatusBusy}
+                              aria-label="Completar turno de {getPatientName(
+                                appointment.patientId,
+                              )} ({appointment.time})"
+                            >
+                              <i class="bi bi-check-lg" aria-hidden="true"></i>
+                              Completar
+                            </button>
+                          </form>
+                        {/if}
                         {#if data.user?.role === "ADMIN" || (data.user?.role === "DENTIST" && appointment.dentistId === data.user?.id)}
                           <a
                             href="/appointments/edit/{appointment.id}"

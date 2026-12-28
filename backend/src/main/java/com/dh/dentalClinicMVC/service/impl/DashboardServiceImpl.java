@@ -1,5 +1,6 @@
 package com.dh.dentalClinicMVC.service.impl;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.DashboardSnapshotDTO;
 import com.dh.dentalClinicMVC.dto.DashboardStatsDTO;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
@@ -7,9 +8,12 @@ import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IDashboardService;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,18 +21,31 @@ public class DashboardServiceImpl implements IDashboardService {
 
   private static final int DENTIST_BREAKDOWN_TOP_N = 10;
   private static final int MAX_MONTH_BUCKETS = 24;
+  private static final int DEFAULT_DAILY_LOAD_DAYS = 7;
+  private static final int MAX_DAILY_LOAD_DAYS = 14;
 
   private final IAppointmentRepository appointmentRepository;
   private final IDentistRepository dentistRepository;
   private final IPatientRepository patientRepository;
+  private final ClinicClock clinicClock;
 
   public DashboardServiceImpl(
       IAppointmentRepository appointmentRepository,
       IDentistRepository dentistRepository,
       IPatientRepository patientRepository) {
+    this(appointmentRepository, dentistRepository, patientRepository, new ClinicClock());
+  }
+
+  @Autowired
+  public DashboardServiceImpl(
+      IAppointmentRepository appointmentRepository,
+      IDentistRepository dentistRepository,
+      IPatientRepository patientRepository,
+      ClinicClock clinicClock) {
     this.appointmentRepository = appointmentRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
+    this.clinicClock = clinicClock;
   }
 
   @Override
@@ -55,15 +72,21 @@ public class DashboardServiceImpl implements IDashboardService {
     stats.put("totalDentists", totalDentists);
     stats.put("totalPatients", totalPatients);
 
-    // Citas de hoy: 0 si hoy queda fuera de [from, to], si no, narrowa al filtro activo.
-    LocalDate today = LocalDate.now();
+    // Citas de hoy (activas + canceladas por separado): 0 si hoy queda fuera de [from, to].
+    LocalDate today = clinicClock.now().toLocalDate();
     long todayAppointments;
+    long todayCancelledAppointments;
     if ((from != null && today.isBefore(from)) || (to != null && today.isAfter(to))) {
       todayAppointments = 0L;
+      todayCancelledAppointments = 0L;
     } else {
-      todayAppointments = appointmentRepository.countFiltered(today, today, dentistId);
+      todayAppointments = appointmentRepository.countActiveFiltered(today, today, dentistId);
+      todayCancelledAppointments =
+          appointmentRepository.countByStatusFiltered(
+              today, today, dentistId, AppointmentStatus.CANCELLED);
     }
     stats.put("todayAppointments", todayAppointments);
+    stats.put("todayCancelledAppointments", todayCancelledAppointments);
 
     // Fecha de última actualización
     stats.put("lastUpdated", today.toString());
@@ -143,10 +166,10 @@ public class DashboardServiceImpl implements IDashboardService {
   public Map<String, Object> getUpcomingAppointments(LocalDate from, LocalDate to, Long dentistId) {
     Map<String, Object> data = new HashMap<>();
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = clinicClock.now().toLocalDate();
     LocalDate effectiveFrom = (from != null && from.isAfter(today)) ? from : today;
 
-    // Obtener citas de hoy y próximos días, respetando el filtro opcional to/dentistId
+    // Obtener citas activas de hoy y próximos días, respetando el filtro opcional to/dentistId
     List<Object[]> upcomingAppointments =
         appointmentRepository.findUpcomingAppointmentsFiltered(effectiveFrom, to, dentistId);
 
@@ -162,6 +185,9 @@ public class DashboardServiceImpl implements IDashboardService {
       // appointment[5] is expected to be the status enum
       if (appointment.length > 5 && appointment[5] != null) {
         appointmentInfo.put("status", appointment[5].toString());
+      }
+      if (appointment.length > 6 && appointment[6] != null) {
+        appointmentInfo.put("dentistId", appointment[6].toString());
       }
 
       appointmentsList.add(appointmentInfo);
@@ -227,5 +253,95 @@ public class DashboardServiceImpl implements IDashboardService {
     topDentists.add(new DashboardSnapshotDTO.DentistCountDTO(null, "Otros", overflowCount));
 
     return topDentists;
+  }
+
+  @Override
+  public DailyLoadWindow getDailyLoad(
+      @Nullable LocalDate from, @Nullable LocalDate to, @Nullable Long dentistId) {
+    List<LocalDate> days = new ArrayList<>();
+    boolean capped = false;
+
+    if (from == null && to == null) {
+      LocalDate cur = clinicClock.now().toLocalDate();
+      while (days.size() < DEFAULT_DAILY_LOAD_DAYS) {
+        if (isWeekday(cur)) {
+          days.add(cur);
+        }
+        cur = cur.plusDays(1);
+      }
+    } else if (from != null && to == null) {
+      LocalDate cur = from;
+      while (days.size() < DEFAULT_DAILY_LOAD_DAYS) {
+        if (isWeekday(cur)) {
+          days.add(cur);
+        }
+        cur = cur.plusDays(1);
+      }
+    } else if (from == null && to != null) {
+      LocalDate cur = to;
+      while (days.size() < DEFAULT_DAILY_LOAD_DAYS) {
+        if (isWeekday(cur)) {
+          days.add(cur);
+        }
+        cur = cur.minusDays(1);
+      }
+      Collections.reverse(days);
+    } else if (from != null && to != null) {
+      LocalDate cur = from;
+      while (!cur.isAfter(to)) {
+        if (isWeekday(cur)) {
+          if (days.size() >= MAX_DAILY_LOAD_DAYS) {
+            capped = true;
+            break;
+          }
+          days.add(cur);
+        }
+        cur = cur.plusDays(1);
+      }
+    }
+
+    if (days.isEmpty()) {
+      return new DailyLoadWindow(List.of(), false);
+    }
+
+    Map<LocalDate, Long> countsByDate = new HashMap<>();
+    List<Object[]> rows =
+        appointmentRepository.countGroupedByDateActive(days.getFirst(), days.getLast(), dentistId);
+    for (Object[] row : rows) {
+      if (row[0] instanceof LocalDate date && row[1] instanceof Number count) {
+        countsByDate.put(date, count.longValue());
+      }
+    }
+
+    List<DashboardSnapshotDTO.DailyLoadDTO> result = new ArrayList<>(days.size());
+    for (LocalDate day : days) {
+      result.add(
+          new DashboardSnapshotDTO.DailyLoadDTO(
+              day.toString(), countsByDate.getOrDefault(day, 0L)));
+    }
+    return new DailyLoadWindow(result, capped);
+  }
+
+  @Override
+  public List<DashboardSnapshotDTO.InProgressDentistDTO> getInProgressByDentist(
+      @Nullable Long dentistId) {
+    List<Object[]> rows = appointmentRepository.findActiveInProgressDetails(dentistId);
+    List<DashboardSnapshotDTO.InProgressDentistDTO> result = new ArrayList<>(rows.size());
+    for (Object[] row : rows) {
+      Long appointmentId = row[0] instanceof Number n ? n.longValue() : 0L;
+      Long rowDentistId = row[1] instanceof Number n ? n.longValue() : 0L;
+      String patientName = row[2] != null ? row[2].toString() : "";
+      String date = row[3] != null ? row[3].toString() : "";
+      String time = row[4] != null ? row[4].toString() : "";
+      result.add(
+          new DashboardSnapshotDTO.InProgressDentistDTO(
+              appointmentId, rowDentistId, patientName, date, time));
+    }
+    return result;
+  }
+
+  private boolean isWeekday(LocalDate date) {
+    DayOfWeek dow = date.getDayOfWeek();
+    return dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY;
   }
 }

@@ -5,6 +5,7 @@ import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 @Data
 @NoArgsConstructor
@@ -15,10 +16,14 @@ public class DashboardSnapshotDTO {
   private Long totalDentists;
   private Long totalPatients;
   private Long todayAppointments;
+  private Long todayCancelledAppointments = 0L;
   private List<DashboardStatsDTO.MonthlyStatsDTO> monthlyStats;
   private List<UpcomingAppointmentDTO> upcomingAppointments;
   private List<StatusCountDTO> statusBreakdown;
   private List<DentistCountDTO> dentistBreakdown;
+  private List<DailyLoadDTO> dailyLoad = new ArrayList<>();
+  private boolean dailyLoadCapped = false;
+  private List<InProgressDentistDTO> inProgressByDentist = new ArrayList<>();
 
   public Long getTotalAppointments() {
     return totalAppointments;
@@ -50,6 +55,14 @@ public class DashboardSnapshotDTO {
 
   public void setTodayAppointments(Long todayAppointments) {
     this.todayAppointments = todayAppointments;
+  }
+
+  public Long getTodayCancelledAppointments() {
+    return todayCancelledAppointments;
+  }
+
+  public void setTodayCancelledAppointments(Long todayCancelledAppointments) {
+    this.todayCancelledAppointments = todayCancelledAppointments;
   }
 
   public List<DashboardStatsDTO.MonthlyStatsDTO> getMonthlyStats() {
@@ -84,16 +97,44 @@ public class DashboardSnapshotDTO {
     this.dentistBreakdown = dentistBreakdown;
   }
 
+  public List<DailyLoadDTO> getDailyLoad() {
+    return dailyLoad;
+  }
+
+  public void setDailyLoad(List<DailyLoadDTO> dailyLoad) {
+    this.dailyLoad = dailyLoad;
+  }
+
+  public boolean isDailyLoadCapped() {
+    return dailyLoadCapped;
+  }
+
+  public void setDailyLoadCapped(boolean dailyLoadCapped) {
+    this.dailyLoadCapped = dailyLoadCapped;
+  }
+
+  public List<InProgressDentistDTO> getInProgressByDentist() {
+    return inProgressByDentist;
+  }
+
+  public void setInProgressByDentist(List<InProgressDentistDTO> inProgressByDentist) {
+    this.inProgressByDentist = inProgressByDentist;
+  }
+
   public static DashboardSnapshotDTO withDefaults() {
     DashboardSnapshotDTO snapshot = new DashboardSnapshotDTO();
     snapshot.totalAppointments = 0L;
     snapshot.totalDentists = 0L;
     snapshot.totalPatients = 0L;
     snapshot.todayAppointments = 0L;
+    snapshot.todayCancelledAppointments = 0L;
     snapshot.monthlyStats = new ArrayList<>();
     snapshot.upcomingAppointments = new ArrayList<>();
     snapshot.statusBreakdown = new ArrayList<>();
     snapshot.dentistBreakdown = new ArrayList<>();
+    snapshot.dailyLoad = new ArrayList<>();
+    snapshot.dailyLoadCapped = false;
+    snapshot.inProgressByDentist = new ArrayList<>();
     return snapshot;
   }
 
@@ -103,10 +144,16 @@ public class DashboardSnapshotDTO {
   public static class UpcomingAppointmentDTO {
     private Long id;
     private String patientName;
+    private @Nullable Long dentistId;
     private String dentistName;
     private String date;
     private String time;
     private String status;
+
+    public UpcomingAppointmentDTO(
+        Long id, String patientName, String dentistName, String date, String time, String status) {
+      this(id, patientName, null, dentistName, date, time, status);
+    }
 
     public Long getId() {
       return id;
@@ -122,6 +169,14 @@ public class DashboardSnapshotDTO {
 
     public void setPatientName(String patientName) {
       this.patientName = patientName;
+    }
+
+    public @Nullable Long getDentistId() {
+      return dentistId;
+    }
+
+    public void setDentistId(@Nullable Long dentistId) {
+      this.dentistId = dentistId;
     }
 
     public String getDentistName() {
@@ -211,6 +266,81 @@ public class DashboardSnapshotDTO {
 
     public void setCount(Long count) {
       this.count = count;
+    }
+  }
+
+  @Data
+  @NoArgsConstructor
+  @AllArgsConstructor
+  public static class DailyLoadDTO {
+    private String date;
+    private Long count;
+
+    public String getDate() {
+      return date;
+    }
+
+    public void setDate(String date) {
+      this.date = date;
+    }
+
+    public Long getCount() {
+      return count;
+    }
+
+    public void setCount(Long count) {
+      this.count = count;
+    }
+  }
+
+  @Data
+  @NoArgsConstructor
+  @AllArgsConstructor
+  public static class InProgressDentistDTO {
+    private Long appointmentId;
+    private Long dentistId;
+    private String patientName;
+    private String date;
+    private String time;
+
+    public Long getAppointmentId() {
+      return appointmentId;
+    }
+
+    public void setAppointmentId(Long appointmentId) {
+      this.appointmentId = appointmentId;
+    }
+
+    public Long getDentistId() {
+      return dentistId;
+    }
+
+    public void setDentistId(Long dentistId) {
+      this.dentistId = dentistId;
+    }
+
+    public String getPatientName() {
+      return patientName;
+    }
+
+    public void setPatientName(String patientName) {
+      this.patientName = patientName;
+    }
+
+    public String getDate() {
+      return date;
+    }
+
+    public void setDate(String date) {
+      this.date = date;
+    }
+
+    public String getTime() {
+      return time;
+    }
+
+    public void setTime(String time) {
+      this.time = time;
     }
   }
 }
