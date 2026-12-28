@@ -216,7 +216,7 @@ export function getDentistStatusChipMeta(status) {
     return {
       cls: "dentist-chip-scheduled",
       icon: "bi-clock",
-      label: "Programada",
+      label: "Programado",
     };
   }
   if (normalized === "IN_PROGRESS") {
@@ -230,14 +230,14 @@ export function getDentistStatusChipMeta(status) {
     return {
       cls: "dentist-chip-done",
       icon: "bi-check-lg",
-      label: "Completada",
+      label: "Completado",
     };
   }
   if (normalized === "CANCELLED") {
     return {
       cls: "dentist-chip-cancel",
       icon: "bi-slash-circle",
-      label: "Cancelada",
+      label: "Cancelado",
     };
   }
   return {

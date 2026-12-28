@@ -170,10 +170,10 @@ describe("dentistSchedule helpers", () => {
 
   describe("metadata & heading formatters", () => {
     it("maps status chip metadata including CANCELED and unknown", () => {
-      expect(getDentistStatusChipMeta("SCHEDULED").label).toBe("Programada");
+      expect(getDentistStatusChipMeta("SCHEDULED").label).toBe("Programado");
       expect(getDentistStatusChipMeta("IN_PROGRESS").label).toBe("En curso");
-      expect(getDentistStatusChipMeta("COMPLETED").label).toBe("Completada");
-      expect(getDentistStatusChipMeta("CANCELED").label).toBe("Cancelada");
+      expect(getDentistStatusChipMeta("COMPLETED").label).toBe("Completado");
+      expect(getDentistStatusChipMeta("CANCELED").label).toBe("Cancelado");
       expect(getDentistStatusChipMeta("OTHER").cls).toBe(
         "dentist-chip-neutral",
       );

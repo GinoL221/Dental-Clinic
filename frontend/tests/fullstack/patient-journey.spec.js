@@ -313,7 +313,7 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
       hasText: description,
     });
     await expect(historyItem).toBeVisible();
-    await expect(historyItem).toContainText("Cancelada");
+    await expect(historyItem).toContainText("Cancelado");
 
     const listAfterRes = await nonAdminPage.request.get(
       `${backendUrl()}/api/appointments`,

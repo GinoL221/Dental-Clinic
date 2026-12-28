@@ -28,11 +28,11 @@ export function formatLocalDate(dateString) {
 
 /** @type {Record<string, string>} */
 const STATUS_LABELS = {
-  SCHEDULED: "Programada",
+  SCHEDULED: "Programado",
   IN_PROGRESS: "En curso",
-  COMPLETED: "Completada",
-  CANCELLED: "Cancelada",
-  CANCELED: "Cancelada",
+  COMPLETED: "Completado",
+  CANCELLED: "Cancelado",
+  CANCELED: "Cancelado",
 };
 
 /**

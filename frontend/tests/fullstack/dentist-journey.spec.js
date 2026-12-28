@@ -182,7 +182,7 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
     await expect(
       dentistPage.locator('.alert-success[role="status"]'),
     ).toContainText("Turno marcado como completado.");
-    await expect(rowFirst.locator(".dentist-chip")).toContainText("Completada");
+    await expect(rowFirst.locator(".dentist-chip")).toContainText("Completado");
 
     // Cancel second appointment via native <dialog>.
     await rowSecond.getByRole("button", { name: /Cancelar/i }).click();
@@ -193,7 +193,7 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
     await expect(
       dentistPage.locator('.alert-success[role="status"]'),
     ).toContainText("Turno cancelado. El horario quedó libre.");
-    await expect(rowSecond.locator(".dentist-chip")).toContainText("Cancelada");
+    await expect(rowSecond.locator(".dentist-chip")).toContainText("Cancelado");
 
     // Verify backend persisted both terminal states.
     const [check1, check2] = await Promise.all([

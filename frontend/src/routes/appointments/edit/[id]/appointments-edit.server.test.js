@@ -301,7 +301,7 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
 
       expect(result).toEqual({
         success: false,
-        error: expect.stringContaining("Completada"),
+        error: expect.stringContaining("Completado"),
         oldData: expect.any(Object),
       });
       // Only the GET happened: neither PUT nor PATCH was called.

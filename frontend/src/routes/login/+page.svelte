@@ -6,7 +6,28 @@
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { sanitizeRedirectTarget } from "#lib/validation/redirectTo.js";
 
+  /** @type {import('./$types').PageData} */
+  export let data;
+  /** @type {import('./$types').ActionData} */
   export let form;
+
+  const demoAccounts = [
+    {
+      role: "ADMIN",
+      email: "admin@dentalclinic.com",
+      pass: "admin123",
+    },
+    {
+      role: "DENTIST",
+      email: "maria.gonzalez@dentalclinic.com",
+      pass: "maria123",
+    },
+    {
+      role: "PATIENT",
+      email: "juan.perez@email.com",
+      pass: "juan123",
+    },
+  ];
 
   let submitting = false;
   const handleEnhance = createSubmitEnhance((v) => (submitting = v));
@@ -107,6 +128,23 @@
       <p class="auth-help-text mt-2">
         ¿Olvidaste tu contraseña? Contactá a la administración de la clínica.
       </p>
+
+      {#if data?.demoMode}
+        <details class="auth-demo-details mt-3">
+          <summary>Ver cuentas de demo</summary>
+          <ul class="auth-demo-list">
+            {#each demoAccounts as account (account.role)}
+              <li>
+                <strong>{account.role}</strong>
+                <span
+                  ><code>{account.email}</code> ·
+                  <code>{account.pass}</code></span
+                >
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
     </div>
   </form>
 </FormCard>

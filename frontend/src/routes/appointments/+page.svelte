@@ -95,10 +95,10 @@
 
   const STATUS_FILTERS = [
     { value: "ALL", label: "Todos" },
-    { value: "SCHEDULED", label: "Programada" },
+    { value: "SCHEDULED", label: "Programado" },
     { value: "IN_PROGRESS", label: "En curso" },
-    { value: "COMPLETED", label: "Completada" },
-    { value: "CANCELLED", label: "Cancelada" },
+    { value: "COMPLETED", label: "Completado" },
+    { value: "CANCELLED", label: "Cancelado" },
   ];
 
   /** @type {HTMLElement | null} */
@@ -185,14 +185,14 @@
       return {
         cls: "patient-chip-done",
         icon: "bi-check-circle",
-        label: "Completada",
+        label: "Completado",
       };
     }
     if (status === "CANCELLED" || status === "CANCELED") {
       return {
         cls: "patient-chip-cancel",
         icon: "bi-slash-circle",
-        label: "Cancelada",
+        label: "Cancelado",
       };
     }
     if (status === "IN_PROGRESS") {
@@ -205,7 +205,7 @@
     return {
       cls: "patient-chip-scheduled",
       icon: "bi-calendar-event",
-      label: getStatusLabel(status) || "Programada",
+      label: getStatusLabel(status) || "Programado",
     };
   }
 
@@ -924,7 +924,7 @@
                     <td data-label="Estado" role="cell">
                       <span class="badge {getStatusClass(appointment.status)}"
                         >{getStatusLabel(appointment.status) ||
-                          "Programada"}</span
+                          "Programado"}</span
                       >
                     </td>
                     <td data-label="Acciones" role="cell" class="text-center">

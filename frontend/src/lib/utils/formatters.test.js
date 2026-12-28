@@ -32,11 +32,11 @@ describe("formatters", () => {
 
   describe("getStatusLabel", () => {
     it("returns Spanish translation for known statuses", () => {
-      expect(getStatusLabel("SCHEDULED")).toBe("Programada");
+      expect(getStatusLabel("SCHEDULED")).toBe("Programado");
       expect(getStatusLabel("IN_PROGRESS")).toBe("En curso");
-      expect(getStatusLabel("COMPLETED")).toBe("Completada");
-      expect(getStatusLabel("CANCELLED")).toBe("Cancelada");
-      expect(getStatusLabel("CANCELED")).toBe("Cancelada");
+      expect(getStatusLabel("COMPLETED")).toBe("Completado");
+      expect(getStatusLabel("CANCELLED")).toBe("Cancelado");
+      expect(getStatusLabel("CANCELED")).toBe("Cancelado");
     });
 
     it("returns original string for unknown statuses", () => {
