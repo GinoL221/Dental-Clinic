@@ -1,75 +1,107 @@
 /* ================================================================
-   Dental Clinic — Form Element Styles
+   Dental Clinic — Form Element Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (lines 1401-1496)
-   Sections: .form-control:focus + FIX DEFINITIVO PARA BOTÓN DE CONTRASEÑA
-   Contains: input focus styling, password toggle fix, eye button,
-             password strength indicator
+   12px rectangular inputs (visually distinct from 999px pill
+   buttons), 2px --control-line borders, 44px touch targets, and
+   high-contrast ink focus states.
    ================================================================ */
 
-/* === FROM style.css: LÍNEA 1401-1404 — .form-control:focus === */
-
-.form-control:focus {
-  border-color: var(--color-primario);
-  box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+.form-control,
+.form-select {
+  min-height: var(--h-control);
+  border: var(--b-2) solid var(--control-line);
+  border-radius: var(--r-2);
+  background-color: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-2);
+  font-weight: 500;
+  padding: var(--s-2) var(--s-4);
 }
 
-/* === Per-field validation errors (ErrorResponse.fieldErrors) ===
-   Compact list rendered by FormCard under the error alert.
-   Inline per-input marks reuse the existing global `.field-error`
-   class defined in views/auth.css. === */
+.form-control::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
 
+.form-control:hover:not(:disabled),
+.form-select:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--ink);
+  box-shadow: none;
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  background-color: var(--disabled-bg);
+  border-color: var(--line);
+  color: var(--disabled-ink);
+  cursor: not-allowed;
+}
+
+.form-control:is(:user-invalid, .is-invalid),
+.form-select:is(:user-invalid, .is-invalid) {
+  border-color: var(--danger);
+  border-width: var(--b-3);
+}
+
+.form-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Per-field validation errors (ErrorResponse.fieldErrors) */
 .form-field-errors {
-  margin: 0.5rem 0 0;
+  margin: var(--s-2) 0 0;
   padding-left: 1.25rem;
-  color: var(--color-peligro-texto);
-  font-size: 0.875rem;
+  color: var(--danger-dark);
+  font-size: var(--fs-1);
 }
 
 .form-field-errors li {
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--s-1);
 }
 
-/* === FROM style.css: LÍNEAS 1406-1496 — FIX DEFINITIVO PARA BOTÓN DE CONTRASEÑA === */
-
-/* Contenedor debe mantener su altura */
+/* Password input container & visibility toggle */
 .position-relative {
   position: relative;
   display: block;
-  min-height: 50px; /* Altura mínima fija */
+  min-height: 50px;
 }
 
-/* Input de contraseña - geometría del botón "ojo" únicamente.
-   El look visual (bg/border/radius/focus/is-invalid) lo controla
-   `.auth-input` en auth.css — ver register-page-redesign design.md. */
 .password-input {
-  padding-right: 45px;
-  height: 48px; /* Altura fija */
+  padding-right: 48px;
+  min-height: 48px;
 }
 
-/* Evitar el ícono nativo de validación de Bootstrap en el input de
-   contraseña (no aplicable a este campo). No suprime `.is-invalid`. */
 .password-input:valid,
 .password-input:invalid {
   background-image: none;
 }
 
-/* Botón fijo en posición - POSICIÓN ABSOLUTA DESDE ARRIBA */
 .btn-eye-toggle {
   position: absolute;
   right: 4px;
-  top: 2px; /* Centrado en input de 48px manteniendo target mínimo 44x44px */
-  transform: none; /* Quitar translateY que puede causar problemas */
+  top: 2px;
+  transform: none;
   border: none;
   background: transparent;
-  color: var(--color-texto-muted);
+  color: var(--ink-2);
   padding: 6px 8px;
   cursor: pointer;
-  border-radius: 4px;
-  transition: color 0.3s ease;
+  border-radius: 50%;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
   z-index: 100;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--h-control);
+  min-height: var(--h-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -78,23 +110,22 @@
 }
 
 .btn-eye-toggle:hover {
-  color: var(--color-primario-dark);
-  background: rgba(108, 117, 125, 0.1);
+  color: var(--ink);
+  background-color: var(--sky-pale);
 }
 
 .btn-eye-toggle:focus-visible {
-  outline: 3px solid var(--color-primario-dark);
+  outline: var(--b-3) solid var(--ink);
   outline-offset: 2px;
 }
 
 .btn-eye-toggle i {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1;
   margin: 0;
   padding: 0;
 }
 
-/* Sobrescribir cualquier estilo de Bootstrap que interfiera */
 .position-relative .form-control {
   position: relative;
   z-index: 1;

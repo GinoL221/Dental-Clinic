@@ -1,157 +1,17 @@
 /* ================================================================
-   Dental Clinic — Responsive Breakpoints & Media Queries
+   Dental Clinic — Global Responsive Overrides
    ================================================================
-   Extracted from: frontend/public/css/style.css
-     - Lines 716-798: Landing page responsive (max-width: 768px, 576px)
-     - Lines 843-864: Tech icon responsive (max-width: 768px, 576px)
-     - Lines 918-942: Tech icon unified responsive (max-width: 768px, 576px)
-     - Lines 1587-1701: Global responsive (auth/error cards, footer, main-content)
-   Contains: all @media queries centralized for audit/verification
+   Loaded after views/* so breakpoint overrides win cleanly without
+   !important. List-page table responsiveness lives in
+   components/tables.css; landing responsiveness lives in
+   views/landing.css.
    ================================================================ */
-
-/* Note: list-page table responsiveness (`/patients`, `/dentists`,
-   `/appointments` — overflow fallback, header wrap, card transform) lives
-   in `components/tables.css`, co-located with the base table rules it
-   overrides, not centralized here. See
-   openspec/changes/mobile-responsiveness/design.md. */
-
-/* ================================
-   RESPONSIVE DESIGN
-   ================================ */
-
-/* === FROM style.css: LÍNEAS 716-798 — LANDING RESPONSIVE === */
-
-/* Responsive Design para Landing */
-@media (max-width: 991.98px) {
-  .hero-split-grid {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .landing-hero {
-    padding: 3rem 0;
-  }
-
-  .hero-title {
-    font-size: 2.25rem;
-  }
-
-  .hero-subtitle {
-    font-size: 1.15rem;
-  }
-
-  .hero-description {
-    font-size: 1rem;
-  }
-
-  .hero-buttons {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .hero-buttons .btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .features-title,
-  .tech-title,
-  .cta-title {
-    font-size: 1.75rem;
-  }
-
-  .features-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .tech-grid {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1rem;
-  }
-}
-
-@media (max-width: 575.98px) {
-  .landing-hero,
-  .landing-features,
-  .landing-tech,
-  .landing-cta {
-    padding: 2.75rem 0;
-  }
-
-  .hero-title {
-    font-size: 1.9rem;
-  }
-
-  .access-panel {
-    padding: 1.25rem;
-  }
-
-  .role-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-  .role-creds {
-    text-align: left;
-    align-items: flex-start;
-  }
-
-  .feature-card,
-  .tech-item {
-    padding: 1.35rem;
-  }
-
-  .cta-buttons {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .cta-buttons .btn {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-/* === FROM style.css: LÍNEAS 918-942 — TECH ICON UNIFIED RESPONSIVE === */
-
-/* Responsive unificado */
-@media (max-width: 767.98px) {
-  .tech-icon {
-    width: 56px;
-    height: 56px;
-  }
-
-  .tech-icon img,
-  .tech-icon svg {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-}
-
-@media (max-width: 575.98px) {
-  .tech-icon {
-    width: 48px;
-    height: 48px;
-  }
-
-  .tech-icon img,
-  .tech-icon svg {
-    width: 2rem;
-    height: 2rem;
-  }
-}
-
-/* === FROM style.css: LÍNEAS 1587-1701 — GLOBAL RESPONSIVE === */
 
 @media (max-width: 767.98px) {
   .auth-card,
   .error-card {
-    margin: 1rem auto;
-    padding: 2rem;
+    margin: var(--s-4) auto;
+    padding: var(--s-6);
     min-width: 0;
     width: 100%;
   }
@@ -166,26 +26,23 @@
   .dropdown-item,
   .navbar .btn-primary,
   .navbar .btn-outline-primary {
-    min-height: 44px;
+    min-height: var(--h-control);
     display: inline-flex;
     align-items: center;
   }
 
   .appointment-actions .btn {
-    min-width: 44px;
+    min-width: var(--h-control);
     justify-content: center;
   }
 
-  .auth-title {
-    font-size: 1.75rem;
-  }
-
+  .auth-title,
   .error-title {
-    font-size: 1.75rem;
+    font-size: var(--fs-6);
   }
 
   .error-message {
-    font-size: 1.1rem;
+    font-size: var(--fs-3);
   }
 
   .error-actions {
@@ -196,7 +53,7 @@
   .error-btn-primary,
   .error-btn-secondary {
     width: 100%;
-    max-width: 280px;
+    max-width: 18rem;
     justify-content: center;
   }
 
@@ -207,11 +64,10 @@
   footer .d-flex {
     flex-direction: column;
     text-align: center;
-    gap: 0.5rem;
+    gap: var(--s-3);
   }
 
   .footer-text {
-    /* wins by bundle order: utilities load after layout/footer.css (desktop alignment moved there) */
     text-align: center;
   }
 }
@@ -219,39 +75,36 @@
 @media (max-width: 575.98px) {
   .auth-card,
   .error-card {
-    padding: 2rem 1.5rem;
-    margin: 1rem auto;
+    padding: var(--s-6) var(--s-5);
+    margin: var(--s-4) auto;
     min-width: 0;
     width: 100%;
     max-width: calc(100vw - 2rem);
   }
 
-  .auth-title {
-    font-size: 1.5rem;
+  .auth-title,
+  .error-title {
+    font-size: var(--fs-5);
   }
 
   .auth-actions {
     flex-direction: column;
   }
 
-  .error-title {
-    font-size: 1.5rem;
-  }
-
   .main-content:not(.auth-page):not(.error-page) {
-    padding: 1.25rem 1rem 2.5rem 1rem;
+    padding: var(--s-5) var(--s-4) var(--s-7);
   }
 
   .main-content.auth-page,
   .main-content.error-page {
-    padding: 0 1rem 60px 1rem;
+    padding: 0 var(--s-4) var(--s-8);
   }
 
   .auth-container,
   .error-container {
     min-height: auto;
     align-items: flex-start;
-    padding: 1rem;
+    padding: var(--s-4);
   }
 
   .error-img {
@@ -265,12 +118,12 @@
     min-width: 0;
     width: 100%;
     max-width: 100%;
-    padding: 1.5rem 1rem;
+    padding: var(--s-5) var(--s-4);
   }
 
   .auth-container,
   .error-container {
-    padding: 0.5rem;
+    padding: var(--s-2);
   }
 }
 
@@ -280,13 +133,13 @@
   .nav-link,
   .navbar .btn-primary,
   .navbar .btn-outline-primary {
-    min-height: 44px;
+    min-height: var(--h-control);
   }
 
   .auth-specialty-remove,
   .btn-copy-cred {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: var(--h-control);
+    min-height: var(--h-control);
   }
 }
 
@@ -295,11 +148,11 @@
   .error-container {
     min-height: auto;
     align-items: flex-start;
-    padding: 1rem;
+    padding: var(--s-4);
   }
 
   .main-content:not(.auth-page):not(.error-page) {
-    padding-top: 1.5rem;
-    padding-bottom: 2.5rem;
+    padding-top: var(--s-5);
+    padding-bottom: var(--s-7);
   }
 }

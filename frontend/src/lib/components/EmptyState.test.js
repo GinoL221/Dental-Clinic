@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/svelte";
 import EmptyState from "./EmptyState.svelte";
 
 describe("EmptyState", () => {
-  it("renders default title, message, h2 heading, and decorative inbox icon", () => {
+  it("renders default title, message, h2 heading, and decorative unified tooth illustration", () => {
     const { container } = render(EmptyState);
 
     expect(
@@ -16,18 +16,19 @@ describe("EmptyState", () => {
       screen.getByText("Modificá tu búsqueda o agregá un nuevo registro."),
     ).toBeInTheDocument();
 
-    const icon = container.querySelector("i.empty-state-icon");
-    expect(icon).not.toBeNull();
-    expect(icon).toHaveClass("bi", "bi-inbox");
-    expect(icon).toHaveAttribute("aria-hidden", "true");
+    const art = container.querySelector("svg.empty-state-art");
+    expect(art).not.toBeNull();
+    expect(art).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".empty-tooth-smile")).not.toBeNull();
+    expect(container.querySelector(".empty-error-badge")).toBeNull();
   });
 
-  it("renders custom title, message, icon, and heading level", () => {
+  it("renders custom title, message, error variant, and heading level", () => {
     const { container } = render(EmptyState, {
       props: {
-        title: "Sin turnos registrados",
-        message: "Creá el primer turno para comenzar.",
-        icon: "bi-calendar-x",
+        title: "Error al cargar turnos",
+        message: "No pudimos traer la lista. Probá de nuevo en un momento.",
+        variant: "error",
         level: 3,
       },
     });
@@ -35,16 +36,19 @@ describe("EmptyState", () => {
     expect(
       screen.getByRole("heading", {
         level: 3,
-        name: "Sin turnos registrados",
+        name: "Error al cargar turnos",
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Creá el primer turno para comenzar."),
+      screen.getByText(
+        "No pudimos traer la lista. Probá de nuevo en un momento.",
+      ),
     ).toBeInTheDocument();
 
-    const icon = container.querySelector("i.empty-state-icon");
-    expect(icon).not.toBeNull();
-    expect(icon).toHaveClass("bi", "bi-calendar-x");
-    expect(icon).toHaveAttribute("aria-hidden", "true");
+    const art = container.querySelector("svg.empty-state-art");
+    expect(art).not.toBeNull();
+    expect(art).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".empty-error-badge")).not.toBeNull();
+    expect(container.querySelector(".empty-tooth-smile")).toBeNull();
   });
 });

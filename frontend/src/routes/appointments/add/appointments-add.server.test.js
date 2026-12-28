@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { load, actions } from "./+page.server.js";
 import * as api from "../../../lib/api.js";
+import { getUpcomingClinicWeekdays } from "../../../lib/utils/clinicClock.js";
 
 vi.mock("../../../lib/api.js", async (importOriginal) => {
   const actual = /** @type {typeof import('../../../lib/api.js')} */ (
@@ -79,10 +80,118 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         dentists: mockDentists,
         isPatient: true,
         user,
+        initialDentistId: null,
+        initialDate: "",
+        fromCover: false,
+        initialSlots: null,
+        initialSlotsError: "",
+        clinicNowIso: expect.any(String),
       });
       expect(api.apiFetch).toHaveBeenCalledTimes(1);
       expect(api.apiFetch).toHaveBeenCalledWith("/api/dentists", {
         headers: { Authorization: "Bearer mock-token" },
+      });
+    });
+
+    it("should preselect dentistId, valid weekday date, fromCover and preload availability for PATIENT", async () => {
+      const futureDate = getUpcomingClinicWeekdays(new Date(), 2)[1].value;
+      const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
+      const mockSlots = ["09:00", "09:30", "14:00"];
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce(mockSlots);
+
+      const user = { id: 5, role: "PATIENT", firstName: "Ana" };
+      const url = new URL(
+        `http://localhost/appointments/add?dentistId=2&date=${futureDate}&fromCover=1`,
+      );
+      const event = /** @type {any} */ ({
+        locals: { user, authToken: "mock-token" },
+        url,
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({
+        patients: [],
+        dentists: mockDentists,
+        isPatient: true,
+        user,
+        initialDentistId: "2",
+        initialDate: futureDate,
+        fromCover: true,
+        initialSlots: mockSlots,
+        initialSlotsError: "",
+        clinicNowIso: expect.any(String),
+      });
+      expect(api.apiFetch).toHaveBeenNthCalledWith(
+        2,
+        `/api/appointments/availability?dentistId=2&date=${encodeURIComponent(futureDate)}`,
+        { headers: { Authorization: "Bearer mock-token" } },
+      );
+    });
+
+    it("should ignore invalid dentistId and past/invalid date query params without preloading availability", async () => {
+      const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
+      vi.mocked(api.apiFetch).mockResolvedValueOnce(mockDentists);
+
+      const user = { id: 5, role: "PATIENT", firstName: "Ana" };
+      const url = new URL(
+        "http://localhost/appointments/add?dentistId=999&date=2020-01-01&fromCover=0",
+      );
+      const event = /** @type {any} */ ({
+        locals: { user, authToken: "mock-token" },
+        url,
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({
+        patients: [],
+        dentists: mockDentists,
+        isPatient: true,
+        user,
+        initialDentistId: null,
+        initialDate: "",
+        fromCover: false,
+        initialSlots: null,
+        initialSlotsError: "",
+        clinicNowIso: expect.any(String),
+      });
+      expect(api.apiFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("should surface initialSlotsError when availability preload fails for PATIENT", async () => {
+      const futureDate = getUpcomingClinicWeekdays(new Date(), 2)[1].value;
+      const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockDentists)
+        .mockRejectedValueOnce(
+          Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+        );
+
+      const user = { id: 5, role: "PATIENT", firstName: "Ana" };
+      const url = new URL(
+        `http://localhost/appointments/add?dentistId=2&date=${futureDate}`,
+      );
+      const event = /** @type {any} */ ({
+        locals: { user, authToken: "mock-token" },
+        url,
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({
+        patients: [],
+        dentists: mockDentists,
+        isPatient: true,
+        user,
+        initialDentistId: "2",
+        initialDate: futureDate,
+        fromCover: false,
+        initialSlots: null,
+        initialSlotsError:
+          "No pudimos consultar los horarios libres en este momento.",
+        clinicNowIso: expect.any(String),
       });
     });
   });
@@ -139,7 +248,16 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         formData: vi.fn().mockResolvedValue(formData),
       };
 
-      vi.mocked(api.apiFetch).mockResolvedValue({ id: 10 });
+      const created = {
+        id: 10,
+        patientId: 42,
+        dentistId: 2,
+        date: "2026-07-07",
+        time: "10:00",
+        description: "Routine Checkup",
+        status: "SCHEDULED",
+      };
+      vi.mocked(api.apiFetch).mockResolvedValue(created);
 
       const event = /** @type {any} */ ({
         request,
@@ -149,9 +267,10 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         },
       });
 
-      await expect(actions.default(event)).rejects.toMatchObject({
-        status: 303,
-        location: "/appointments",
+      const result = await actions.default(event);
+      expect(result).toEqual({
+        success: true,
+        confirmedAppointment: created,
       });
 
       expect(api.apiFetch).toHaveBeenCalledWith("/api/appointments", {
@@ -167,6 +286,81 @@ describe("Appointments Add Route Server Actions & Loader", () => {
           time: "10:00",
           description: "Routine Checkup",
         }),
+      });
+    });
+
+    it.each([
+      ["an empty 201/204 body", null],
+      ["an HTML 200 body", "<!doctype html><html></html>"],
+      ["an object without an id", { date: "2026-07-07", time: "10:00" }],
+      ["an object without a date", { id: 10, time: "10:00" }],
+      ["an object without a time", { id: 10, date: "2026-07-07" }],
+    ])(
+      "should report an uncertain PATIENT booking when the receipt is %s",
+      async (_label, receipt) => {
+        const formData = new URLSearchParams();
+        formData.append("dentistId", "2");
+        formData.append("appointmentDate", "2026-07-07");
+        formData.append("appointmentTime", "10:00");
+
+        const event = /** @type {any} */ ({
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: {
+            user: { id: 42, role: "PATIENT" },
+            authToken: "mock-token",
+          },
+        });
+        vi.mocked(api.apiFetch).mockResolvedValueOnce(receipt);
+
+        await expect(actions.default(event)).resolves.toEqual({
+          success: false,
+          conflict: false,
+          uncertain: true,
+          error:
+            "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+          oldData: expect.any(Object),
+        });
+      },
+    );
+
+    it("should set conflict and uncertain flags for PATIENT creation failures", async () => {
+      const formData = new URLSearchParams();
+      formData.append("dentistId", "2");
+      formData.append("appointmentDate", "2026-07-07");
+      formData.append("appointmentTime", "10:00");
+
+      const event = /** @type {any} */ ({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 42, role: "PATIENT" }, authToken: "mock-token" },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("Ese horario ya está ocupado."), {
+          status: 409,
+        }),
+      );
+
+      const conflictResult = await actions.default(event);
+      expect(conflictResult).toEqual({
+        success: false,
+        conflict: true,
+        uncertain: false,
+        error: "Ese horario ya está ocupado.",
+        oldData: expect.any(Object),
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 500"), { status: 500 }),
+      );
+
+      const uncertainResult = await actions.default(event);
+      expect(uncertainResult).toEqual({
+        success: false,
+        conflict: false,
+        uncertain: true,
+        error:
+          "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+        oldData: expect.any(Object),
       });
     });
 

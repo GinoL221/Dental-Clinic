@@ -33,13 +33,43 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `401`  | Sin token, token inválido/expirado, principal sin fila de respaldo (stale principal), credenciales incorrectas (login).                                                    | `No autenticado`, `Credenciales inválidas`                                                          |
 | `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
 | `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
-| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno duplicado, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
+| `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno superpuesto, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
 | `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 
 El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**.
+
+### Caso especial: turnos superpuestos
+
+`POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.
+
+Las escrituras simultáneas se serializan con bloqueos de fila, porque la constraint única solo cubre inicios idénticos.
+
+### Caso especial: horarios libres
+
+`GET /api/appointments/availability?dentistId=&date=` es exclusivo de `PATIENT`. Responde **200** con un array JSON ordenado de inicios `HH:mm` (vacío si no hay, si la fecha es pasada o si cae en fin de semana).
+
+| Código | Cuándo |
+| ------ | ------ |
+| `400`  | Falta `dentistId` o `date`, `dentistId` no es numérico o `date` no es una fecha `yyyy-MM-dd` válida. |
+| `401`  | Sin sesión válida, o la cuenta ya no tiene un paciente asociado. |
+| `403`  | Rol distinto de `PATIENT`, o cambio de contraseña obligatorio pendiente (`mustChangePassword`). |
+| `404`  | El odontólogo no existe. |
+
+### Caso especial: cancelación propia de turno
+
+`PATCH /api/appointments/{id}/cancel` es exclusivo de `PATIENT`, no lleva cuerpo y valida bajo bloqueo de fila (`READ_COMMITTED`) propiedad, estado `SCHEDULED` e inicio estrictamente futuro en hora de Buenos Aires (`ClinicClock`).
+
+| Código | Cuándo |
+| ------ | ------ |
+| `200`  | Turno propio programado y futuro cancelado (`status: "CANCELLED"`), devolviendo el `AppointmentDTO` actualizado. |
+| `400`  | El parámetro de ruta `{id}` no es numérico (`MethodArgumentTypeMismatchException`). |
+| `401`  | Sin sesión válida, o la cuenta `PATIENT` ya no tiene un paciente asociado (`StalePrincipalException`). |
+| `403`  | Rol distinto de `PATIENT`, cambio de contraseña obligatorio pendiente (`mustChangePassword`), o el turno pertenece a otro paciente (sin filtrar estado ni fecha ajenos). |
+| `404`  | El turno no existe. |
+| `409`  | El turno no está en estado `SCHEDULED` (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) o su inicio no es estrictamente futuro (incluye igualdad exacta con `ClinicClock.now()`). |
 
 ### Caso especial: cambio de contraseña en la auto-actualización
 

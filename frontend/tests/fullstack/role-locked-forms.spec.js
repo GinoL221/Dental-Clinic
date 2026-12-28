@@ -40,7 +40,12 @@ test("PATIENT en /patients/edit/{id} tiene DNI y email bloqueados y preserva val
     );
     await nonAdminPage.click('.auth-form button[type="submit"]');
 
-    await expect(nonAdminPage).toHaveURL(/\/patients$/);
+    await expect(nonAdminPage).toHaveURL(
+      new RegExp(`/patients/edit/${patientId}\\?saved=true$`),
+    );
+    await expect(
+      nonAdminPage.locator('.alert-success[role="status"]'),
+    ).toContainText("Tus datos se actualizaron correctamente.");
 
     const afterRes = await nonAdminPage.request.get(
       `${backendUrl()}/api/patients/${patientId}`,

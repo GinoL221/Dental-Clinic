@@ -37,7 +37,7 @@ describe("redirectTo validation", () => {
       expect(sanitizeRedirectTarget(undefined)).toBeNull();
     });
 
-    it("rejects auth-loop destinations case-insensitively", () => {
+    it("rejects auth-loop and /api destinations case-insensitively", () => {
       expect(sanitizeRedirectTarget("/login")).toBeNull();
       expect(sanitizeRedirectTarget("/LOGIN")).toBeNull();
       expect(
@@ -45,6 +45,12 @@ describe("redirectTo validation", () => {
       ).toBeNull();
       expect(sanitizeRedirectTarget("/users/register")).toBeNull();
       expect(sanitizeRedirectTarget("/users/logout")).toBeNull();
+      expect(sanitizeRedirectTarget("/api")).toBeNull();
+      expect(
+        sanitizeRedirectTarget(
+          "/api/appointments/availability?dentistId=5&date=2026-12-28",
+        ),
+      ).toBeNull();
     });
   });
 

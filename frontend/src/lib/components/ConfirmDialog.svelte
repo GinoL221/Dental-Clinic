@@ -149,7 +149,7 @@
   .confirm-backdrop {
     position: fixed;
     inset: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: var(--backdrop-ink);
     z-index: 1050;
   }
 
@@ -158,34 +158,29 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: min(92vw, 26rem);
-    padding: 1.5rem;
-    background-color: var(--color-blanco);
-    border-radius: 10px;
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2);
+    width: min(92vw, 30rem);
+    padding: var(--s-6);
+    background-color: var(--white);
+    border: var(--b-1) solid var(--line);
+    border-radius: var(--r-3);
+    box-shadow: var(--e-2);
     z-index: 1051;
   }
 
   .confirm-dialog h2 {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--color-texto);
-    margin-bottom: 0.5rem;
+    font-size: var(--fs-5);
+    font-weight: 900;
+    color: var(--ink);
+    margin-bottom: var(--s-3);
   }
 
   .confirm-dialog p {
-    color: var(--color-texto-muted);
-    margin-bottom: 1.25rem;
+    color: var(--ink-2);
+    margin-bottom: var(--s-5);
   }
 
   .confirm-dialog .btn {
-    min-height: 40px;
-    padding: 0.45rem 1rem;
-  }
-
-  @media (pointer: coarse) {
-    .confirm-dialog .btn {
-      min-height: 44px;
-    }
+    min-height: var(--h-control);
+    padding: var(--s-2) var(--s-5);
   }
 </style>

@@ -2,6 +2,102 @@ import http from "http";
 
 const PORT = Number(process.env.E2E_BACKEND_PORT || 8080);
 
+const CLINIC_TIME_ZONE = "America/Argentina/Buenos_Aires";
+
+/**
+ * Formats a Date into `YYYY-MM-DD` and minutes since midnight in Buenos Aires time.
+ * @param {Date} [now]
+ */
+function getClinicNow(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  for (const part of parts) {
+    if (part.type === "year") year = Number(part.value);
+    else if (part.type === "month") month = Number(part.value);
+    else if (part.type === "day") day = Number(part.value);
+    else if (part.type === "hour") hour = Number(part.value);
+    else if (part.type === "minute") minute = Number(part.value);
+  }
+  if (hour === 24) hour = 0;
+  return {
+    isoDate: `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+    minutesOfDay: hour * 60 + minute,
+  };
+}
+
+/**
+ * @param {string} iso
+ * @param {number} deltaDays
+ */
+function addIsoDays(iso, deltaDays) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** @param {string} iso */
+function isWeekendIso(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
+/**
+ * Steps forward or backward by `weekdayOffset` weekdays (Mon-Fri).
+ * @param {string} fromIso
+ * @param {number} weekdayOffset
+ */
+function shiftWeekdays(fromIso, weekdayOffset) {
+  let cursor = fromIso;
+  const step = weekdayOffset >= 0 ? 1 : -1;
+  let remaining = Math.abs(weekdayOffset);
+  while (remaining > 0) {
+    cursor = addIsoDays(cursor, step);
+    if (!isWeekendIso(cursor)) remaining -= 1;
+  }
+  return cursor;
+}
+
+/** @param {string} hhmm */
+function toMinutes(hhmm) {
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm || "");
+  if (!match) return Number.NaN;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** @param {number} minutes */
+function toHHMM(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/**
+ * @param {string} dateIso
+ * @param {string} timeHHmm
+ */
+function isFutureAppointment(dateIso, timeHHmm) {
+  const now = getClinicNow();
+  const slotMin = toMinutes(timeHHmm);
+  if (Number.isNaN(slotMin)) return false;
+  return (
+    dateIso > now.isoDate ||
+    (dateIso === now.isoDate && slotMin > now.minutesOfDay)
+  );
+}
+
 let tempMustChangePassword = true;
 let tempPassword = "Temp123!";
 let dentist2State = {
@@ -12,14 +108,137 @@ let dentist2State = {
   email: "dentist@dentalclinic.com",
   specialties: [],
 };
+/** @type {Record<number, Record<string, unknown>>} */
+let patientsState = {};
+/** @type {Array<Record<string, any>>} */
+let appointmentsState = [];
+let nextAppointmentId = 100;
 /** @type {Record<string, unknown> | null} */
 let lastDentistUpdate = null;
 /** @type {Record<string, unknown> | null} */
 let lastAppointmentUpdate = null;
 
+function createInitialPatients() {
+  return {
+    1: {
+      id: 1,
+      firstName: "Juan",
+      lastName: "Pérez",
+      email: "juan@example.com",
+      cardIdentity: 12345678,
+      admissionDate: "2026-01-10",
+      address: {
+        street: "Av. Corrientes",
+        number: 1234,
+        location: "CABA",
+        province: "Buenos Aires",
+      },
+    },
+    2: {
+      id: 2,
+      firstName: "Ana",
+      lastName: "López",
+      email: "ana@example.com",
+      cardIdentity: 87654321,
+      admissionDate: "2026-02-15",
+      address: {
+        street: "Av. Santa Fe",
+        number: 2450,
+        location: "CABA",
+        province: "Buenos Aires",
+      },
+    },
+    3: {
+      id: 3,
+      firstName: "Temp",
+      lastName: "Patient",
+      email: "temp@dentalclinic.com",
+      cardIdentity: 33445566,
+      admissionDate: "2026-03-01",
+      address: {
+        street: "Calle Falsa",
+        number: 123,
+        location: "CABA",
+        province: "Buenos Aires",
+      },
+    },
+    4: {
+      id: 4,
+      firstName: "Lucía",
+      lastName: "Demo",
+      email: "patient@dentalclinic.com",
+      cardIdentity: 40123456,
+      admissionDate: "2026-03-10",
+      address: {
+        street: "Av. Rivadavia",
+        number: 4520,
+        location: "CABA",
+        province: "Buenos Aires",
+      },
+    },
+  };
+}
+
+function createInitialAppointments() {
+  const today = getClinicNow().isoDate;
+  const nextDay = shiftWeekdays(today, 1);
+  const laterDay = shiftWeekdays(today, 5);
+  const pastDay1 = shiftWeekdays(today, -12);
+  const pastDay2 = shiftWeekdays(today, -28);
+
+  return [
+    {
+      id: 1,
+      patientId: 1,
+      dentistId: 2,
+      date: "2026-12-01",
+      time: "10:00",
+      description: "Control",
+      status: "SCHEDULED",
+    },
+    {
+      id: 11,
+      patientId: 4,
+      dentistId: 2,
+      date: nextDay,
+      time: "10:30",
+      description: "Control semestral",
+      status: "SCHEDULED",
+    },
+    {
+      id: 12,
+      patientId: 4,
+      dentistId: 1,
+      date: laterDay,
+      time: "16:00",
+      description: "Limpieza dental",
+      status: "SCHEDULED",
+    },
+    {
+      id: 13,
+      patientId: 4,
+      dentistId: 2,
+      date: pastDay1,
+      time: "09:30",
+      description: "Consulta de rutina",
+      status: "COMPLETED",
+    },
+    {
+      id: 14,
+      patientId: 4,
+      dentistId: 1,
+      date: pastDay2,
+      time: "14:00",
+      description: "Revisión",
+      status: "CANCELLED",
+    },
+  ];
+}
+
+// The temp-password user's state is deliberately left out: only
+// /api/__test/reset-temp restores it, so that specs running in parallel workers
+// cannot undo a password change in progress.
 function resetTestState() {
-  tempMustChangePassword = true;
-  tempPassword = "Temp123!";
   dentist2State = {
     id: 2,
     registrationNumber: "MAT-2002",
@@ -28,9 +247,14 @@ function resetTestState() {
     email: "dentist@dentalclinic.com",
     specialties: [],
   };
+  patientsState = createInitialPatients();
+  appointmentsState = createInitialAppointments();
+  nextAppointmentId = 100;
   lastDentistUpdate = null;
   lastAppointmentUpdate = null;
 }
+
+resetTestState();
 
 /** @param {string | undefined} authHeader */
 function resolveUserByAuthHeader(authHeader) {
@@ -53,13 +277,25 @@ function resolveUserByAuthHeader(authHeader) {
     };
   }
   if (authHeader === "Bearer mock-temp-token") {
+    const tempPatient = patientsState[3];
     return {
       id: 3,
-      firstName: "Temp",
-      lastName: "Patient",
+      firstName: String(tempPatient?.firstName ?? "Temp"),
+      lastName: String(tempPatient?.lastName ?? "Patient"),
       email: "temp@dentalclinic.com",
       role: "PATIENT",
       mustChangePassword: tempMustChangePassword,
+    };
+  }
+  if (authHeader === "Bearer mock-patient-token") {
+    const mockPatient = patientsState[4];
+    return {
+      id: 4,
+      firstName: String(mockPatient?.firstName ?? "Lucía"),
+      lastName: String(mockPatient?.lastName ?? "Demo"),
+      email: "patient@dentalclinic.com",
+      role: "PATIENT",
+      mustChangePassword: false,
     };
   }
   return null;
@@ -89,6 +325,7 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/__test/reset-temp") {
       tempMustChangePassword = true;
+      tempPassword = "Temp123!";
       res.writeHead(200);
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -143,10 +380,26 @@ const server = http.createServer((req, res) => {
               token: "mock-temp-token",
               role: "PATIENT",
               email: "temp@dentalclinic.com",
-              firstName: "Temp",
-              lastName: "Patient",
+              firstName: String(patientsState[3]?.firstName ?? "Temp"),
+              lastName: String(patientsState[3]?.lastName ?? "Patient"),
               id: 3,
               mustChangePassword: tempMustChangePassword,
+            }),
+          );
+        } else if (
+          payload.email === "patient@dentalclinic.com" &&
+          payload.password === "Patient123!"
+        ) {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              token: "mock-patient-token",
+              role: "PATIENT",
+              email: "patient@dentalclinic.com",
+              firstName: String(patientsState[4]?.firstName ?? "Lucía"),
+              lastName: String(patientsState[4]?.lastName ?? "Demo"),
+              id: 4,
+              mustChangePassword: false,
             }),
           );
         } else {
@@ -365,6 +618,254 @@ const server = http.createServer((req, res) => {
           },
         ]),
       );
+      return;
+    }
+
+    const patientIdMatch = /^\/api\/patients\/(\d+)$/.exec(url.pathname);
+    if (req.method === "GET" && patientIdMatch) {
+      const targetId = Number(patientIdMatch[1]);
+      if (
+        user &&
+        (user.role === "ADMIN" ||
+          user.role === "DENTIST" ||
+          (user.role === "PATIENT" && user.id === targetId))
+      ) {
+        const record = patientsState[targetId];
+        if (!record) {
+          res.writeHead(404);
+          res.end(JSON.stringify({ message: "Paciente no encontrado" }));
+          return;
+        }
+        res.writeHead(200);
+        res.end(JSON.stringify(record));
+        return;
+      }
+      res.writeHead(403);
+      res.end(JSON.stringify({ message: "Acceso denegado" }));
+      return;
+    }
+
+    if (req.method === "PUT" && patientIdMatch) {
+      const targetId = Number(patientIdMatch[1]);
+      if (
+        !user ||
+        !(
+          user.role === "ADMIN" ||
+          (user.role === "PATIENT" && user.id === targetId)
+        )
+      ) {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      const existing = patientsState[targetId];
+      if (!existing) {
+        res.writeHead(404);
+        res.end(JSON.stringify({ message: "Paciente no encontrado" }));
+        return;
+      }
+      try {
+        const payload = JSON.parse(body);
+        const updated = {
+          ...existing,
+          firstName: payload.firstName ?? existing.firstName,
+          lastName: payload.lastName ?? existing.lastName,
+          email:
+            user.role === "ADMIN"
+              ? (payload.email ?? existing.email)
+              : existing.email,
+          cardIdentity:
+            user.role === "ADMIN"
+              ? (payload.cardIdentity ?? existing.cardIdentity)
+              : existing.cardIdentity,
+          admissionDate: payload.admissionDate ?? existing.admissionDate,
+          address:
+            payload.address !== undefined ? payload.address : existing.address,
+        };
+        patientsState[targetId] = updated;
+        res.writeHead(200);
+        res.end(JSON.stringify(updated));
+      } catch {
+        res.writeHead(400);
+        res.end(JSON.stringify({ message: "Bad Request" }));
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/appointments") {
+      if (!user) {
+        res.writeHead(401);
+        res.end(JSON.stringify({ message: "Token inválido" }));
+        return;
+      }
+      const scoped = appointmentsState.filter((appt) => {
+        if (user.role === "ADMIN") return true;
+        if (user.role === "DENTIST") return appt.dentistId === user.id;
+        return appt.patientId === user.id;
+      });
+      res.writeHead(200);
+      res.end(JSON.stringify(scoped));
+      return;
+    }
+
+    if (
+      req.method === "GET" &&
+      url.pathname === "/api/appointments/availability"
+    ) {
+      const dentistId = Number(url.searchParams.get("dentistId"));
+      const date = (url.searchParams.get("date") || "").trim();
+      if (
+        !Number.isInteger(dentistId) ||
+        dentistId <= 0 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      ) {
+        res.writeHead(400);
+        res.end(
+          JSON.stringify({
+            message: "Seleccioná un odontólogo y una fecha válida.",
+          }),
+        );
+        return;
+      }
+      if (isWeekendIso(date)) {
+        res.writeHead(200);
+        res.end(JSON.stringify([]));
+        return;
+      }
+      const clinicNow = getClinicNow();
+      const firstMin = 8 * 60;
+      const lastMin = 17 * 60 + 30;
+      const busy = appointmentsState.filter((appt) => {
+        if (appt.date !== date) return false;
+        if (appt.status === "CANCELLED" || appt.status === "CANCELED") {
+          return false;
+        }
+        return (
+          appt.dentistId === dentistId ||
+          (user?.role === "PATIENT" && appt.patientId === user.id)
+        );
+      });
+      const freeSlots = [];
+      for (let m = firstMin; m <= lastMin; m += 30) {
+        if (date === clinicNow.isoDate && m <= clinicNow.minutesOfDay) {
+          continue;
+        }
+        if (date < clinicNow.isoDate) {
+          continue;
+        }
+        const overlaps = busy.some((appt) => {
+          const apptMin = toMinutes(appt.time);
+          return !Number.isNaN(apptMin) && Math.abs(m - apptMin) < 30;
+        });
+        if (!overlaps) {
+          freeSlots.push(toHHMM(m));
+        }
+      }
+      res.writeHead(200);
+      res.end(JSON.stringify(freeSlots));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/appointments") {
+      try {
+        const payload = JSON.parse(body);
+        const targetPatientId =
+          user?.role === "PATIENT" ? user.id : Number(payload.patientId);
+        const targetDentistId = Number(payload.dentistId);
+        const date = String(payload.date || "").trim();
+        const time = String(payload.time || "").trim();
+        const slotMin = toMinutes(time);
+        if (
+          !targetPatientId ||
+          !targetDentistId ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          Number.isNaN(slotMin)
+        ) {
+          res.writeHead(400);
+          res.end(
+            JSON.stringify({ message: "Datos inválidos para crear el turno." }),
+          );
+          return;
+        }
+        const hasConflict = appointmentsState.some((appt) => {
+          if (appt.date !== date) return false;
+          if (appt.status === "CANCELLED" || appt.status === "CANCELED") {
+            return false;
+          }
+          if (
+            appt.dentistId !== targetDentistId &&
+            appt.patientId !== targetPatientId
+          ) {
+            return false;
+          }
+          const apptMin = toMinutes(appt.time);
+          return !Number.isNaN(apptMin) && Math.abs(slotMin - apptMin) < 30;
+        });
+        if (hasConflict) {
+          res.writeHead(409);
+          res.end(
+            JSON.stringify({
+              message: "Ya existe un turno que se superpone con ese horario.",
+            }),
+          );
+          return;
+        }
+        const created = {
+          id: nextAppointmentId++,
+          patientId: targetPatientId,
+          dentistId: targetDentistId,
+          date,
+          time,
+          description:
+            typeof payload.description === "string" ? payload.description : "",
+          status: "SCHEDULED",
+        };
+        appointmentsState.push(created);
+        res.writeHead(201);
+        res.end(JSON.stringify(created));
+      } catch {
+        res.writeHead(400);
+        res.end(JSON.stringify({ message: "Bad Request" }));
+      }
+      return;
+    }
+
+    const cancelMatch = /^\/api\/appointments\/(\d+)\/cancel$/.exec(
+      url.pathname,
+    );
+    if (req.method === "PATCH" && cancelMatch) {
+      const targetId = Number(cancelMatch[1]);
+      if (!user || user.role !== "PATIENT") {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      const appt = appointmentsState.find((item) => item.id === targetId);
+      if (!appt) {
+        res.writeHead(404);
+        res.end(JSON.stringify({ message: "Turno no encontrado" }));
+        return;
+      }
+      if (appt.patientId !== user.id) {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "No podés cancelar este turno." }));
+        return;
+      }
+      if (
+        appt.status !== "SCHEDULED" ||
+        !isFutureAppointment(appt.date, appt.time)
+      ) {
+        res.writeHead(409);
+        res.end(
+          JSON.stringify({
+            message: "Solo se pueden cancelar turnos programados y futuros.",
+          }),
+        );
+        return;
+      }
+      appt.status = "CANCELLED";
+      res.writeHead(200);
+      res.end(JSON.stringify(appt));
       return;
     }
 

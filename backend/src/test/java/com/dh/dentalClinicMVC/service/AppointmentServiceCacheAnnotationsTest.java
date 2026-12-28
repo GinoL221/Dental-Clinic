@@ -32,6 +32,12 @@ class AppointmentServiceCacheAnnotationsTest {
   }
 
   @Test
+  void shouldEvictDashboardSnapshotCacheOnCancelOwnMethod() throws NoSuchMethodException {
+    assertEvictsDashboardSnapshotCache(
+        AppointmentServiceImpl.class.getMethod("cancelOwn", String.class, Long.class));
+  }
+
+  @Test
   void shouldEvictDashboardSnapshotCacheOnSaveMethod() throws NoSuchMethodException {
     assertEvictsDashboardSnapshotCache(
         AppointmentServiceImpl.class.getMethod("save", AppointmentDTO.class));

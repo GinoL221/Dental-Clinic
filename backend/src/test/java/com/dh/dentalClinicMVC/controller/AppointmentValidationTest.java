@@ -5,10 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentRequestDTO;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.support.WithMockAppUser;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,8 +71,9 @@ public class AppointmentValidationTest {
     int patientId = objectMapper.readTree(patientResponse).get("id").asInt();
 
     // Fecha anterior
-    String date = LocalDate.now().minusDays(1).toString();
-    String time = LocalTime.now().plusHours(1).withSecond(0).withNano(0).toString();
+    LocalDateTime clinicNow = LocalDateTime.now(ClinicClock.ZONE);
+    String date = clinicNow.toLocalDate().minusDays(1).toString();
+    String time = clinicNow.toLocalTime().plusHours(1).withSecond(0).withNano(0).toString();
 
     AppointmentRequestDTO appointmentRequest =
         new AppointmentRequestDTO(
@@ -129,9 +132,10 @@ public class AppointmentValidationTest {
     int patientId = objectMapper.readTree(patientResponse).get("id").asInt();
 
     // Fecha hoy y hora pasada
-    LocalDate today = LocalDate.now();
+    LocalDateTime clinicNow = LocalDateTime.now(ClinicClock.ZONE);
+    LocalDate today = clinicNow.toLocalDate();
     String date = today.toString();
-    LocalTime now = LocalTime.now();
+    LocalTime now = clinicNow.toLocalTime();
     LocalTime pastTime =
         now.getHour() >= 1
             ? now.minusHours(1).withSecond(0).withNano(0)
@@ -151,12 +155,12 @@ public class AppointmentValidationTest {
         today.getDayOfWeek() == java.time.DayOfWeek.SATURDAY
             || today.getDayOfWeek() == java.time.DayOfWeek.SUNDAY;
     boolean isWithinBusinessHours =
-        !pastTime.isBefore(LocalTime.of(8, 0)) && !pastTime.isAfter(LocalTime.of(18, 0));
+        !pastTime.isBefore(LocalTime.of(8, 0)) && !pastTime.isAfter(LocalTime.of(17, 30));
     String expectedMessage;
     if (isWeekend) {
       expectedMessage = "Solo se pueden programar citas de lunes a viernes";
     } else if (!isWithinBusinessHours) {
-      expectedMessage = "La hora debe estar entre 08:00 y 18:00";
+      expectedMessage = "La hora debe estar entre 08:00 y 17:30";
     } else {
       expectedMessage = "La hora seleccionada ya pasó";
     }
@@ -345,20 +349,20 @@ public class AppointmentValidationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(app0759)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 18:00"));
+        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
 
-    // Probar 18:01 -> 400
-    AppointmentRequestDTO app1801 =
+    // Probar 17:31 -> 400
+    AppointmentRequestDTO app1731 =
         new AppointmentRequestDTO(
-            (long) dentistId, (long) patientId, dateStr, "18:01", "Outside working hours 18:01");
+            (long) dentistId, (long) patientId, dateStr, "17:31", "Outside working hours 17:31");
     mockMvc
         .perform(
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1801)))
+                .content(objectMapper.writeValueAsString(app1731)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 18:00"));
+        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
   }
 
   @Test
@@ -422,20 +426,20 @@ public class AppointmentValidationTest {
                 .content(objectMapper.writeValueAsString(app0800)))
         .andExpect(status().isCreated());
 
-    // Probar 18:00 -> 201
-    AppointmentRequestDTO app1800 =
+    // Probar 17:30 -> 201
+    AppointmentRequestDTO app1730 =
         new AppointmentRequestDTO(
             (long) dentistId,
             (long) patientId,
             dateStr,
-            "18:00",
-            "Upper boundary working hours 18:00");
+            "17:30",
+            "Upper boundary working hours 17:30");
     mockMvc
         .perform(
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1800)))
+                .content(objectMapper.writeValueAsString(app1730)))
         .andExpect(status().isCreated());
   }
 

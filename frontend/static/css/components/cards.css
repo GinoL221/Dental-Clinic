@@ -1,24 +1,26 @@
 /* ================================================================
-   Dental Clinic — Card / Panel Styles
+   Dental Clinic — Card / Panel Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (original lines 331-341)
-   Section: CONTENEDORES Y TARJETAS
-   Contains: .content-card base style
+   Solid white surfaces, 20px radius, hairline border, no default
+   blurry shadows.
    ================================================================ */
 
-/* === FROM style.css: LÍNEAS 331-341 — CONTENEDORES Y TARJETAS === */
-
 .content-card {
-  background-color: var(--color-blanco);
-  border-radius: 10px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  padding: 2rem;
-  margin-bottom: 2rem;
+  background-color: var(--white);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--e-0);
+  padding: var(--s-6);
+  margin-bottom: var(--s-6);
 }
 
-/* EmptyState icon (audit I1: moved from inline style on EmptyState.svelte,
-   the shared empty-state component used by the three list views and the
-   dashboard). Size was inline font-size: 3rem. */
 .empty-state-icon {
   font-size: 3rem;
+}
+
+.empty-state-art {
+  width: 7rem;
+  height: auto;
+  display: block;
+  margin: 0 auto var(--s-3);
 }

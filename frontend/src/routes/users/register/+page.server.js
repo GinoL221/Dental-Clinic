@@ -2,6 +2,7 @@ import { redirect } from "@sveltejs/kit";
 import { apiFetch } from "../../../lib/api.js";
 import { getBffAuthHeaders } from "../../../lib/bffHeaders.js";
 import { resolveMutationError } from "../../../lib/serverErrors.js";
+import { sanitizeRedirectTarget } from "../../../lib/validation/redirectTo.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -13,8 +14,12 @@ export async function load({ locals }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-  default: async ({ request, getClientAddress }) => {
+  default: async ({ request, url, getClientAddress }) => {
     const data = await request.formData();
+    const rawRedirect = String(
+      data.get("redirectTo") || url?.searchParams?.get("redirectTo") || "",
+    );
+    const safeRedirect = sanitizeRedirectTarget(rawRedirect);
     const firstName = data.get("firstName");
     const lastName = data.get("lastName");
     const email = data.get("email");
@@ -80,7 +85,10 @@ export const actions = {
         body: JSON.stringify(userData),
       });
 
-      throw redirect(303, "/login?registered=true");
+      const loginTarget = safeRedirect
+        ? `/login?registered=true&redirectTo=${encodeURIComponent(safeRedirect)}`
+        : "/login?registered=true";
+      throw redirect(303, loginTarget);
     } catch (error) {
       const err = /** @type {any} */ (error);
       if (err.status === 303 || err.status === 302 || err.status === 307) {

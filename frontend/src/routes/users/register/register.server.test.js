@@ -255,5 +255,71 @@ describe("Register Route Server Actions & Loader", () => {
         },
       });
     });
+
+    it("should propagate safe redirectTo from form data to /login?registered=true&redirectTo=...", async () => {
+      const formData = new URLSearchParams();
+      formData.append("firstName", "Jane");
+      formData.append("lastName", "Doe");
+      formData.append("email", "jane@email.com");
+      formData.append("password", "Jane123!");
+      formData.append("confirmPassword", "Jane123!");
+      formData.append(
+        "redirectTo",
+        "/appointments/new?dentistId=5&date=2026-12-28",
+      );
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+
+      await expect(
+        actions.default(/** @type {any} */ ({ request })),
+      ).rejects.toMatchObject({
+        status: 303,
+        location:
+          "/login?registered=true&redirectTo=%2Fappointments%2Fnew%3FdentistId%3D5%26date%3D2026-12-28",
+      });
+    });
+
+    it("should propagate safe redirectTo from url searchParams when hidden field is empty", async () => {
+      const formData = new URLSearchParams();
+      formData.append("firstName", "Jane");
+      formData.append("lastName", "Doe");
+      formData.append("email", "jane@email.com");
+      formData.append("password", "Jane123!");
+      formData.append("confirmPassword", "Jane123!");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      const url = new URL(
+        "http://localhost/users/register?redirectTo=%2Fappointments",
+      );
+      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+
+      await expect(
+        actions.default(/** @type {any} */ ({ request, url })),
+      ).rejects.toMatchObject({
+        status: 303,
+        location: "/login?registered=true&redirectTo=%2Fappointments",
+      });
+    });
+
+    it("should ignore unsafe external redirectTo on registration success", async () => {
+      const formData = new URLSearchParams();
+      formData.append("firstName", "Jane");
+      formData.append("lastName", "Doe");
+      formData.append("email", "jane@email.com");
+      formData.append("password", "Jane123!");
+      formData.append("confirmPassword", "Jane123!");
+      formData.append("redirectTo", "https://evil.example/phish");
+
+      const request = { formData: vi.fn().mockResolvedValue(formData) };
+      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+
+      await expect(
+        actions.default(/** @type {any} */ ({ request })),
+      ).rejects.toMatchObject({
+        status: 303,
+        location: "/login?registered=true",
+      });
+    });
   });
 });

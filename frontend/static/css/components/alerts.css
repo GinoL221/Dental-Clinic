@@ -1,25 +1,141 @@
 /* ================================================================
-   Dental Clinic — Alert / Flash Message Styles
+   Dental Clinic — Minimalist 3-Tier Alert Styles
    ================================================================
-   Extracted from: frontend/public/css/style.css (original lines 1498-1516)
-   Section: ALERTAS
-   Contains: .alert base, .alert-success, .alert-danger
+   Tier 1 (info / success): solid white surface, 1px --line border,
+     semantic icon color (--blue-dark / --ok), --ink copy.
+   Tier 2 (warning): solid white surface, 2px --warn-line border,
+     --warn-accent circular icon seal, --warn title, --ink copy.
+   Tier 3 (danger): solid --danger surface, --white copy and icon,
+     high-contrast white pill action button.
    ================================================================ */
 
-/* === FROM style.css: LÍNEAS 1498-1516 — ALERTAS === */
-
 .alert {
-  border-radius: 8px;
-  border: none;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --bs-alert-bg: var(--white);
+  --bs-alert-color: var(--ink);
+  --bs-alert-border-color: var(--line);
+  background-color: var(--white);
+  color: var(--ink);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-2);
+  padding: var(--s-4) var(--s-5);
+  box-shadow: var(--e-0);
+}
+
+.alert-msg {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  flex: 1 1 16rem;
+}
+
+.alert-body {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.alert-title {
+  font-size: var(--fs-2);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.alert-text {
+  font-size: var(--fs-2);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+.alert-info {
+  background-color: var(--white);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.alert-info i,
+.alert-info .bi {
+  color: var(--blue-dark);
 }
 
 .alert-success {
-  background-color: var(--color-secundario);
-  color: var(--color-exito-texto);
+  background-color: var(--white);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.alert-success i,
+.alert-success .bi {
+  color: var(--ok);
+}
+
+.alert-warning {
+  background-color: var(--white);
+  color: var(--ink);
+  border: var(--b-2) solid var(--warn-line);
+}
+
+.alert-warning .bi,
+.alert-warning i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: var(--warn-accent);
+  color: var(--ink);
+  font-size: 1rem;
+  vertical-align: middle;
+  flex: none;
+}
+
+.alert-warning .alert-title {
+  color: var(--warn);
+}
+
+.alert-warning .alert-text {
+  color: var(--ink);
 }
 
 .alert-danger {
-  background-color: var(--color-peligro-fondo);
-  color: var(--color-peligro-texto);
+  --focus: var(--white);
+  background-color: var(--danger);
+  color: var(--white);
+  border: var(--b-2) solid var(--danger);
+}
+
+.alert-danger .alert-title,
+.alert-danger .alert-text,
+.alert-danger i,
+.alert-danger .bi,
+.alert-danger .form-field-errors {
+  color: var(--white);
+}
+
+.alert-danger .btn {
+  background-color: var(--white);
+  border-color: var(--white);
+  color: var(--danger-dark);
+}
+
+.alert-danger .btn:hover {
+  background-color: var(--danger-pale);
+  border-color: var(--danger-pale);
+  color: var(--danger-dark);
+}
+
+.alert .btn-close {
+  min-width: var(--h-control);
+  min-height: var(--h-control);
+  padding: 0;
+  background-size: 0.85rem;
+}
+
+.alert-danger .btn-close {
+  filter: brightness(0) invert(1);
+}
+
+.alert:focus-visible {
+  outline: var(--b-3) solid var(--focus, var(--ink));
+  outline-offset: 2px;
 }

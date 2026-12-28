@@ -1,17 +1,10 @@
 /* ================================================================
-   Dental Clinic — Authentication Page Styles
+   Dental Clinic — Authentication & FormCard Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (lines 944-1133)
-   Section: PÁGINAS DE AUTENTICACIÓN
-   Contains: .auth-container, .auth-card, .auth-*, .form-label,
-             .auth-form, .auth-input, .auth-btn-secondary
+   Solid white cards with crisp 1px --line borders, 12px rectangular
+   inputs, :is(:user-invalid, .is-invalid) post-interaction feedback,
+   and high-contrast ink typography (WCAG AA/AAA).
    ================================================================ */
-
-/* === FROM style.css: LÍNEAS 944-1133 — PÁGINAS DE AUTENTICACIÓN === */
-
-/* ================================
-   PÁGINAS DE AUTENTICACIÓN
-   ================================ */
 
 .auth-container {
   display: flex;
@@ -19,294 +12,285 @@
   align-items: center;
   min-height: calc(100vh - 140px);
   margin: 0;
-  padding: 2rem;
+  padding: var(--s-6);
 }
 
 .auth-card {
-  background: var(--color-blanco);
-  border: 1px solid var(--color-borde-suave);
-  border-radius: 20px;
-  box-shadow: var(--shadow-elevated);
-  padding: 3rem;
+  background-color: var(--white);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--e-0);
+  padding: var(--s-7);
   width: 100%;
-  max-width: 500px;
+  max-width: 31.25rem;
   min-width: 0;
   position: relative;
   overflow: hidden;
-  margin: 2rem auto;
+  margin: var(--s-6) auto;
 }
 
 .auth-header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: var(--s-6);
 }
 
 .auth-title {
-  color: var(--color-texto);
-  font-weight: 700;
-  font-size: 2rem;
-  margin-bottom: 0.5rem;
+  color: var(--ink);
+  font-weight: 900;
+  font-size: var(--fs-6);
+  margin-bottom: var(--s-2);
 }
 
 .auth-title-rule {
   height: 3px;
-  width: 64px;
-  border-radius: 3px;
-  margin: 0.65rem auto 0.75rem;
-  background: linear-gradient(
-    90deg,
-    var(--color-primario) 0%,
-    var(--color-secundario) 100%
-  );
+  width: 4rem;
+  border-radius: var(--r-pill);
+  margin: var(--s-3) auto;
+  background-color: var(--blue);
 }
 
 .auth-subtitle {
-  color: var(--color-texto-muted);
-  font-size: 1rem;
+  color: var(--ink-2);
+  font-size: var(--fs-2);
   margin-bottom: 0;
 }
 
 .auth-form {
-  margin-top: 2rem;
+  margin-top: var(--s-5);
 }
 
 .auth-input {
-  border: 2px solid var(--color-borde-control);
-  border-radius: 10px;
-  padding: 0.875rem 1rem;
-  font-size: 1rem;
+  border: var(--b-2) solid var(--control-line);
+  border-radius: var(--r-2);
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--fs-2);
+  color: var(--ink);
+  background-color: var(--white);
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-  background-color: var(--color-fondo-input);
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.auth-input:hover:not(:disabled) {
+  border-color: var(--ink);
+  background-color: var(--white);
 }
 
 .auth-input:focus {
-  border-color: var(--color-primario-dark);
-  box-shadow: var(--ring-focus);
-  background-color: var(--color-blanco);
-}
-
-.auth-input:hover {
-  border-color: var(--color-primario-dark);
-  background-color: var(--color-blanco);
+  border-color: var(--ink);
+  box-shadow: none;
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+  background-color: var(--white);
 }
 
 .auth-input:is(:user-invalid, .is-invalid) {
-  border-color: var(--color-peligro);
-  background-color: var(--color-peligro-suave);
+  border-color: var(--danger);
+  border-width: var(--b-3);
+  background-color: var(--white);
 }
 
 .auth-input:is(:user-invalid, .is-invalid):focus {
-  border-color: var(--color-peligro);
-  box-shadow: var(--ring-danger);
+  border-color: var(--danger);
+  outline: var(--b-3) solid var(--danger);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .auth-input:disabled {
-  background-color: var(--color-fondo-claro);
-  color: var(--color-texto-muted);
-  border-color: var(--color-borde-suave);
+  background-color: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--line);
   cursor: not-allowed;
 }
 
 .auth-input:disabled:hover {
-  border-color: var(--color-borde-suave);
-  background-color: var(--color-fondo-claro);
+  border-color: var(--line);
+  background-color: var(--disabled-bg);
 }
 
 .form-label {
-  font-weight: 600;
-  color: var(--color-primario-dark);
-  margin-bottom: 0.5rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: var(--s-2);
 }
-
-/* Botones de autenticación consolidados en components/buttons.css */
 
 .auth-footer {
   text-align: center;
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--color-borde-suave);
+  margin-top: var(--s-5);
+  padding-top: var(--s-5);
+  border-top: var(--b-1) solid var(--line);
 }
 
 .auth-footer p {
   margin: 0;
-  color: var(--color-texto-muted);
+  color: var(--ink-2);
 }
 
 .auth-link {
-  color: var(--color-primario-dark);
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 0.3s ease;
+  color: var(--blue-dark);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+  font-weight: 700;
+  transition: color 0.15s ease;
 }
 
 .auth-link:hover {
-  color: var(--color-primario-dark);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--ink);
+  text-decoration-thickness: 3px;
 }
 
-/* Estilos específicos para formularios de citas */
 .auth-form .d-flex .btn {
-  min-height: 50px;
-  display: flex;
+  min-height: var(--h-control);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .auth-form .d-flex .btn i {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
-/* Mejoras para selectores y campos de fecha/hora */
 .auth-form select.auth-input,
 .auth-form input[type="date"].auth-input,
 .auth-form input[type="time"].auth-input,
 .auth-form textarea.auth-input {
+  border-radius: var(--r-2);
   transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    transform 0.3s ease;
-  border-radius: 8px;
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .auth-form select.auth-input:focus,
 .auth-form input[type="date"].auth-input:focus,
 .auth-form input[type="time"].auth-input:focus,
 .auth-form textarea.auth-input:focus {
-  box-shadow: var(--ring-focus);
-  border-color: var(--color-primario-dark);
+  border-color: var(--ink);
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
-/* ================================================================
-   Register page redesign — scoped to .auth-card--wide / .register-form
-   so the login page's shared .auth-card / .auth-form rendering is
-   untouched (see register-page-redesign design.md).
-   ================================================================ */
-
+/* Wide form cards (register, patients/dentists/appointments forms) */
 .auth-card--wide {
-  max-width: 700px;
+  max-width: 43.75rem;
 }
 
 .auth-section-heading {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--color-texto);
-  border-bottom: 1px solid var(--color-borde-suave);
-  padding-bottom: 0.5rem;
+  font-size: var(--fs-4);
+  font-weight: 900;
+  color: var(--ink);
+  border-bottom: var(--b-1) solid var(--line);
+  padding-bottom: var(--s-2);
   margin-bottom: 0;
 }
 
 .auth-help-text {
-  margin-top: 0.35rem;
-  font-size: 0.85rem;
-  color: var(--color-texto-muted);
+  margin-top: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--ink-2);
 }
 
 .auth-required-legend {
-  margin: 0 0 1.25rem;
-  font-size: 0.875rem;
-  color: var(--color-texto-muted);
+  margin: 0 0 var(--s-5);
+  font-size: var(--fs-1);
+  color: var(--ink-2);
 }
 
 .auth-info-summary {
-  border: 1px solid var(--color-borde-suave);
-  border-radius: 10px;
-  background-color: var(--color-fondo-input);
-  padding: 0.875rem 1rem;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
-  color: var(--color-texto);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-2);
+  background-color: var(--sky-pale);
+  padding: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+  font-size: var(--fs-2);
+  color: var(--ink);
 }
 
 .auth-info-label {
   display: block;
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: var(--color-primario-dark);
-  margin-bottom: 0.25rem;
+  font-weight: 700;
+  font-size: var(--fs-1);
+  color: var(--ink-2);
+  margin-bottom: var(--s-1);
 }
 
 .auth-actions {
   display: flex;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+  margin-bottom: var(--s-2);
 }
 
 .auth-actions .btn {
   flex: 1 1 0%;
-  min-height: 44px;
+  min-height: var(--h-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .auth-section-divider {
-  margin-top: 1.75rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--color-borde-suave);
+  margin-top: var(--s-6);
+  padding-top: var(--s-5);
+  border-top: var(--b-1) solid var(--line);
 }
 
 .auth-specialty-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--s-4);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: var(--s-2);
 }
 
 .auth-specialty-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  background-color: var(--color-primario-dark);
-  color: var(--color-blanco);
-  padding: 0.4rem 0.85rem;
-  border-radius: 50px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  gap: var(--s-2);
+  background-color: var(--ink);
+  color: var(--white);
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-1);
+  font-weight: 700;
 }
 
 .auth-specialty-chip--removable {
-  padding: 0.25rem 0.35rem 0.25rem 0.85rem;
+  padding: var(--s-1) var(--s-2) var(--s-1) var(--s-4);
 }
 
 .auth-specialty-remove {
   display: inline-grid;
   place-items: center;
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-  color: var(--color-blanco);
+  background-color: var(--blue-dark);
+  color: var(--white);
   font-size: 0.78rem;
   line-height: 1;
   cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    transform 0.2s ease;
+  transition: background-color 0.15s ease;
 }
 
 .auth-specialty-remove:hover:not(:disabled) {
-  background-color: var(--color-peligro-hover);
-  transform: scale(1.06);
+  background-color: var(--danger);
 }
 
 .auth-specialty-remove:focus-visible {
-  outline: 2px solid var(--color-blanco);
+  outline: var(--b-2) solid var(--white);
   outline-offset: 1px;
 }
 
 .auth-specialty-remove:disabled {
-  opacity: 0.6;
+  background-color: var(--disabled-bg);
+  color: var(--disabled-ink);
   cursor: not-allowed;
 }
 
@@ -314,50 +298,54 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.65rem;
-  margin-bottom: 1rem;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
 }
 
 .auth-specialty-assign-field {
-  flex: 1 1 220px;
+  flex: 1 1 13.75rem;
 }
 
 .auth-disclosure-panel {
-  margin-top: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--color-borde-suave);
-  border-radius: 10px;
-  background-color: var(--color-fondo-input);
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-2);
+  background-color: var(--sky-pale);
 }
 
 .field-error {
-  color: var(--color-peligro-hover);
-  font-size: 0.85rem;
-  margin-top: 0.35rem;
+  color: var(--danger-dark);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  margin-top: var(--s-2);
   margin-bottom: 0;
 }
 
-.privacy-notice {
+.privacy-notice:not(.alert) {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  background-color: var(--color-acento);
-  border: 1px solid var(--border-tint-active);
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
-  margin-top: 1.5rem;
-  color: var(--color-acento-texto);
+  gap: var(--s-3);
+  background-color: var(--sky-pale);
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-2);
+  padding: var(--s-3) var(--s-4);
+  margin-top: var(--s-5);
+  color: var(--ink);
+  text-align: left;
 }
 
 .privacy-notice.auth-notice {
   margin-top: 0;
 }
 
-.privacy-notice i {
-  color: var(--color-primario-dark);
-  font-size: 1.1rem;
+.privacy-notice:not(.alert) i {
+  color: var(--blue-dark);
+  font-size: 1.15rem;
+  flex: none;
 }
 
 .privacy-notice small {
-  color: inherit;
+  color: var(--ink-2);
+  font-size: var(--fs-1);
 }

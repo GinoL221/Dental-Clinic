@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import { tick } from "svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import PasswordField from "#lib/components/PasswordField.svelte";
@@ -7,8 +8,22 @@
     validateRegisterField,
     validateRegisterForm,
   } from "#lib/validation/registerForm.js";
+  import { sanitizeRedirectTarget } from "#lib/validation/redirectTo.js";
 
   export let form;
+
+  /** @param {string | null} raw */
+  function getSafeRedirect(raw) {
+    return sanitizeRedirectTarget(raw) || "";
+  }
+
+  /** @param {string | null} raw */
+  function getLoginHref(raw) {
+    const safeRedirect = getSafeRedirect(raw);
+    return safeRedirect
+      ? `/login?redirectTo=${encodeURIComponent(safeRedirect)}`
+      : "/login";
+  }
 
   const FIELD_ORDER = [
     "firstName",
@@ -138,6 +153,11 @@
     use:enhance={handleSubmit}
   >
     <input type="hidden" id="role" name="role" value="PATIENT" />
+    <input
+      type="hidden"
+      name="redirectTo"
+      value={getSafeRedirect(page.url.searchParams.get("redirectTo"))}
+    />
 
     <p class="auth-required-legend">
       Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
@@ -401,6 +421,7 @@
         label="Confirmar Contraseña"
         placeholder="Repití tu contraseña"
         autocomplete="new-password"
+        enterkeyhint="done"
         required
         wrapperClass="col-md-6"
         bind:value={values.confirmPassword}
@@ -430,7 +451,10 @@
   <div slot="footer">
     <p>
       ¿Ya tenés una cuenta?
-      <a href="/login" class="auth-link">Iniciá sesión aquí</a>
+      <a
+        href={getLoginHref(page.url.searchParams.get("redirectTo"))}
+        class="auth-link">Iniciá sesión aquí</a
+      >
     </p>
     <div class="privacy-notice">
       <i class="bi bi-shield-check" aria-hidden="true"></i>

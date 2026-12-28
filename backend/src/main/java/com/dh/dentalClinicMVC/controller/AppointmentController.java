@@ -21,10 +21,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,7 @@ public class AppointmentController {
 
   private static final Logger log = LoggerFactory.getLogger(AppointmentController.class);
   private static final int MAX_PAGE_SIZE = 100;
+  private static final Pattern ISO_DAY_SHAPE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
   private final IAppointmentService appointmentService;
   private final IDentistService dentistService;
@@ -65,7 +68,7 @@ public class AppointmentController {
   @Operation(summary = "Registra un nuevo turno")
   @ApiResponse(
       responseCode = "409",
-      description = "El odontólogo ya tiene un turno en esa fecha y hora",
+      description = "Horario superpuesto para el odontólogo o el paciente",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -84,6 +87,42 @@ public class AppointmentController {
     AppointmentDTO mapped = AppointmentRequestMapper.toServiceDTO(dto, null);
     AppointmentDTO saved = appointmentService.save(mapped);
     return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+  }
+
+  // Este endpoint consulta los inicios libres para el paciente autenticado
+  @Operation(
+      summary = "Inicios libres de un odontólogo en una fecha para el paciente autenticado",
+      description =
+          "Lista ordenada de horarios HH:mm. Es informativa: la reserva vuelve a validar el turno.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "Odontólogo no encontrado",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @GetMapping("/availability")
+  @PreAuthorize("hasRole('PATIENT')")
+  public ResponseEntity<List<String>> availability(
+      @RequestParam(required = false) @Nullable Long dentistId,
+      @RequestParam(required = false) @Nullable String date,
+      Authentication auth)
+      throws ResourceNotFoundException {
+    if (dentistId == null || date == null) {
+      throw new IllegalArgumentException("Los parámetros 'dentistId' y 'date' son obligatorios");
+    }
+    // ISO parsing checks the calendar but also takes signed years beyond four digits.
+    if (!ISO_DAY_SHAPE.matcher(date).matches()) {
+      throw new IllegalArgumentException("Fecha inválida: " + date);
+    }
+    LocalDate day;
+    try {
+      day = LocalDate.parse(date);
+    } catch (DateTimeParseException e) {
+      throw new IllegalArgumentException("Fecha inválida: " + date);
+    }
+    return ResponseEntity.ok(
+        appointmentService.findAvailableStarts(auth.getName(), dentistId, day));
   }
 
   // Este endpoint busca un turno por ID
@@ -133,7 +172,7 @@ public class AppointmentController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(
       responseCode = "409",
-      description = "Conflicto de horario del odontólogo",
+      description = "Horario superpuesto para el odontólogo o el paciente",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -259,6 +298,28 @@ public class AppointmentController {
     return ResponseEntity.ok(
         appointmentService.searchAppointments(
             scopedPatient, scopedDentist, status, fromDate, toDate, pageable));
+  }
+
+  @Operation(summary = "Cancela un turno propio futuro del paciente autenticado")
+  @ApiResponse(
+      responseCode = "404",
+      description = "Turno no encontrado",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "Solo se pueden cancelar turnos programados y futuros",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @PatchMapping("/{id}/cancel")
+  @PreAuthorize("hasRole('PATIENT')")
+  public ResponseEntity<AppointmentDTO> cancelOwn(@PathVariable Long id, Authentication auth)
+      throws ResourceNotFoundException {
+    return ResponseEntity.ok(appointmentService.cancelOwn(auth.getName(), id));
   }
 
   @Operation(summary = "Cambia el estado de un turno")

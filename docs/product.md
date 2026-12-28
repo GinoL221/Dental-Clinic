@@ -29,7 +29,7 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 
 - **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
 - **Modo demo aislado (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
-- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V5`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, y restricción única de colisión de turnos activos por odontólogo, fecha y hora.
+- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V5`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de 30 minutos por odontólogo y paciente.
 - **Resiliencia BFF y calidad verificable:** timeouts acotados (`apiFetch`), degradación recuperable `503` sin destruir cookies válidas ante caídas del backend (`hooks.server.js` + `sessionGuard.js`), suites automatizadas en backend (JUnit 5 + MockMvc + Error Prone/NullAway + Checkstyle + JaCoCo), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
 ## 2. Alcance
@@ -66,10 +66,12 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Odontólogos: crear/borrar     | Sí      | —                                       | —                                    |
 | Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
+| Turnos: horarios libres   | —       | —                                       | Sí (para sí mismo)                   |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
 | Turnos: crear             | Sí      | Sí                                      | Sí (se fuerza su propio `patientId`) |
 | Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    |
 | Turnos: cambiar estado    | Sí      | Solo los suyos                          | —                                    |
+| Turnos: cancelar propio   | —       | —                                       | Sí (solo propios, programados y futuros) |
 | Turnos: borrar            | Sí      | —                                       | —                                    |
 | Especialidades: leer      | Sí      | Sí                                      | —                                    |
 | Especialidades: escribir  | Sí      | —                                       | —                                    |
@@ -114,13 +116,22 @@ Una transición inválida lanza `InvalidStatusTransitionException` (`Appointment
 
 ### Reglas de agenda
 
-(`AppointmentScheduleValidator.java:16-55`)
+(`AppointmentScheduleValidator.java`, `AppointmentScheduleGuard.java`)
 
 - Fecha `yyyy-MM-dd`, hora `HH:mm`.
 - No se admiten fechas pasadas; el mismo día, tampoco horas anteriores a la actual.
+- «Hoy» y «ahora» se toman de la hora de Buenos Aires (`America/Argentina/Buenos_Aires`, `ClinicClock.java`), aunque el servidor esté en otra zona, tanto al crear y editar turnos como al consultar horarios libres. Las fechas y horas guardadas ya son hora local de la clínica y no se convierten. La agenda del frontend usa la misma zona (`clinicClock.js`). El dashboard y los datos demo mantienen su propia referencia de «hoy».
 - Solo lunes a viernes.
-- Franja entre `08:00` y `18:00`.
-- Colisión: si el odontólogo ya tiene un turno no cancelado en esa fecha y hora, error «El odontólogo ya tiene un turno en esa fecha y hora» (`AppointmentServiceImpl.java:82-84`).
+- Cada turno dura 30 minutos. Los inicios van de `08:00` a `17:30` y admiten cualquier minuto.
+- Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
+- Se valida al crear y al editar (el turno editado no choca consigo mismo), también ante solicitudes simultáneas. Cancelar libera el horario.
+- Si un turno de hoy o de una fecha futura se creó antes de estas reglas, se puede editar el motivo sin cambiar la fecha, la hora, el odontólogo ni el paciente. Las fechas pasadas siguen rechazándose. No se modifican los datos existentes.
+- Un `PATIENT` puede consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del propio paciente. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En «Pedir turno», el paciente elige odontólogo y día y ve solo los horarios libres.
+- Un `PATIENT` puede cancelar sus propios turnos (`PATCH /api/appointments/{id}/cancel`) cuando pertenecen al paciente autenticado, están en estado `SCHEDULED` y su inicio es estrictamente futuro en hora de Buenos Aires (`ClinicClock.now()`). La operación corre bajo bloqueo de fila y `READ_COMMITTED`, pasa el turno a `CANCELLED`, libera de inmediato la disponibilidad del horario para nuevas reservas y evicta el caché del dashboard (`dashboardSnapshot`).
+- La portada pide solo el día y lo conserva durante el acceso o registro. El último inicio para una reserva nueva es a las `17:30`. Desde Inicio y «Mis turnos», el paciente puede confirmar la cancelación de un turno propio programado y futuro.
+- **Resultado incierto al reservar (`PATIENT`):** si no se sabe si el turno se guardó (error `5xx`, timeout, respuesta perdida o respuesta exitosa sin el comprobante del turno: cuerpo vacío, HTML o sin `id`, fecha u hora), «Pedir turno» avisa, bloquea «Confirmar turno» —también por teclado o al cambiar de horario— y ofrece «Revisar Mis turnos». No recarga la página ni reintenta solo.
+  - El bloqueo dura mientras la pantalla siga abierta, incluso al volver a pulsar «Pedir turno». Al salir, la reserva empieza de cero.
+  - Límite: no se conserva tras recargar o cerrar la pestaña, ni comprueba que el paciente haya visto su lista. La API no tiene clave de idempotencia; la regla de superposición (`409`) solo impide repetir el mismo horario o uno cercano.
 
 ## 6. Validación de entradas
 
@@ -178,7 +189,7 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 
 ## Decisiones pendientes de producto
 
-- ¿Puede un `PATIENT` ver y cancelar sus propios turnos? Hoy puede crearlos, pero no consultarlos por id ni cambiarles el estado.
-- ¿Debe existir un perfil propio («Mi cuenta») para `PATIENT` y `DENTIST`?
+- ¿Debe poder consultar `PATIENT` el detalle de un turno propio por id?
+- ¿Debe existir un perfil propio («Mi cuenta») para `DENTIST`?
 - ¿Las especialidades se gestionan desde la interfaz y se usan para elegir odontólogo al reservar?
 - ¿Horario y días laborables configurables por odontólogo, o se mantiene la franja fija?

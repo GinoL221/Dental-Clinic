@@ -1,37 +1,71 @@
 /* ================================================================
-   Dental Clinic — Typography Styles
+   Dental Clinic — Typography Styles («Afiche de escuela»)
    ================================================================
-   Extracted from: frontend/public/css/style.css (original line 20)
-   Section: body font-family (the only typography rule in the original file)
-
-   Design decision (openspec/changes/refactor-frontend-css/design.md):
-   "keep in layout.css for now, extract later if typography grows"
-   — the body font-family is extracted here as a starting point; additional
-     typography rules (headings, links, text utilities) should be added here
-     as the design system evolves.
+   Self-hosted Gabarito variable font (SIL Open Font License 1.1),
+   consistent ink hierarchy, balanced headings, and browser surfaces.
    ================================================================ */
 
-/* === FROM style.css: LÍNEA 20 — TIPOGRAFÍA BASE (body font-family) === */
+@font-face {
+  font-family: "Gabarito";
+  src: url("/fonts/Gabarito-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + var(--s-4));
+  scrollbar-color: var(--blue-dark) var(--mint-pale);
+}
 
 body {
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    Helvetica,
-    Arial,
-    sans-serif;
-  caret-color: var(--color-primario-dark);
+  font-family: var(--font);
+  font-size-adjust: from-font;
+  color: var(--ink);
+  caret-color: var(--blue-dark);
+  accent-color: var(--blue-dark);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h1,
+h2 {
+  font-weight: 900;
+}
+
+h3,
+h4 {
+  font-weight: 700;
 }
 
 ::selection {
-  background-color: var(--color-acento);
-  color: var(--color-texto);
+  background-color: var(--ink);
+  color: var(--white);
 }
 
 a {
-  text-underline-offset: 3px;
+  color: var(--blue-dark);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+code {
+  color: var(--ink);
+  background-color: var(--sky-pale);
+  padding: 0.1em 0.35em;
+  border-radius: var(--r-1);
 }
 
 .stat-card h4,

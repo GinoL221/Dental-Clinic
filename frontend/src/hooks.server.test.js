@@ -351,6 +351,84 @@ describe("Server Hooks", () => {
     });
   });
 
+  it("should preserve pathname+search in redirectTo when user.mustChangePassword is true and URL has query string", async () => {
+    const event = createMockEvent({
+      url: new URL(
+        "http://localhost/appointments/new?dentistId=5&date=2026-12-28&time=09:00",
+      ),
+      cookies: {
+        get: vi.fn().mockImplementation((name) => {
+          if (name === "authToken") return "valid-token";
+        }),
+      },
+    });
+    const resolve = vi.fn();
+
+    vi.mocked(api.apiFetch).mockResolvedValue({
+      id: 1,
+      firstName: "Carlos",
+      lastName: "Rivas",
+      email: "carlos@example.com",
+      role: "PATIENT",
+      mustChangePassword: true,
+    });
+
+    await expect(handle({ event, resolve })).rejects.toMatchObject({
+      status: 303,
+      location:
+        "/users/change-password?redirectTo=%2Fappointments%2Fnew%3FdentistId%3D5%26date%3D2026-12-28%26time%3D09%3A00",
+    });
+  });
+
+  it("should not append redirectTo on mustChangePassword when pathname+search is rejected by sanitizeRedirectTarget", async () => {
+    const event = createMockEvent({
+      url: new URL("http://localhost/login?redirectTo=foo"),
+      cookies: {
+        get: vi.fn().mockImplementation((name) => {
+          if (name === "authToken") return "valid-token";
+        }),
+      },
+    });
+    const resolve = vi.fn();
+
+    vi.mocked(api.apiFetch).mockResolvedValue({
+      id: 1,
+      role: "PATIENT",
+      mustChangePassword: true,
+    });
+
+    await expect(handle({ event, resolve })).rejects.toMatchObject({
+      status: 303,
+      location: "/users/change-password",
+    });
+  });
+
+  it("should not HTML-redirect /api/* requests when user.mustChangePassword is true", async () => {
+    const event = createMockEvent({
+      url: new URL(
+        "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28",
+      ),
+      cookies: {
+        get: vi.fn().mockImplementation((name) => {
+          if (name === "authToken") return "valid-token";
+        }),
+      },
+    });
+    const resolve = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({}), { status: 403 }));
+
+    vi.mocked(api.apiFetch).mockResolvedValue({
+      id: 1,
+      role: "PATIENT",
+      mustChangePassword: true,
+    });
+
+    const result = await handle({ event, resolve });
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(result.status).toBe(403);
+  });
+
   it("should not redirect if user.mustChangePassword is true but route is already /users/change-password", async () => {
     const event = createMockEvent({
       url: new URL("http://localhost/users/change-password"),

@@ -1,10 +1,10 @@
 /**
  * Clinical schedule hours help text shown beneath appointment date/time inputs.
- * Mirrors the Monday–Friday 08:00–18:00 window enforced in
- * `backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java` (lines 29–44).
+ * Mirrors the Monday–Friday 30-minute slot window (starts from 08:00 to 17:30)
+ * enforced in `backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java`.
  */
 export const APPOINTMENT_HOURS_HELP =
-  "Atención de lunes a viernes, de 08:00 a 18:00.";
+  "Atención de lunes a viernes. Turnos de 30 minutos, con inicios de 08:00 a 17:30.";
 
 /**
  * Formats a YYYY-MM-DD date string as DD/MM/YYYY.

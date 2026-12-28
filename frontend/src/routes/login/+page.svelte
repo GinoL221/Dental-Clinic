@@ -4,11 +4,25 @@
   import FormCard from "#lib/components/FormCard.svelte";
   import PasswordField from "#lib/components/PasswordField.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
+  import { sanitizeRedirectTarget } from "#lib/validation/redirectTo.js";
 
   export let form;
 
   let submitting = false;
   const handleEnhance = createSubmitEnhance((v) => (submitting = v));
+
+  /** @param {string | null} raw */
+  function getSafeRedirect(raw) {
+    return sanitizeRedirectTarget(raw) || "";
+  }
+
+  /** @param {string | null} raw */
+  function getRegisterHref(raw) {
+    const safeRedirect = getSafeRedirect(raw);
+    return safeRedirect
+      ? `/users/register?redirectTo=${encodeURIComponent(safeRedirect)}`
+      : "/users/register";
+  }
 </script>
 
 <svelte:head>
@@ -41,7 +55,7 @@
     <input
       type="hidden"
       name="redirectTo"
-      value={page.url.searchParams.get("redirectTo") || ""}
+      value={getSafeRedirect(page.url.searchParams.get("redirectTo"))}
     />
     <div class="mb-3">
       <label for="email" class="form-label">
@@ -85,7 +99,10 @@
     <div class="auth-footer">
       <p>
         ¿No tenés una cuenta?
-        <a href="/users/register" class="auth-link">Registrate aquí</a>
+        <a
+          href={getRegisterHref(page.url.searchParams.get("redirectTo"))}
+          class="auth-link">Registrate aquí</a
+        >
       </p>
       <p class="auth-help-text mt-2">
         ¿Olvidaste tu contraseña? Contactá a la administración de la clínica.

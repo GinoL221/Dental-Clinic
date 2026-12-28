@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
@@ -19,12 +20,16 @@
 </script>
 
 <svelte:head>
-  <title>Editar Paciente | Dental Clinic</title>
+  <title
+    >{isPatientRole ? "Mi perfil" : "Editar Paciente"} | Dental Clinic</title
+  >
 </svelte:head>
 
 <FormCard
-  title="Editar Paciente"
-  subtitle="Modificá los datos del paciente"
+  title={isPatientRole ? "Mi perfil" : "Editar Paciente"}
+  subtitle={isPatientRole
+    ? "Actualizá tus datos personales"
+    : "Modificá los datos del paciente"}
   error={form?.error}
   fieldErrors={form?.fieldErrors}
   backHref={cancelHref}
@@ -33,6 +38,13 @@
     : "Volver a la lista de pacientes"}
 >
   <form method="POST" class="auth-form" use:enhance={handleEnhance}>
+    {#if isPatientRole && page.url.searchParams.get("saved") === "true" && !form?.error && !form?.fieldErrors}
+      <div class="alert alert-success" role="status">
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+        Tus datos se actualizaron correctamente.
+      </div>
+    {/if}
+
     <p class="auth-required-legend">
       Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
     </p>
@@ -329,7 +341,11 @@
         class="btn auth-btn-primary"
         disabled={isSubmitting}
       >
-        {isSubmitting ? "Guardando..." : "Actualizar Paciente"}
+        {isSubmitting
+          ? "Guardando..."
+          : isPatientRole
+            ? "Guardar cambios"
+            : "Actualizar Paciente"}
       </button>
     </div>
   </form>

@@ -1,4 +1,9 @@
-const AUTH_LOOP_PREFIXES = ["/login", "/users/register", "/users/logout"];
+const AUTH_LOOP_PREFIXES = [
+  "/login",
+  "/users/register",
+  "/users/logout",
+  "/api",
+];
 // eslint-disable-next-line no-control-regex -- intentionally rejects all ASCII C0 controls, DEL, and backslash
 const UNSAFE_CONTROL_OR_BACKSLASH = /[\u0000-\u001f\u007f\\]/;
 const ENCODED_SLASH_OR_BACKSLASH = /%(?:2f|5c)/i;

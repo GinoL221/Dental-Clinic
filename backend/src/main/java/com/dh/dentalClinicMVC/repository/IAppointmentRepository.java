@@ -5,6 +5,7 @@ import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,11 +18,34 @@ import org.springframework.stereotype.Repository;
 public interface IAppointmentRepository extends JpaRepository<Appointment, Long> {
   long countByDate(LocalDate date);
 
-  boolean existsByDentist_IdAndDateAndTimeAndStatusNot(
-      Long dentistId, LocalDate date, LocalTime time, AppointmentStatus status);
+  // Row locks for AppointmentScheduleGuard. Native so that only the named row is locked, without
+  // the joins that entity queries would add.
+  @Query(value = "SELECT id FROM appointments WHERE id = :id FOR UPDATE", nativeQuery = true)
+  Optional<Long> lockById(@Param("id") Long id);
 
-  boolean existsByDentist_IdAndDateAndTimeAndStatusNotAndIdNot(
-      Long dentistId, LocalDate date, LocalTime time, AppointmentStatus status, Long id);
+  @Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+  Optional<Long> lockUserById(@Param("id") Long id);
+
+  // Start times that occupy a day; every status except CANCELLED holds its slot.
+  @Query(
+      "SELECT a.time FROM Appointment a "
+          + "WHERE a.dentist.id = :dentistId AND a.date = :date "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
+          + "AND (:excludedId IS NULL OR a.id <> :excludedId)")
+  List<LocalTime> findActiveTimesByDentist(
+      @Param("dentistId") Long dentistId,
+      @Param("date") LocalDate date,
+      @Param("excludedId") @Nullable Long excludedId);
+
+  @Query(
+      "SELECT a.time FROM Appointment a "
+          + "WHERE a.patient.id = :patientId AND a.date = :date "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
+          + "AND (:excludedId IS NULL OR a.id <> :excludedId)")
+  List<LocalTime> findActiveTimesByPatient(
+      @Param("patientId") Long patientId,
+      @Param("date") LocalDate date,
+      @Param("excludedId") @Nullable Long excludedId);
 
   List<Appointment> findByPatient_Id(Long patientId);
 

@@ -4,6 +4,29 @@ import { apiFetch, getAuthHeaders, isUncertainBackendError } from "#lib/api.js";
 import { getBffAuthHeaders } from "#lib/bffHeaders.js";
 import { resolveMutationError } from "#lib/serverErrors.js";
 import { requireSession } from "#lib/sessionGuard.js";
+import {
+  isAllowedRedirectForRole,
+  sanitizeRedirectTarget,
+} from "#lib/validation/redirectTo.js";
+
+/**
+ * True when a sanitized target leads back to this form. Compares the decoded
+ * pathname, ignoring query and trailing slashes.
+ *
+ * @param {string} target
+ * @returns {boolean}
+ */
+function isChangePasswordTarget(target) {
+  let pathname = target.split(/[?#]/)[0];
+  try {
+    pathname = decodeURI(pathname);
+  } catch {
+    return false;
+  }
+  return (
+    pathname.toLowerCase().replace(/\/+$/, "") === "/users/change-password"
+  );
+}
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -23,6 +46,12 @@ export const actions = {
 
     const token = locals.authToken;
     const data = await request.formData();
+    const rawRedirect = String(
+      data.get("redirectTo") || url?.searchParams?.get("redirectTo") || "",
+    );
+    const sanitized = sanitizeRedirectTarget(rawRedirect);
+    const safeRedirect =
+      sanitized && !isChangePasswordTarget(sanitized) ? sanitized : null;
     const currentPassword = String(data.get("currentPassword") || "");
     const newPassword = String(data.get("newPassword") || "");
     const confirmPassword = String(data.get("confirmPassword") || "");
@@ -100,11 +129,18 @@ export const actions = {
         cookies.delete("authToken", { path: "/" });
         cookies.delete("userRole", { path: "/" });
         cookies.delete("userEmail", { path: "/" });
-        throw redirect(303, "/login?passwordChanged=true");
+        const loginTarget = safeRedirect
+          ? `/login?passwordChanged=true&redirectTo=${encodeURIComponent(safeRedirect)}`
+          : "/login?passwordChanged=true";
+        throw redirect(303, loginTarget);
       }
 
       const target =
-        locals.user.role === "ADMIN" ? "/dashboard" : "/appointments";
+        safeRedirect && isAllowedRedirectForRole(safeRedirect, locals.user.role)
+          ? safeRedirect
+          : locals.user.role === "ADMIN"
+            ? "/dashboard"
+            : "/appointments";
       throw redirect(303, target);
     } catch (error) {
       const err = /** @type {any} */ (error);

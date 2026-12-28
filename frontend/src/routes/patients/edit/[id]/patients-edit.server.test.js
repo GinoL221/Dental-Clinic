@@ -101,6 +101,55 @@ describe("Patient Edit Route Server Actions & Loader", () => {
       });
     });
 
+    it("should redirect PATIENT to own edit page with ?saved=true on success", async () => {
+      const formData = new URLSearchParams({
+        firstName: "Jane",
+        lastName: "Doe",
+        email: "jane@doe.com",
+        cardIdentity: "12345678",
+        admissionDate: "2026-07-07",
+      });
+
+      vi.mocked(api.apiFetch).mockResolvedValueOnce("Patient updated");
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: {
+          user: { id: 1, role: "PATIENT" },
+          authToken: "patient-token",
+        },
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/patients/edit/1?saved=true",
+      });
+    });
+
+    it("should redirect ADMIN to /patients on success", async () => {
+      const formData = new URLSearchParams({
+        firstName: "Jane",
+        lastName: "Doe",
+        email: "jane@doe.com",
+        cardIdentity: "12345678",
+        admissionDate: "2026-07-07",
+      });
+
+      vi.mocked(api.apiFetch).mockResolvedValueOnce("Patient updated");
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 9, role: "ADMIN" }, authToken: "admin-token" },
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/patients",
+      });
+    });
+
     it("should surface the backend error message, falling back for HTTP errors", async () => {
       const formData = new URLSearchParams();
       formData.append("firstName", "Jane");
