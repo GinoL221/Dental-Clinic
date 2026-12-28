@@ -19,6 +19,11 @@
   padding: var(--s-2) var(--s-4);
 }
 
+.form-select {
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+}
+
 .form-control::placeholder {
   color: var(--ink-2);
   opacity: 1;
@@ -76,7 +81,7 @@
 }
 
 .password-input {
-  padding-right: 48px;
+  padding-right: 3.25rem;
   min-height: 48px;
 }
 

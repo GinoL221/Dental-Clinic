@@ -135,7 +135,7 @@
 </script>
 
 <svelte:head>
-  <title>Registro de Paciente | Clínica Odontológica</title>
+  <title>Registro de Paciente | Dental Clinic</title>
 </svelte:head>
 
 <FormCard

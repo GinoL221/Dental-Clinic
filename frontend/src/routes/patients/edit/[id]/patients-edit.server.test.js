@@ -39,7 +39,7 @@ describe("Patient Edit Route Server Actions & Loader", () => {
       });
     });
 
-    it("should load patient details if authenticated", async () => {
+    it("should load patient details if authenticated as ADMIN", async () => {
       const mockPatient = {
         id: 1,
         firstName: "John",
@@ -50,7 +50,7 @@ describe("Patient Edit Route Server Actions & Loader", () => {
 
       const event = createMockEvent({
         params: { id: "1" },
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
       });
 
       const result = await load(event);
@@ -58,6 +58,40 @@ describe("Patient Edit Route Server Actions & Loader", () => {
       expect(api.apiFetch).toHaveBeenCalledWith("/api/patients/1", {
         headers: { Authorization: "Bearer mock-token" },
       });
+    });
+
+    it("should load own patient details if authenticated as PATIENT", async () => {
+      const mockPatient = {
+        id: 1,
+        firstName: "John",
+        lastName: "Doe",
+        email: "john@doe.com",
+      };
+      vi.mocked(api.apiFetch).mockResolvedValue(mockPatient);
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        locals: {
+          user: { id: 1, role: "PATIENT" },
+          authToken: "patient-token",
+        },
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({ patient: mockPatient });
+    });
+
+    it("should throw 403 when DENTIST accesses /patients/edit/[id] directly", async () => {
+      const event = createMockEvent({
+        params: { id: "1" },
+        locals: {
+          user: { id: 2, role: "DENTIST" },
+          authToken: "dentist-token",
+        },
+      });
+
+      await expect(load(event)).rejects.toMatchObject({ status: 403 });
+      expect(api.apiFetch).not.toHaveBeenCalled();
     });
   });
 

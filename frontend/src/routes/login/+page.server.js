@@ -12,7 +12,9 @@ export async function load({ locals }) {
   if (locals.user) {
     throw redirect(303, "/");
   }
-  return {};
+  const demoMode =
+    typeof process !== "undefined" && process.env?.APP_DEMO_ENABLED === "true";
+  return { demoMode };
 }
 
 /** @type {import('./$types').Actions} */

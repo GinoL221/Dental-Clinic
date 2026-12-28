@@ -10,6 +10,7 @@ const PRIVATE_NO_STORE_HEADERS = {
 };
 
 const PASSTHROUGH_ERROR_STATUSES = new Set([400, 401, 403, 404]);
+const ALLOWED_ROLES = new Set(["ADMIN", "DENTIST", "PATIENT"]);
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ locals, url }) {
@@ -36,7 +37,7 @@ export async function GET({ locals, url }) {
     );
   }
 
-  if (locals.user.role !== "PATIENT") {
+  if (!ALLOWED_ROLES.has(locals.user.role)) {
     return json(
       { message: "No tenés permisos para consultar disponibilidad." },
       { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
@@ -52,9 +53,26 @@ export async function GET({ locals, url }) {
     );
   }
 
+  let patientQuery = "";
+  const rawPatientId = url.searchParams.get("patientId");
+  if (
+    locals.user.role !== "PATIENT" &&
+    rawPatientId !== null &&
+    rawPatientId.trim() !== ""
+  ) {
+    const patientId = parseNumericId(rawPatientId);
+    if (!patientId) {
+      return json(
+        { message: "Seleccioná un paciente válido." },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+    patientQuery = `&patientId=${patientId}`;
+  }
+
   try {
     const slots = await apiFetch(
-      `/api/appointments/availability?dentistId=${dentistId}&date=${encodeURIComponent(date)}`,
+      `/api/appointments/availability?dentistId=${dentistId}&date=${encodeURIComponent(date)}${patientQuery}`,
       { headers: getAuthHeaders(locals.authToken) },
     );
 

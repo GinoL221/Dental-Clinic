@@ -59,14 +59,14 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Pacientes: listar         | Sí      | Sí                                      | —                                    |
 | Pacientes: ver por id     | Sí      | Sí                                      | Solo el propio                       |
 | Pacientes: crear / borrar | Sí      | —                                       | —                                    |
-| Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email ni DNI)    |
+| Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email, DNI ni fecha de admisión) |
 | Odontólogos: listar           | Sí      | Sí                                      | Sí                                   |
 | Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    |
 | Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    |
 | Odontólogos: crear/borrar     | Sí      | —                                       | —                                    |
 | Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
-| Turnos: horarios libres   | —       | —                                       | Sí (para sí mismo)                   |
+| Turnos: horarios libres   | Sí (por odontólogo y paciente opcional) | Sí (solo su agenda y paciente opcional) | Sí (para sí mismo)                   |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
 | Turnos: crear             | Sí      | Sí (se fuerza su propio `dentistId`)    | Sí (se fuerza su propio `patientId`) |
 | Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    |
@@ -128,7 +128,7 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 - Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
 - Se valida al crear y al editar (el turno editado no choca consigo mismo), también ante solicitudes simultáneas. Cancelar libera el horario.
 - Si un turno de hoy o de una fecha futura se creó antes de estas reglas, se puede editar el motivo sin cambiar la fecha, la hora, el odontólogo ni el paciente. Las fechas pasadas siguen rechazándose. No se modifican los datos existentes.
-- Un `PATIENT` puede consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del propio paciente. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En «Pedir turno», el paciente elige odontólogo y día y ve solo los horarios libres.
+- `PATIENT`, `DENTIST` y `ADMIN` pueden consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del paciente. `PATIENT` queda acotado a su propia agenda (ignora cualquier `patientId`), `DENTIST` queda acotado a su propia matrícula y puede indicar `patientId`, y `ADMIN` puede indicar `dentistId` y opcionalmente `patientId`. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En `/appointments/add`, el paciente elige solo entre horarios libres y `DENTIST`/`ADMIN` ven chips de horarios libres junto al selector manual de hora.
 - Un `PATIENT` puede cancelar sus propios turnos (`PATCH /api/appointments/{id}/cancel`) cuando pertenecen al paciente autenticado, están en estado `SCHEDULED` y su inicio es estrictamente futuro en hora de Buenos Aires (`ClinicClock.now()`). La operación corre bajo bloqueo de fila y `READ_COMMITTED`, pasa el turno a `CANCELLED`, libera de inmediato la disponibilidad del horario para nuevas reservas y evicta el caché del dashboard (`dashboardSnapshot`).
 - La portada pide solo el día y lo conserva durante el acceso o registro. El último inicio para una reserva nueva es a las `17:30`. Desde Inicio y «Mis turnos», el paciente puede confirmar la cancelación de un turno propio programado y futuro.
 - **Resultado incierto al reservar (`PATIENT`):** si no se sabe si el turno se guardó (error `5xx`, timeout, respuesta perdida o respuesta exitosa sin el comprobante del turno: cuerpo vacío, HTML o sin `id`, fecha u hora), «Pedir turno» avisa, bloquea «Confirmar turno» —también por teclado o al cambiar de horario— y ofrece «Revisar Mis turnos». No recarga la página ni reintenta solo.
@@ -173,7 +173,7 @@ Navegación: la barra superior cambia según el rol; «Dashboard» solo aparece 
 
 ## 8. Métricas del dashboard
 
-Tarjetas: turnos totales, turnos de hoy, odontólogos y pacientes. Gráficos (uPlot): evolución mensual, desglose por estado y desglose por odontólogo. Filtros: rango de fechas y odontólogo. Lista de próximos turnos con cambio rápido de estado (`dashboard/+page.svelte`, datos desde `GET /api/dashboard/snapshot`).
+Tarjetas: turnos de hoy (con desglose de activos y cancelados), turnos totales, odontólogos y pacientes. Gráficos (barras horizontales HTML/CSS accesibles con tablas semánticas ocultas, sin `uPlot`): carga de los próximos 7 días hábiles, desglose por odontólogo y desglose por estado. Filtros: rango de fechas y odontólogo. Lista de próximos turnos con cambio rápido de estado y alertas de conflicto cuando un odontólogo ya tiene un turno `En curso` (`dashboard/+page.svelte`, datos desde `GET /api/dashboard/snapshot`).
 
 ## Brechas conocidas
 

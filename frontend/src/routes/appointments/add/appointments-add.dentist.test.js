@@ -184,4 +184,39 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
     ).toHaveValue("2");
     expect(container.querySelector("#patientSelect")).toHaveValue("1");
   });
+
+  it("loads available 30-min slots for DENTIST and fills #appointmentTime when clicking a slot chip", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ["09:00", "09:30", "14:00"],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(AppointmentsAddPage, {
+      props: { data: baseData, form: null },
+    });
+
+    await user.selectOptions(
+      /** @type {HTMLSelectElement} */ (
+        container.querySelector("#patientSelect")
+      ),
+      "1",
+    );
+    await user.type(
+      /** @type {HTMLElement} */ (container.querySelector("#appointmentDate")),
+      "2026-12-28",
+    );
+
+    const slotBtn = await screen.findByRole("button", { name: "09:30" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/appointments/availability?dentistId=2&date=2026-12-28&patientId=1",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    await user.click(slotBtn);
+    expect(container.querySelector("#appointmentTime")).toHaveValue("09:30");
+    expect(slotBtn).toHaveAttribute("aria-pressed", "true");
+    vi.unstubAllGlobals();
+  });
 });

@@ -1,11 +1,17 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../../lib/api.js";
 import { resolveMutationError } from "../../../lib/serverErrors.js";
 import { requireSession } from "../../../lib/sessionGuard.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
-  requireSession(locals, url);
+  const { user } = requireSession(locals, url);
+  if (user.role !== "ADMIN") {
+    throw error(
+      403,
+      "No tenés permisos para dar de alta pacientes. Solo los administradores pueden acceder a esta página.",
+    );
+  }
   return {};
 }
 

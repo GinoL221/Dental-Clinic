@@ -93,10 +93,10 @@ describe("GET /api/appointments/availability", () => {
     expect(api.apiFetch).not.toHaveBeenCalled();
   });
 
-  it("returns 403 when user role is not PATIENT", async () => {
+  it("returns 403 when user role is not ADMIN, DENTIST, or PATIENT", async () => {
     const res = await GET(
       makeEvent({
-        locals: { user: { id: 1, role: "ADMIN" }, authToken: "jwt-admin" },
+        locals: { user: { id: 1, role: "GUEST" }, authToken: "jwt-guest" },
       }),
     );
     expect(res.status).toBe(403);
@@ -105,6 +105,58 @@ describe("GET /api/appointments/availability", () => {
       message: "No tenés permisos para consultar disponibilidad.",
     });
     expect(api.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("allows ADMIN and DENTIST and forwards optional valid patientId", async () => {
+    vi.mocked(api.apiFetch).mockResolvedValue(["08:00", "08:30"]);
+
+    const adminRes = await GET(
+      makeEvent({
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "jwt-admin" },
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=9",
+      }),
+    );
+    expect(adminRes.status).toBe(200);
+    expect(api.apiFetch).toHaveBeenCalledWith(
+      "/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=9",
+      { headers: { Authorization: "Bearer jwt-admin" } },
+    );
+
+    const dentistRes = await GET(
+      makeEvent({
+        locals: { user: { id: 5, role: "DENTIST" }, authToken: "jwt-dentist" },
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28",
+      }),
+    );
+    expect(dentistRes.status).toBe(200);
+    expect(api.apiFetch).toHaveBeenCalledWith(
+      "/api/appointments/availability?dentistId=5&date=2026-12-28",
+      { headers: { Authorization: "Bearer jwt-dentist" } },
+    );
+  });
+
+  it("ignores patientId query param when caller is PATIENT and rejects invalid patientId for staff", async () => {
+    vi.mocked(api.apiFetch).mockResolvedValue(["09:00"]);
+
+    const patientRes = await GET(
+      makeEvent({
+        locals: { user: { id: 10, role: "PATIENT" }, authToken: "jwt-patient" },
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=99",
+      }),
+    );
+    expect(patientRes.status).toBe(200);
+    expect(api.apiFetch).toHaveBeenCalledWith(
+      "/api/appointments/availability?dentistId=5&date=2026-12-28",
+      { headers: { Authorization: "Bearer jwt-patient" } },
+    );
+
+    const badStaffRes = await GET(
+      makeEvent({
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "jwt-admin" },
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=abc",
+      }),
+    );
+    expect(badStaffRes.status).toBe(400);
   });
 
   it.each([

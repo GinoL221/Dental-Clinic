@@ -81,10 +81,10 @@ describe("adminDashboard helpers", () => {
 
   describe("buildStatusBreakdownItems", () => {
     const labelMap = /** @type {Record<string, string>} */ ({
-      SCHEDULED: "Programada",
+      SCHEDULED: "Programado",
       IN_PROGRESS: "En curso",
-      COMPLETED: "Completada",
-      CANCELLED: "Cancelada",
+      COMPLETED: "Completado",
+      CANCELLED: "Cancelado",
     });
 
     it("orders all four statuses, normalizes CANCELED, and calculates percentages", () => {

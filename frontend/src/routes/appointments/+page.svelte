@@ -25,6 +25,8 @@
     getDentistQuickActions,
     getDentistStatusChipMeta,
     getDentistStatusSuccessMessage,
+    isTerminalAppointmentStatus,
+    sortDentistAgenda,
   } from "#lib/utils/dentistSchedule.js";
   import {
     formatLocalDate,
@@ -93,10 +95,10 @@
 
   const STATUS_FILTERS = [
     { value: "ALL", label: "Todos" },
-    { value: "SCHEDULED", label: "Programada" },
+    { value: "SCHEDULED", label: "Programado" },
     { value: "IN_PROGRESS", label: "En curso" },
-    { value: "COMPLETED", label: "Completada" },
-    { value: "CANCELLED", label: "Cancelada" },
+    { value: "COMPLETED", label: "Completado" },
+    { value: "CANCELLED", label: "Cancelado" },
   ];
 
   /** @type {HTMLElement | null} */
@@ -183,14 +185,14 @@
       return {
         cls: "patient-chip-done",
         icon: "bi-check-circle",
-        label: "Completada",
+        label: "Completado",
       };
     }
     if (status === "CANCELLED" || status === "CANCELED") {
       return {
         cls: "patient-chip-cancel",
         icon: "bi-slash-circle",
-        label: "Cancelada",
+        label: "Cancelado",
       };
     }
     if (status === "IN_PROGRESS") {
@@ -203,7 +205,7 @@
     return {
       cls: "patient-chip-scheduled",
       icon: "bi-calendar-event",
-      label: getStatusLabel(status) || "Programada",
+      label: getStatusLabel(status) || "Programado",
     };
   }
 
@@ -252,8 +254,8 @@
     : [];
 
   $: dentistFilteredAppointments = isDentist
-    ? data.appointments
-        .filter((/** @type {any} */ appointment) => {
+    ? sortDentistAgenda(
+        data.appointments.filter((/** @type {any} */ appointment) => {
           if (statusFilter !== "ALL") {
             const normalized =
               appointment.status === "CANCELED"
@@ -279,8 +281,9 @@
             formattedDate.includes(search) ||
             time.includes(search)
           );
-        })
-        .sort(compareAppointmentsDesc)
+        }),
+        clinicTodayIso,
+      )
     : [];
 
   $: adminMatchedAppointments = data.appointments.filter(
@@ -716,14 +719,21 @@
                               </form>
                             {/if}
                           {/each}
-                          <a
-                            href="/appointments/edit/{appointment.id}"
-                            class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
-                            title="Editar turno"
-                            aria-label="Editar turno de {patientName} ({appointment.time})"
-                          >
-                            <i class="bi bi-pencil" aria-hidden="true"></i>
-                          </a>
+                          {#if !isTerminalAppointmentStatus(appointment.status)}
+                            <a
+                              href="/appointments/edit/{appointment.id}"
+                              class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
+                              title="Editar turno"
+                              aria-label="Editar turno de {patientName} ({appointment.time})"
+                            >
+                              <i class="bi bi-pencil" aria-hidden="true"></i>
+                            </a>
+                          {:else if quickActions.length === 0}
+                            <span
+                              class="dentist-cell-muted"
+                              aria-label="Sin acciones disponibles">—</span
+                            >
+                          {/if}
                         </div>
                       </td>
                     </tr>
@@ -914,13 +924,11 @@
                     <td data-label="Estado" role="cell">
                       <span class="badge {getStatusClass(appointment.status)}"
                         >{getStatusLabel(appointment.status) ||
-                          "Programada"}</span
+                          "Programado"}</span
                       >
                     </td>
                     <td data-label="Acciones" role="cell" class="text-center">
-                      <div
-                        class="d-flex justify-content-center gap-2 flex-wrap"
-                      >
+                      <div class="admin-row-actions">
                         {#if isAdmin && appointment.status === "SCHEDULED"}
                           <form
                             method="POST"
@@ -980,7 +988,7 @@
                             </button>
                           </form>
                         {/if}
-                        {#if data.user?.role === "ADMIN" || (data.user?.role === "DENTIST" && appointment.dentistId === data.user?.id)}
+                        {#if !isTerminalAppointmentStatus(appointment.status) && (data.user?.role === "ADMIN" || (data.user?.role === "DENTIST" && appointment.dentistId === data.user?.id))}
                           <a
                             href="/appointments/edit/{appointment.id}"
                             class="btn btn-sm btn-outline-primary"

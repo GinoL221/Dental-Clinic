@@ -29,7 +29,7 @@ describe("Patients Route Server Loader & Actions", () => {
       });
     });
 
-    it("should load patients list if authenticated", async () => {
+    it("should load patients list if authenticated as ADMIN", async () => {
       const mockPatients = [
         { id: 1, firstName: "John", lastName: "Doe", email: "john@doe.com" },
       ];
@@ -37,7 +37,7 @@ describe("Patients Route Server Loader & Actions", () => {
 
       const event = createMockEvent({
         locals: {
-          user: { id: 1, email: "admin@clinic.com" },
+          user: { id: 1, email: "admin@clinic.com", role: "ADMIN" },
           authToken: "mock-token",
         },
       });
@@ -45,11 +45,43 @@ describe("Patients Route Server Loader & Actions", () => {
       const result = await load(event);
       expect(result).toEqual({
         patients: mockPatients,
-        user: { id: 1, email: "admin@clinic.com" },
+        user: { id: 1, email: "admin@clinic.com", role: "ADMIN" },
       });
       expect(api.apiFetch).toHaveBeenCalledWith("/api/patients", {
         headers: { Authorization: "Bearer mock-token" },
       });
+    });
+
+    it("should load patients list if authenticated as DENTIST", async () => {
+      const mockPatients = [
+        { id: 1, firstName: "John", lastName: "Doe", email: "john@doe.com" },
+      ];
+      vi.mocked(api.apiFetch).mockResolvedValue(mockPatients);
+
+      const event = createMockEvent({
+        locals: {
+          user: { id: 2, email: "dentist@clinic.com", role: "DENTIST" },
+          authToken: "dentist-token",
+        },
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({
+        patients: mockPatients,
+        user: { id: 2, email: "dentist@clinic.com", role: "DENTIST" },
+      });
+    });
+
+    it("should throw 403 when PATIENT accesses /patients directly", async () => {
+      const event = createMockEvent({
+        locals: {
+          user: { id: 3, email: "patient@clinic.com", role: "PATIENT" },
+          authToken: "patient-token",
+        },
+      });
+
+      await expect(load(event)).rejects.toMatchObject({ status: 403 });
+      expect(api.apiFetch).not.toHaveBeenCalled();
     });
 
     it("should redirect to /login if authToken is missing even when user is present", async () => {

@@ -112,6 +112,12 @@
     if (!isDentistRole && form.oldData.dentistId != null) {
       selectedDentistId = String(form.oldData.dentistId);
     }
+    if (form.oldData.appointmentDate != null) {
+      selectedDate = String(form.oldData.appointmentDate);
+    }
+    if (form.oldData.appointmentTime != null) {
+      selectedTime = String(form.oldData.appointmentTime);
+    }
   }
 
   $: if (
@@ -205,10 +211,14 @@
   /**
    * @param {string} dentistId
    * @param {string} dateIso
-   * @param {{ force?: boolean }} [options]
+   * @param {{ force?: boolean; patientId?: string }} [options]
    */
   async function loadSlots(dentistId, dateIso, options = {}) {
-    const key = `${dentistId}|${dateIso}`;
+    const patientId =
+      !data.isPatient && options.patientId ? options.patientId : "";
+    const key = data.isPatient
+      ? `${dentistId}|${dateIso}`
+      : `${dentistId}|${dateIso}|${patientId}`;
     if (!options.force && key === lastRequestedPairKey) return;
 
     slotsAbort?.abort();
@@ -219,8 +229,11 @@
     slotsError = "";
 
     try {
+      const patientParam = patientId
+        ? `&patientId=${encodeURIComponent(patientId)}`
+        : "";
       const response = await fetch(
-        `/api/appointments/availability?dentistId=${encodeURIComponent(dentistId)}&date=${encodeURIComponent(dateIso)}`,
+        `/api/appointments/availability?dentistId=${encodeURIComponent(dentistId)}&date=${encodeURIComponent(dateIso)}${patientParam}`,
         { signal: controller.signal },
       );
 
@@ -237,7 +250,7 @@
         if (controller !== slotsAbort) return;
         slots = [];
         slotsError = message;
-        selectedTime = "";
+        if (data.isPatient) selectedTime = "";
         return;
       }
 
@@ -251,13 +264,13 @@
         slots = [];
         slotsError =
           "No pudimos consultar los horarios libres en este momento.";
-        selectedTime = "";
+        if (data.isPatient) selectedTime = "";
         return;
       }
 
       slots = payload;
       slotsError = "";
-      if (selectedTime && !slots.includes(selectedTime)) {
+      if (data.isPatient && selectedTime && !slots.includes(selectedTime)) {
         selectedTime = "";
       }
     } catch (err) {
@@ -267,7 +280,7 @@
       if (controller !== slotsAbort) return;
       slots = [];
       slotsError = "No pudimos consultar los horarios libres en este momento.";
-      selectedTime = "";
+      if (data.isPatient) selectedTime = "";
     } finally {
       if (controller === slotsAbort) {
         slotsLoading = false;
@@ -281,6 +294,7 @@
    * @param {string} currentPairKey
    * @param {string} dentistId
    * @param {string} dateIso
+   * @param {string} patientId
    */
   function syncSlotsForPair(
     mounted,
@@ -288,8 +302,9 @@
     currentPairKey,
     dentistId,
     dateIso,
+    patientId,
   ) {
-    if (!mounted || !isPatientRole) return;
+    if (!mounted) return;
     if (!currentPairKey) {
       slotsAbort?.abort();
       slotsAbort = null;
@@ -297,11 +312,14 @@
       slotsLoading = false;
       slotsError = "";
       slots = [];
-      selectedTime = "";
+      if (isPatientRole) selectedTime = "";
       return;
     }
     if (currentPairKey === lastRequestedPairKey) return;
-    void loadSlots(dentistId, dateIso, { force: true });
+    void loadSlots(dentistId, dateIso, {
+      force: true,
+      patientId: isPatientRole ? "" : patientId,
+    });
   }
 
   /**
@@ -451,7 +469,9 @@
     : "";
   $: pairKey =
     selectedDentistId && selectedDate && !dateProblem
-      ? `${selectedDentistId}|${selectedDate}`
+      ? data.isPatient
+        ? `${selectedDentistId}|${selectedDate}`
+        : `${selectedDentistId}|${selectedDate}|${selectedPatientId}`
       : "";
   $: syncSlotsForPair(
     isMounted,
@@ -459,6 +479,7 @@
     pairKey,
     selectedDentistId,
     selectedDate,
+    selectedPatientId,
   );
 
   $: morningSlots = slots.filter((t) => t < "12:00");
@@ -899,16 +920,16 @@
       <!-- Información del paciente seleccionado -->
       {#if selectedPatient}
         <div id="patientInfoFields" class="auth-info-summary">
-          <div class="row">
-            <div class="col-md-4">
+          <div class="row g-2">
+            <div class="col-sm-6">
               <span class="auth-info-label">Nombre</span>
               <div>{selectedPatient.firstName}</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-sm-6">
               <span class="auth-info-label">Apellido</span>
               <div>{selectedPatient.lastName}</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-12">
               <span class="auth-info-label">Email</span>
               <div>{selectedPatient.email}</div>
             </div>
@@ -978,7 +999,7 @@
             id="appointmentDate"
             name="appointmentDate"
             min={todayIso}
-            value={form?.oldData?.appointmentDate ?? ""}
+            bind:value={selectedDate}
             aria-invalid={fieldErrorFor(fieldErrors, "date")
               ? "true"
               : undefined}
@@ -1005,7 +1026,7 @@
             name="appointmentTime"
             min="08:00"
             max="17:30"
-            value={form?.oldData?.appointmentTime ?? ""}
+            bind:value={selectedTime}
             aria-invalid={fieldErrorFor(fieldErrors, "time")
               ? "true"
               : undefined}
@@ -1024,6 +1045,63 @@
       <div id="appointment-hours-help" class="auth-help-text mb-3">
         {APPOINTMENT_HOURS_HELP}
       </div>
+
+      {#if selectedDentistId && selectedDate}
+        <div class="auth-staff-slots mb-3" aria-live="polite">
+          <div class="auth-staff-slots-head">
+            <span class="auth-info-label mb-0">Horarios libres (30 min)</span>
+            {#if !dateProblem && !slotsLoading && !slotsError}
+              <span class="auth-staff-slots-count">
+                {slots.length}
+                {slots.length === 1 ? "disponible" : "disponibles"}
+              </span>
+            {/if}
+          </div>
+          {#if dateProblem}
+            <p class="auth-help-text mb-0">{dateProblem}</p>
+          {:else if slotsLoading}
+            <p class="auth-help-text mb-0">Buscando horarios libres...</p>
+          {:else if slotsError}
+            <div class="auth-staff-slots-error">
+              <span class="auth-help-text mb-0">{slotsError}</span>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                on:click={() =>
+                  void loadSlots(selectedDentistId, selectedDate, {
+                    force: true,
+                    patientId: selectedPatientId,
+                  })}
+              >
+                Reintentar
+              </button>
+            </div>
+          {:else if slots.length === 0}
+            <p class="auth-help-text mb-0">
+              No quedan horarios libres de 30 minutos para ese día.
+            </p>
+          {:else}
+            <div
+              class="auth-slot-grid"
+              role="group"
+              aria-label="Horarios libres disponibles"
+            >
+              {#each slots as slot (slot)}
+                <button
+                  type="button"
+                  class="auth-slot-chip"
+                  aria-pressed={selectedTime === slot}
+                  on:click={() => {
+                    selectedTime = slot;
+                  }}
+                >
+                  {slot}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <!-- Descripción -->
       <div class="mb-3">

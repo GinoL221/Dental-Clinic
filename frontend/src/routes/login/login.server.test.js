@@ -26,10 +26,19 @@ describe("Login Route Server Actions & Loader", () => {
       });
     });
 
-    it("should return empty object if user is not logged in", async () => {
-      const event = createMockEvent({ locals: {} });
-      const result = await load(event);
-      expect(result).toEqual({});
+    it("should return demoMode flag reflecting APP_DEMO_ENABLED", async () => {
+      const prev = process.env.APP_DEMO_ENABLED;
+      delete process.env.APP_DEMO_ENABLED;
+      try {
+        const event = createMockEvent({ locals: {} });
+        expect(await load(event)).toEqual({ demoMode: false });
+
+        process.env.APP_DEMO_ENABLED = "true";
+        expect(await load(event)).toEqual({ demoMode: true });
+      } finally {
+        if (prev === undefined) delete process.env.APP_DEMO_ENABLED;
+        else process.env.APP_DEMO_ENABLED = prev;
+      }
     });
   });
 

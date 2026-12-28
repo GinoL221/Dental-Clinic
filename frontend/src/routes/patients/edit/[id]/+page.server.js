@@ -9,7 +9,10 @@ import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals, url }) {
-  const { authToken: token } = requireSession(locals, url);
+  const { user, authToken: token } = requireSession(locals, url);
+  if (user.role !== "ADMIN" && user.role !== "PATIENT") {
+    throw error(403, "No tenés permisos para editar pacientes.");
+  }
 
   const patientId = parseNumericId(params.id);
   if (!patientId) {

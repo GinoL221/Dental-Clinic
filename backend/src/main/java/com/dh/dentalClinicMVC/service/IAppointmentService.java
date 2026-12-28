@@ -39,6 +39,13 @@ public interface IAppointmentService {
   List<String> findAvailableStarts(String patientEmail, Long dentistId, LocalDate date)
       throws ResourceNotFoundException;
 
+  /**
+   * Free {@code HH:mm} starts, in order, on the half-hour grid for a dentist and an optional
+   * patient (for {@code ADMIN} and {@code DENTIST} scheduling). Read-only and advisory.
+   */
+  List<String> findAvailableStartsForStaff(Long dentistId, @Nullable Long patientId, LocalDate date)
+      throws ResourceNotFoundException;
+
   AppointmentDTO updateStatus(Long id, AppointmentStatus status) throws ResourceNotFoundException;
 
   /**

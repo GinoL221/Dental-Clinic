@@ -45,6 +45,40 @@ export function findInProgressAppointment(appointments, excludeId = null) {
 }
 
 /**
+ * Returns true when an appointment status is terminal (`COMPLETED` or `CANCELLED`).
+ * @param {string | null | undefined} status
+ * @returns {boolean}
+ */
+export function isTerminalAppointmentStatus(status) {
+  const normalized = normalizeStatus(status);
+  return normalized === "COMPLETED" || normalized === "CANCELLED";
+}
+
+/**
+ * Sorts Dentist `Agenda` rows operationally:
+ * 1) Any `IN_PROGRESS` appointment first (even from prior days, ascending),
+ * 2) Today and upcoming dates ascending,
+ * 3) Past dates descending.
+ * @param {Array<Record<string, any>> | null | undefined} appointments
+ * @param {string} todayIso
+ * @returns {Array<Record<string, any>>}
+ */
+export function sortDentistAgenda(appointments, todayIso) {
+  const list = Array.isArray(appointments) ? [...appointments] : [];
+  const inProgress = list
+    .filter((a) => normalizeStatus(a?.status) === "IN_PROGRESS")
+    .sort(compareAppointmentsAsc);
+  const rest = list.filter((a) => normalizeStatus(a?.status) !== "IN_PROGRESS");
+  const upcoming = rest
+    .filter((a) => String(a?.date || "") >= todayIso)
+    .sort(compareAppointmentsAsc);
+  const past = rest
+    .filter((a) => String(a?.date || "") < todayIso)
+    .sort((a, b) => compareAppointmentsAsc(b, a));
+  return [...inProgress, ...upcoming, ...past];
+}
+
+/**
  * Builds the Buenos Aires clinical day snapshot for the Dentist Home (`Hoy`).
  * @param {Array<Record<string, any>> | null | undefined} appointments
  * @param {Date} [clinicNow]
@@ -60,7 +94,8 @@ export function findInProgressAppointment(appointments, excludeId = null) {
  *   },
  *   spotlight: Record<string, any> | null,
  *   rest: Array<Record<string, any>>,
- *   activeInProgress: Record<string, any> | null
+ *   activeInProgress: Record<string, any> | null,
+ *   lingeringInProgress: Record<string, any> | null
  * }}
  */
 export function getDentistDaySnapshot(appointments, clinicNow = new Date()) {
@@ -95,13 +130,20 @@ export function getDentistDaySnapshot(appointments, clinicNow = new Date()) {
     ? todays.filter((appt) => String(appt.id) !== String(spotlight.id))
     : todays;
 
+  const activeInProgress = findInProgressAppointment(list);
+  const lingeringInProgress =
+    activeInProgress && activeInProgress.date !== todayIso
+      ? activeInProgress
+      : null;
+
   return {
     todayIso,
     todays,
     counts,
     spotlight,
     rest,
-    activeInProgress: findInProgressAppointment(list),
+    activeInProgress,
+    lingeringInProgress,
   };
 }
 
@@ -174,7 +216,7 @@ export function getDentistStatusChipMeta(status) {
     return {
       cls: "dentist-chip-scheduled",
       icon: "bi-clock",
-      label: "Programada",
+      label: "Programado",
     };
   }
   if (normalized === "IN_PROGRESS") {
@@ -188,14 +230,14 @@ export function getDentistStatusChipMeta(status) {
     return {
       cls: "dentist-chip-done",
       icon: "bi-check-lg",
-      label: "Completada",
+      label: "Completado",
     };
   }
   if (normalized === "CANCELLED") {
     return {
       cls: "dentist-chip-cancel",
       icon: "bi-slash-circle",
-      label: "Cancelada",
+      label: "Cancelado",
     };
   }
   return {

@@ -107,10 +107,10 @@ test("status breakdown and daily load bar charts render when data exists", async
 
   const statusLabels = await dashboard.barLabels("statusChart");
   expect(statusLabels).toEqual([
-    "Programada",
+    "Programado",
     "En curso",
-    "Completada",
-    "Cancelada",
+    "Completado",
+    "Cancelado",
   ]);
 
   const dailyLabels = await dashboard.barLabels("dailyLoadChart");

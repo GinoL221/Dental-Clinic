@@ -214,6 +214,13 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throws ResourceNotFoundException {
     Patient patient =
         patientRepository.findByEmail(patientEmail).orElseThrow(StalePrincipalException::new);
+    return findAvailableStartsForStaff(dentistId, patient.getId(), date);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<String> findAvailableStartsForStaff(Long dentistId, Long patientId, LocalDate date)
+      throws ResourceNotFoundException {
     if (!dentistRepository.existsById(dentistId)) {
       throw new ResourceNotFoundException("Dentista no encontrado con ID: " + dentistId);
     }
@@ -223,13 +230,13 @@ public class AppointmentServiceImpl implements IAppointmentService {
       return List.of();
     }
 
-    List<LocalTime> reserved =
-        Stream.concat(
-                appointmentRepository.findActiveTimesByDentist(dentistId, date, null).stream(),
-                appointmentRepository
-                    .findActiveTimesByPatient(patient.getId(), date, null)
-                    .stream())
-            .toList();
+    Stream<LocalTime> dentistReserved =
+        appointmentRepository.findActiveTimesByDentist(dentistId, date, null).stream();
+    Stream<LocalTime> patientReserved =
+        patientId != null
+            ? appointmentRepository.findActiveTimesByPatient(patientId, date, null).stream()
+            : Stream.empty();
+    List<LocalTime> reserved = Stream.concat(dentistReserved, patientReserved).toList();
 
     return Stream.iterate(
             AppointmentScheduleValidator.FIRST_START,

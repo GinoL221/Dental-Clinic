@@ -177,13 +177,75 @@ class AppointmentAvailabilityControllerTest {
   }
 
   @Test
-  void onlyAuthenticatedPatientsMayAsk() throws Exception {
+  void unauthenticatedRequestsAreUnauthorized() throws Exception {
     mockMvc.perform(availability(dentist, date)).andExpect(status().isUnauthorized());
-    for (Role role : new Role[] {Role.ADMIN, Role.DENTIST}) {
-      mockMvc
-          .perform(availability(dentist, date).with(as("staff@availability.test", role)))
-          .andExpect(status().isForbidden());
-    }
+  }
+
+  @Test
+  void adminCanQueryAvailabilityWithAndWithoutPatientId() throws Exception {
+    book(dentist, otherPatient, "09:00");
+    book(otherDentist, me, "11:00");
+
+    String withoutPatient =
+        mockMvc
+            .perform(availability(dentist, date).with(as("admin@availability.test", Role.ADMIN)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(without("09:00"), starts(withoutPatient));
+
+    String withPatient =
+        mockMvc
+            .perform(
+                availability(dentist, date)
+                    .param("patientId", String.valueOf(me))
+                    .with(as("admin@availability.test", Role.ADMIN)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(without("09:00", "11:00"), starts(withPatient));
+  }
+
+  @Test
+  void dentistAvailabilityIsForcedToOwnScheduleAndSupportsOptionalPatientId() throws Exception {
+    book(dentist, otherPatient, "10:00");
+    book(otherDentist, otherPatient, "14:00");
+    book(otherDentist, me, "15:00");
+
+    // Passing otherDentist as DENTIST must still query own dentist schedule (42001).
+    String spoofed =
+        mockMvc
+            .perform(
+                availability(otherDentist, date)
+                    .with(as("dentist42001@availability.test", Role.DENTIST)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(without("10:00"), starts(spoofed));
+
+    // Passing patientId also excludes that patient's appointment with another dentist.
+    String withPatient =
+        mockMvc
+            .perform(
+                availability(dentist, date)
+                    .param("patientId", String.valueOf(me))
+                    .with(as("dentist42001@availability.test", Role.DENTIST)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(without("10:00", "15:00"), starts(withPatient));
+  }
+
+  @Test
+  void aDentistPrincipalWithoutADentistRowIsUnauthorized() throws Exception {
+    mockMvc
+        .perform(
+            availability(dentist, date).with(as("ghost-dentist@availability.test", Role.DENTIST)))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test

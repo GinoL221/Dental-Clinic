@@ -95,11 +95,13 @@ public class AppointmentController {
     return ResponseEntity.status(HttpStatus.CREATED).body(saved);
   }
 
-  // Este endpoint consulta los inicios libres para el paciente autenticado
+  // Este endpoint consulta los inicios libres según el rol autenticado
   @Operation(
-      summary = "Inicios libres de un odontólogo en una fecha para el paciente autenticado",
+      summary = "Inicios libres de un odontólogo en una fecha",
       description =
-          "Lista ordenada de horarios HH:mm. Es informativa: la reserva vuelve a validar el turno.")
+          "Lista ordenada de horarios HH:mm. PATIENT consulta contra su propia agenda; DENTIST"
+              + " queda acotado a su propia agenda y puede indicar patientId; ADMIN puede indicar"
+              + " dentistId y opcionalmente patientId. Es informativa: la reserva vuelve a validar.")
   @ApiResponse(
       responseCode = "404",
       description = "Odontólogo no encontrado",
@@ -108,13 +110,22 @@ public class AppointmentController {
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
   @GetMapping("/availability")
-  @PreAuthorize("hasRole('PATIENT')")
+  @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public ResponseEntity<List<String>> availability(
       @RequestParam(required = false) @Nullable Long dentistId,
       @RequestParam(required = false) @Nullable String date,
+      @RequestParam(required = false) @Nullable Long patientId,
       Authentication auth)
       throws ResourceNotFoundException {
-    if (dentistId == null || date == null) {
+    boolean isDentist =
+        !AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
+            && AuthorizationUtils.hasRole(auth, "ROLE_DENTIST");
+    boolean isPatient =
+        !AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
+            && !isDentist
+            && AuthorizationUtils.hasRole(auth, "ROLE_PATIENT");
+
+    if (date == null || (!isDentist && dentistId == null)) {
       throw new IllegalArgumentException("Los parámetros 'dentistId' y 'date' son obligatorios");
     }
     // ISO parsing checks the calendar but also takes signed years beyond four digits.
@@ -127,8 +138,21 @@ public class AppointmentController {
     } catch (DateTimeParseException e) {
       throw new IllegalArgumentException("Fecha inválida: " + date);
     }
+
+    if (isPatient) {
+      return ResponseEntity.ok(
+          appointmentService.findAvailableStarts(
+              auth.getName(), Objects.requireNonNull(dentistId), day));
+    }
+    if (isDentist) {
+      DentistResponseDTO ownDentist =
+          dentistService.findByEmailAsDTO(auth.getName()).orElseThrow(StalePrincipalException::new);
+      return ResponseEntity.ok(
+          appointmentService.findAvailableStartsForStaff(ownDentist.getId(), patientId, day));
+    }
     return ResponseEntity.ok(
-        appointmentService.findAvailableStarts(auth.getName(), dentistId, day));
+        appointmentService.findAvailableStartsForStaff(
+            Objects.requireNonNull(dentistId), patientId, day));
   }
 
   // Este endpoint busca un turno por ID
