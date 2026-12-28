@@ -141,6 +141,22 @@
   margin-top: var(--s-3);
 }
 
+.dentist-lingering-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.dentist-lingering-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 /* === Solid surfaces === */
 .dentist-sheet {
   background-color: var(--white);

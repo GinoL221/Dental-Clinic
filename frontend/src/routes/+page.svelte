@@ -21,7 +21,9 @@
     getDentistQuickActions,
     getDentistStatusChipMeta,
     getDentistStatusSuccessMessage,
+    isTerminalAppointmentStatus,
   } from "#lib/utils/dentistSchedule.js";
+  import { formatLocalDate } from "#lib/utils/formatters.js";
   import {
     formatBookingDateLong,
     getUpcomingWeekdays,
@@ -583,6 +585,54 @@
           </div>
         </div>
       {:else}
+        {#if dentistDay.lingeringInProgress}
+          {@const lingering = dentistDay.lingeringInProgress}
+          {@const lingeringPatient = getDentistPatientName(lingering.patientId)}
+          <div
+            class="alert alert-warning dentist-lingering-alert"
+            role="status"
+          >
+            <div class="alert-msg">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <div class="alert-body">
+                <strong class="alert-title"
+                  >Tenés un turno en curso pendiente de cierre</strong
+                >
+                <span class="alert-text">
+                  {lingeringPatient} · {formatLocalDate(lingering.date)} a las {lingering.time}.
+                  Cerralo antes de iniciar otro turno.
+                </span>
+              </div>
+            </div>
+            <div class="dentist-lingering-actions">
+              <form
+                method="POST"
+                action="?/updateStatus"
+                class="dentist-inline-form"
+                use:enhance={handleDentistStatusEnhance}
+              >
+                <input type="hidden" name="id" value={lingering.id} />
+                <input type="hidden" name="status" value="COMPLETED" />
+                <button
+                  type="submit"
+                  class="btn btn-primary dentist-btn-compact"
+                  disabled={dentistStatusBusy}
+                  aria-label={`Completar turno pendiente de ${lingeringPatient} (${lingering.time})`}
+                >
+                  <i class="bi bi-check-lg" aria-hidden="true"></i>
+                  Completar
+                </button>
+              </form>
+              <a
+                href="/appointments"
+                class="btn btn-outline-primary dentist-btn-compact"
+              >
+                Ver en agenda
+              </a>
+            </div>
+          </div>
+        {/if}
+
         <div
           class="dentist-day-summary"
           role="group"
@@ -805,14 +855,16 @@
                           </form>
                         {/if}
                       {/each}
-                      <a
-                        href={`/appointments/edit/${appt.id}`}
-                        class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
-                        title="Editar turno"
-                        aria-label={`Editar turno de ${patientName} (${appt.time})`}
-                      >
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                      </a>
+                      {#if !isTerminalAppointmentStatus(appt.status)}
+                        <a
+                          href={`/appointments/edit/${appt.id}`}
+                          class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
+                          title="Editar turno"
+                          aria-label={`Editar turno de ${patientName} (${appt.time})`}
+                        >
+                          <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </a>
+                      {/if}
                     </div>
                   </li>
                 {/each}
