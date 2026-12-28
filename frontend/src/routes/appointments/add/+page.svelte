@@ -899,16 +899,16 @@
       <!-- Información del paciente seleccionado -->
       {#if selectedPatient}
         <div id="patientInfoFields" class="auth-info-summary">
-          <div class="row">
-            <div class="col-md-4">
+          <div class="row g-2">
+            <div class="col-sm-6">
               <span class="auth-info-label">Nombre</span>
               <div>{selectedPatient.firstName}</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-sm-6">
               <span class="auth-info-label">Apellido</span>
               <div>{selectedPatient.lastName}</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-12">
               <span class="auth-info-label">Email</span>
               <div>{selectedPatient.email}</div>
             </div>

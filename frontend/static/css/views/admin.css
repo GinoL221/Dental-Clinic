@@ -615,6 +615,14 @@
 }
 
 /* Keep quick status buttons pill-shaped inside list table Acciones cell */
+.admin-row-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+}
+
 .table-container
   .table
   > tbody
@@ -625,6 +633,13 @@
   min-width: 0;
   border-radius: var(--r-pill);
   padding: var(--s-1) var(--s-3);
+}
+
+@media (max-width: 767.98px) {
+  .admin-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 /* Temp password leave-guard warning */

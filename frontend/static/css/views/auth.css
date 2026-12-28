@@ -153,6 +153,15 @@
   font-size: 1.05rem;
 }
 
+.auth-form select.auth-input {
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+}
+
+.auth-input.password-input {
+  padding-right: 3.25rem;
+}
+
 .auth-form select.auth-input,
 .auth-form input[type="date"].auth-input,
 .auth-form input[type="time"].auth-input,
@@ -207,6 +216,11 @@
   margin-bottom: var(--s-4);
   font-size: var(--fs-2);
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.auth-info-summary .row > * {
+  min-width: 0;
 }
 
 .auth-info-label {

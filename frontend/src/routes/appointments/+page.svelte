@@ -928,9 +928,7 @@
                       >
                     </td>
                     <td data-label="Acciones" role="cell" class="text-center">
-                      <div
-                        class="d-flex justify-content-center gap-2 flex-wrap"
-                      >
+                      <div class="admin-row-actions">
                         {#if isAdmin && appointment.status === "SCHEDULED"}
                           <form
                             method="POST"
