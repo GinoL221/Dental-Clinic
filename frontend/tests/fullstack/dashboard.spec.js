@@ -15,6 +15,7 @@ import { DashboardPage } from "./pages/dashboard.js";
 
 const NO_MATCH_FROM = "2099-01-01";
 const NO_MATCH_TO = "2099-01-02";
+const NON_ADMIN_EMAIL = process.env.E2E_NON_ADMIN_EMAIL || "";
 
 test("filter round trip via URL params narrows the snapshot and survives a reload", async ({
   adminPage,
@@ -198,7 +199,7 @@ test("dashboard 1-click transitions surface real 409 conflicts, complete active 
   const patients = await patientsRes.json();
   const dentists = await dentistsRes.json();
   const patient = patients.find(
-    (/** @type {any} */ p) => p.email === "e2e.patient@dentalclinic.test",
+    (/** @type {any} */ p) => p.email === NON_ADMIN_EMAIL,
   );
   const dentist = dentists.find(
     (/** @type {any} */ d) => d.email === "e2e.dentist@dentalclinic.test",
