@@ -223,6 +223,76 @@
   min-width: 0;
 }
 
+.auth-staff-slots {
+  border: var(--b-1) solid var(--line);
+  border-radius: var(--r-2);
+  background-color: var(--sky-pale);
+  padding: var(--s-3) var(--s-4);
+}
+
+.auth-staff-slots-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.auth-staff-slots-count {
+  font-size: var(--fs-1);
+  font-weight: 700;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-staff-slots-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.auth-slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.auth-slot-chip {
+  min-height: var(--h-control);
+  min-width: 4.5rem;
+  padding: var(--s-1) var(--s-3);
+  border: var(--b-2) solid var(--control-line);
+  border-radius: var(--r-2);
+  background-color: var(--white);
+  color: var(--ink);
+  font: 700 var(--fs-1)/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.auth-slot-chip:hover {
+  border-color: var(--ink);
+  background-color: var(--sky);
+}
+
+.auth-slot-chip[aria-pressed="true"] {
+  background-color: var(--blue-dark);
+  border-color: var(--blue-dark);
+  color: var(--white);
+}
+
+.auth-slot-chip:focus-visible {
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+}
+
 .auth-info-label {
   display: block;
   font-weight: 700;
