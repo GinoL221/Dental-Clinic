@@ -102,6 +102,7 @@ public class PatientController {
       requestDTO.setEmail(null); // email not self-changeable here
       requestDTO.setCardIdentity(
           null); // avoid confusing unique-constraint collision on self-update
+      requestDTO.setAdmissionDate(null); // admission date is clinic-managed, not self-changeable
       if (!isBlank(requestDTO.getPassword())) {
         // T5 (auth-security-hardening S1): password rotation goes through
         // /auth/change-password; a self-update carrying a password is rejected

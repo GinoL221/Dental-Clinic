@@ -165,6 +165,57 @@ class PatientControllerAuthzTest {
   }
 
   @Test
+  public void
+      whenPatientUpdatesOwnRecordWithDifferentAdmissionDate_thenAdmissionDateIsPreservedNotOverwritten()
+          throws Exception {
+    Patient own = seedPatient("admission-owner@test.com", 70020, "Original", "Name");
+    LocalDate originalAdmissionDate = LocalDate.of(2025, 6, 15);
+    own.setAdmissionDate(originalAdmissionDate);
+    patientRepository.save(own);
+
+    Map<String, Object> body = fullUpdateBody("Updated", "Name", "admission-owner@test.com", 70020);
+    body.put("admissionDate", "2020-01-01");
+
+    mockMvc
+        .perform(
+            put("/patients/{id}", own.getId())
+                .with(csrf())
+                .with(authAs("admission-owner@test.com", "PATIENT"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)))
+        .andExpect(status().isOk());
+
+    Patient reloaded = patientRepository.findById(own.getId()).orElseThrow();
+    assertEquals("Updated", reloaded.getFirstName(), "Other fields must still update");
+    assertEquals(
+        originalAdmissionDate,
+        reloaded.getAdmissionDate(),
+        "Self-update must not change admissionDate even when a different date is submitted");
+  }
+
+  @Test
+  public void whenAdminUpdatesPatientAdmissionDate_thenAdmissionDateIsUpdated() throws Exception {
+    Patient target = seedPatient("admin-admission-target@test.com", 70021, "Before", "Admin");
+    LocalDate newAdmissionDate = LocalDate.of(2025, 1, 10);
+
+    Map<String, Object> body =
+        fullUpdateBody("After", "Admin", "admin-admission-target@test.com", 70021);
+    body.put("admissionDate", newAdmissionDate.toString());
+
+    mockMvc
+        .perform(
+            put("/patients/{id}", target.getId())
+                .with(csrf())
+                .with(authAs("admin@test.com", "ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)))
+        .andExpect(status().isOk());
+
+    Patient reloaded = patientRepository.findById(target.getId()).orElseThrow();
+    assertEquals(newAdmissionDate, reloaded.getAdmissionDate());
+  }
+
+  @Test
   public void whenPatientRequestsUpdateOfDifferentPathId_thenForbiddenAndVictimUnchanged()
       throws Exception {
     seedPatient("attacker@test.com", 70002, "Attacker", "Self");

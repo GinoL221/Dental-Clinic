@@ -1,4 +1,4 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
 import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireSession } from "../../lib/sessionGuard.js";
@@ -7,6 +7,9 @@ import { parseNumericId } from "../../lib/validation/routeId.js";
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
+  if (user.role !== "ADMIN" && user.role !== "DENTIST") {
+    throw error(403, "No tenés permisos para ver el listado de pacientes.");
+  }
   try {
     const patients = await apiFetch("/api/patients", {
       headers: getAuthHeaders(token),

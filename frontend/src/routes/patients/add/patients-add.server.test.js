@@ -38,12 +38,21 @@ describe("Patient Add Route Server Actions & Loader", () => {
       });
     });
 
-    it("should return empty object if authenticated", async () => {
+    it("should return empty object if authenticated as ADMIN", async () => {
       const event = createMockEvent({
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
       });
       const result = await load(event);
       expect(result).toEqual({});
+    });
+
+    it("should throw 403 when PATIENT or DENTIST accesses /patients/add directly", async () => {
+      for (const role of ["PATIENT", "DENTIST"]) {
+        const event = createMockEvent({
+          locals: { user: { id: 2, role }, authToken: "mock-token" },
+        });
+        await expect(load(event)).rejects.toMatchObject({ status: 403 });
+      }
     });
   });
 

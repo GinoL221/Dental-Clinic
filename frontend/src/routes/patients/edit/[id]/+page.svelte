@@ -196,21 +196,39 @@
       <label for="admissionDate" class="form-label"
         >Fecha de Admisión <span aria-hidden="true">*</span></label
       >
+      {#if isPatientRole}
+        <input
+          type="hidden"
+          name="admissionDate"
+          value={patient.admissionDate || ""}
+        />
+      {/if}
       <input
         type="date"
         class="form-control auth-input"
         class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "admissionDate"))}
         id="admissionDate"
-        name="admissionDate"
+        name={isPatientRole ? undefined : "admissionDate"}
         value={patient.admissionDate || ""}
+        disabled={isPatientRole}
         aria-invalid={fieldErrorFor(fieldErrors, "admissionDate")
           ? "true"
           : undefined}
-        aria-describedby={fieldErrorFor(fieldErrors, "admissionDate")
-          ? "admissionDate-error"
-          : undefined}
+        aria-describedby={[
+          fieldErrorFor(fieldErrors, "admissionDate")
+            ? "admissionDate-error"
+            : null,
+          isPatientRole ? "admissionDate-role-note" : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined}
         required
       />
+      {#if isPatientRole}
+        <div id="admissionDate-role-note" class="auth-help-text">
+          Solo lectura para el paciente; lo gestiona administración.
+        </div>
+      {/if}
       {#if fieldErrorFor(fieldErrors, "admissionDate")}
         <p id="admissionDate-error" class="field-error">
           {fieldErrorFor(fieldErrors, "admissionDate")}

@@ -26,12 +26,16 @@ test("PATIENT en /patients/edit/{id} tiene DNI y email bloqueados y preserva val
 
     await expect(nonAdminPage.locator("#cardIdentity")).toBeDisabled();
     await expect(nonAdminPage.locator("#email")).toBeDisabled();
+    await expect(nonAdminPage.locator("#admissionDate")).toBeDisabled();
     await expect(nonAdminPage.locator("#cardIdentity-role-note")).toContainText(
       "Solo lectura para el paciente",
     );
     await expect(nonAdminPage.locator("#email-role-note")).toContainText(
       "Solo lectura para el paciente",
     );
+    await expect(
+      nonAdminPage.locator("#admissionDate-role-note"),
+    ).toContainText("Solo lectura para el paciente");
 
     const updatedFirstName = "PacienteEditadoE2E";
     await nonAdminPage.fill("#firstName", updatedFirstName);
