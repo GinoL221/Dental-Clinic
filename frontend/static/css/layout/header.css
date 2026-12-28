@@ -34,6 +34,12 @@
   padding-block: var(--s-2);
 }
 
+.navbar > .navbar-inner {
+  inline-size: min(100% - 2 * var(--gutter), var(--page-max));
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
 .navbar-collapse {
   align-items: center;
 }
@@ -41,6 +47,11 @@
 @media (min-width: 992px) {
   .navbar-nav {
     gap: var(--s-2);
+  }
+
+  .navbar-nav .nav-link,
+  .user-dropdown .dropdown-toggle {
+    white-space: nowrap;
   }
 }
 
@@ -88,9 +99,36 @@
   width: auto;
 }
 
-@media (min-width: 992px) {
+@media (min-width: 1200px) {
   .navbar-brand .brand-logo {
     height: 3rem;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .navbar-nav {
+    gap: var(--s-1);
+  }
+
+  .navbar-brand {
+    margin-inline-end: var(--s-2);
+  }
+
+  .navbar-brand .brand-logo {
+    height: 2.5rem;
+  }
+
+  .nav-link {
+    padding-inline: var(--s-2);
+  }
+
+  .nav-link.nav-book {
+    padding-inline: var(--s-3);
+    margin-inline-start: var(--s-1);
+  }
+
+  .user-dropdown .dropdown-toggle {
+    padding-inline: var(--s-3);
   }
 }
 
