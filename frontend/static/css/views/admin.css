@@ -18,11 +18,6 @@
   margin-inline: auto;
 }
 
-/* Preserve Bootstrap Icon metrics when body uses font-size-adjust */
-.admin-page .bi {
-  font-size-adjust: none;
-}
-
 /* === Page Header === */
 .admin-page-head {
   display: flex;

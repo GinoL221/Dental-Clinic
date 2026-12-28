@@ -22,6 +22,7 @@ describe("FormCard", () => {
       screen.getByRole("link", { name: /Volver a pacientes/ }),
     ).toHaveAttribute("href", "/patients");
     expect(container.querySelector(".auth-card--wide")).not.toBeNull();
+    expect(container.querySelector(".auth-title-rule")).toBeNull();
   });
 
   it("renders general error and fieldErrors inside role=alert banner", () => {

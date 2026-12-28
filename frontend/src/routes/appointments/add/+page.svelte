@@ -866,7 +866,7 @@
   {/if}
 {:else}
   <FormCard
-    title={isDentistRole ? "Programar turno" : "Agregar Turno"}
+    title="Programar turno"
     subtitle="Programar un nuevo turno"
     error={form?.error}
     fieldErrors={form?.fieldErrors}

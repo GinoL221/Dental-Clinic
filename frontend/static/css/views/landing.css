@@ -218,7 +218,7 @@
 }
 
 .poster-foot-note {
-  margin: var(--s-4) 0 0 var(--s-1);
+  margin: var(--s-4) 0 0;
   font-size: var(--fs-2);
   color: var(--ink);
   max-width: none;
@@ -276,7 +276,7 @@
 }
 
 .poster-steps h3 {
-  margin: var(--s-1) 0 var(--s-2);
+  margin: var(--s-3) 0 var(--s-2);
   font-size: var(--fs-5);
   color: var(--ink);
 }
@@ -516,10 +516,10 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  min-width: 2.25rem;
-  min-height: 2.25rem;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-width: var(--h-control);
+  min-height: var(--h-control);
   padding: 0;
   border: var(--b-2) solid var(--control-line);
   border-radius: 50%;

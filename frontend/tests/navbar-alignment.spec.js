@@ -111,4 +111,54 @@ test.describe("Alineación del encabezado con el contenido principal", () => {
       expect(overflow).toBe(false);
     }
   });
+
+  test("Pulido visual: sin ícono en H1 de registro, .bi sin encogimiento y listas Admin alineadas", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+
+    await page.goto("/users/register");
+    const regCheck = await page.evaluate(() => ({
+      h1Icons: document.querySelectorAll("h1 i, h1 svg").length,
+      titleRules: document.querySelectorAll(".auth-title-rule").length,
+    }));
+    expect(regCheck.h1Icons).toBe(0);
+    expect(regCheck.titleRules).toBe(0);
+
+    await page.goto("/login");
+    await page.fill("#email", "admin@dentalclinic.com");
+    await page.fill("#password", "Admin123!");
+    await page.click('.auth-form button[type="submit"]');
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    await page.goto("/appointments");
+    const listCheck = await page.evaluate(() => {
+      const nav = document.querySelector("header nav > div");
+      const listWrap = document.querySelector("main .list-wrap");
+      const addIcon = document.querySelector(".btn-add-primary .bi");
+      if (!nav || !listWrap || !addIcon) return null;
+      const navRect = nav.getBoundingClientRect();
+      const wrapRect = listWrap.getBoundingClientRect();
+      return {
+        leftDiff: Math.abs(navRect.left - wrapRect.left),
+        rightDiff: Math.abs(navRect.right - wrapRect.right),
+        iconFontSizeAdjust: getComputedStyle(addIcon).fontSizeAdjust,
+        listTitleRules: document.querySelectorAll(".list-title-rule").length,
+      };
+    });
+    expect(listCheck).not.toBeNull();
+    expect(listCheck?.leftDiff).toBeLessThanOrEqual(2);
+    expect(listCheck?.rightDiff).toBeLessThanOrEqual(2);
+    expect(listCheck?.iconFontSizeAdjust).toBe("none");
+    expect(listCheck?.listTitleRules).toBe(0);
+
+    await page.goto("/dentists/add");
+    const submitHeight = await page
+      .locator('.auth-actions button[type="submit"]')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    expect(submitHeight).toBeLessThanOrEqual(56);
+
+    await page.goto("/appointments/add");
+    await expect(page.locator("h1")).toHaveText("Programar turno");
+  });
 });

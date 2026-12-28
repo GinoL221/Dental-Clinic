@@ -28,10 +28,7 @@ describe("ListPageHeader", () => {
       screen.queryByRole("button", { name: "Limpiar búsqueda" }),
     ).not.toBeInTheDocument();
 
-    expect(container.querySelector(".list-title-rule")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    expect(container.querySelector(".list-title-rule")).toBeNull();
   });
 
   it("renders add link only when canAdd, addHref, and addLabel are all provided", async () => {
