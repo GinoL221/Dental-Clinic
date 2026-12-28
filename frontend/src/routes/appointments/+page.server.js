@@ -4,6 +4,7 @@ import {
   getAuthHeaders,
   isUncertainBackendError,
 } from "../../lib/api.js";
+import { executeAppointmentStatusUpdate } from "../../lib/server/appointmentStatusAction.js";
 import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireSession } from "../../lib/sessionGuard.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
@@ -12,6 +13,7 @@ import { parseNumericId } from "../../lib/validation/routeId.js";
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
   const isPatient = user.role === "PATIENT";
+  const isDentist = user.role === "DENTIST";
   const selfPatient =
     isPatient && user.id != null && (user.firstName || user.lastName)
       ? [
@@ -25,9 +27,8 @@ export async function load({ locals, url }) {
 
   try {
     let auxiliaryFailed = false;
-    const appointmentsEndpoint = isPatient
-      ? "/api/appointments"
-      : "/api/appointments/search";
+    const appointmentsEndpoint =
+      isPatient || isDentist ? "/api/appointments" : "/api/appointments/search";
     const [res, patients, dentists] = await Promise.all([
       apiFetch(appointmentsEndpoint, { headers: getAuthHeaders(token) }),
       isPatient
@@ -38,12 +39,14 @@ export async function load({ locals, url }) {
               return [];
             },
           ),
-      apiFetch("/api/dentists", { headers: getAuthHeaders(token) }).catch(
-        () => {
-          auxiliaryFailed = true;
-          return [];
-        },
-      ),
+      isDentist
+        ? Promise.resolve([])
+        : apiFetch("/api/dentists", { headers: getAuthHeaders(token) }).catch(
+            () => {
+              auxiliaryFailed = true;
+              return [];
+            },
+          ),
     ]);
 
     const appointments = Array.isArray(res) ? res : res?.content || [];
@@ -52,7 +55,9 @@ export async function load({ locals, url }) {
       patients,
       dentists,
       user,
-      ...(isPatient ? { clinicNowIso: new Date().toISOString() } : {}),
+      ...(isPatient || isDentist
+        ? { clinicNowIso: new Date().toISOString() }
+        : {}),
       ...(auxiliaryFailed
         ? {
             partialWarning:
@@ -160,4 +165,10 @@ export const actions = {
       });
     }
   },
+  updateStatus: async ({ request, locals }) =>
+    executeAppointmentStatusUpdate({
+      request,
+      locals,
+      allowedRoles: ["DENTIST", "ADMIN"],
+    }),
 };

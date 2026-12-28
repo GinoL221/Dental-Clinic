@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
@@ -31,19 +32,26 @@
   );
   $: isAdmin = data.user?.role === "ADMIN";
   $: isDentistRole = data.user?.role === "DENTIST";
+  $: cancelHref = isDentistRole ? "/" : "/dentists";
 </script>
 
 <svelte:head>
-  <title>Editar Odontólogo | Dental Clinic</title>
+  <title
+    >{isDentistRole ? "Mi perfil" : "Editar Odontólogo"} | Dental Clinic</title
+  >
 </svelte:head>
 
 <FormCard
-  title="Editar Odontólogo"
-  subtitle="Modificá los datos del odontólogo"
+  title={isDentistRole ? "Mi perfil" : "Editar Odontólogo"}
+  subtitle={isDentistRole
+    ? "Actualizá tu nombre y consultá tus datos profesionales"
+    : "Modificá los datos del odontólogo"}
   error={form?.error}
   fieldErrors={form?.fieldErrors}
-  backHref="/dentists"
-  backLabel="Volver a la lista de odontólogos"
+  backHref={cancelHref}
+  backLabel={isDentistRole
+    ? "Volver a hoy"
+    : "Volver a la lista de odontólogos"}
 >
   <form
     method="POST"
@@ -51,6 +59,13 @@
     class="auth-form"
     use:enhance={handleEnhance}
   >
+    {#if isDentistRole && page.url.searchParams.get("saved") === "true" && !form?.error && !form?.fieldErrors}
+      <div class="alert alert-success" role="status">
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+        Tus datos se actualizaron correctamente.
+      </div>
+    {/if}
+
     <p class="auth-required-legend">
       Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
     </p>
@@ -201,13 +216,17 @@
     </div>
 
     <div class="auth-actions">
-      <a href="/dentists" class="btn btn-outline-primary">Cancelar</a>
+      <a href={cancelHref} class="btn btn-outline-primary">Cancelar</a>
       <button
         type="submit"
         class="btn auth-btn-primary"
         disabled={isSubmitting}
       >
-        {isSubmitting ? "Guardando..." : "Actualizar Odontólogo"}
+        {isSubmitting
+          ? "Guardando..."
+          : isDentistRole
+            ? "Guardar cambios"
+            : "Actualizar Odontólogo"}
       </button>
     </div>
   </form>

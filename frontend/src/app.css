@@ -31,6 +31,7 @@
 @import "../static/css/views/dashboard.css";
 @import "../static/css/views/error.css";
 @import "../static/css/views/patient.css";
+@import "../static/css/views/dentist.css";
 
 /* Responsive (loaded after views so breakpoint overrides win cleanly) */
 @import "../static/css/utilities/responsive.css";

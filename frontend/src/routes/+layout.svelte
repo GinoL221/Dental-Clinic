@@ -92,6 +92,49 @@
                   Pedir turno
                 </a>
               </li>
+            {:else if user.role === "DENTIST"}
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/"
+                  aria-current={pathname === "/" ? "page" : undefined}
+                >
+                  Hoy
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/appointments"
+                  aria-current={pathname === "/appointments"
+                    ? "page"
+                    : undefined}
+                >
+                  Agenda
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/patients"
+                  aria-current={pathname.startsWith("/patients")
+                    ? "page"
+                    : undefined}
+                >
+                  Pacientes
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link nav-book"
+                  href="/appointments/add"
+                  aria-current={pathname === "/appointments/add"
+                    ? "page"
+                    : undefined}
+                >
+                  Programar turno
+                </a>
+              </li>
             {:else}
               {#if user.role === "ADMIN"}
                 <li class="nav-item">
@@ -169,25 +212,6 @@
                       >
                     </li>
                   </ul>
-                </li>
-              {:else if user.role === "DENTIST"}
-                <li class="nav-item">
-                  <a
-                    class="nav-link"
-                    href="/patients"
-                    aria-current={pathname.startsWith("/patients")
-                      ? "page"
-                      : undefined}>Pacientes</a
-                  >
-                </li>
-                <li class="nav-item">
-                  <a
-                    class="nav-link"
-                    href="/dentists"
-                    aria-current={pathname.startsWith("/dentists")
-                      ? "page"
-                      : undefined}>Odontólogos</a
-                  >
                 </li>
               {:else}
                 <li class="nav-item">

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
+import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
@@ -178,6 +179,27 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
           () -> appointmentService.cancelOwn(patientEmail, id),
           () -> appointmentService.cancelOwn(patientEmail, id));
       assertEquals("CANCELLED", statusOf(id));
+      jdbcTemplate.update("DELETE FROM appointments");
+    }
+  }
+
+  @Test
+  void competingInProgressTransitionsForOneDentistSucceedOnlyOnce() throws Exception {
+    long dentist = dentist(1);
+    long firstPatient = patient(1);
+    long secondPatient = patient(2);
+
+    for (int round = 0; round < ROUNDS; round++) {
+      long first = save(dentist, firstPatient, "10:00").getId();
+      long second = save(dentist, secondPatient, "11:00").getId();
+      assertOneLoser(
+          InvalidStatusTransitionException.class,
+          () -> appointmentService.updateStatus(first, AppointmentStatus.IN_PROGRESS),
+          () -> appointmentService.updateStatus(second, AppointmentStatus.IN_PROGRESS));
+      assertEquals(
+          1,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM appointments WHERE status = 'IN_PROGRESS'", Integer.class));
       jdbcTemplate.update("DELETE FROM appointments");
     }
   }

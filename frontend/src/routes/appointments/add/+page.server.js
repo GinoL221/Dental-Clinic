@@ -25,6 +25,7 @@ function isBookingReceipt(receipt) {
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
   const isPatient = user.role === "PATIENT";
+  const isDentist = user.role === "DENTIST";
 
   try {
     const [patients, dentists] = await Promise.all([
@@ -90,7 +91,18 @@ export async function load({ locals, url }) {
       };
     }
 
-    return { patients, dentists, isPatient: false, user };
+    return {
+      patients,
+      dentists,
+      isPatient: false,
+      user,
+      ...(isDentist
+        ? {
+            initialDentistId: user.id != null ? String(user.id) : null,
+            clinicNowIso: new Date().toISOString(),
+          }
+        : {}),
+    };
   } catch (err) {
     handleLoaderError(err, {
       forbiddenMessage: "No tenés permisos para programar turnos.",
@@ -108,6 +120,7 @@ export const actions = {
 
     const token = locals.authToken;
     const isPatient = locals.user.role === "PATIENT";
+    const isDentist = locals.user.role === "DENTIST";
     const data = await request.formData();
     const patientId = String(data.get("patientId") || "");
     const dentistId = String(data.get("dentistId") || "");
@@ -122,9 +135,16 @@ export const actions = {
       resolvedPatientId = parseInt(patientId);
     }
 
+    let resolvedDentistId = null;
+    if (isDentist) {
+      resolvedDentistId = locals.user.id;
+    } else if (dentistId) {
+      resolvedDentistId = parseInt(dentistId);
+    }
+
     const appointmentData = {
       patientId: resolvedPatientId,
-      dentistId: dentistId ? parseInt(dentistId) : null,
+      dentistId: resolvedDentistId,
       date: appointmentDate,
       time: appointmentTime,
       description: description || "",

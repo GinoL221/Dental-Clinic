@@ -65,6 +65,30 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       });
     });
 
+    it("should return initialDentistId and clinicNowIso for DENTIST", async () => {
+      const mockPatients = [{ id: 1, firstName: "Juan" }];
+      const mockDentists = [{ id: 2, firstName: "María" }];
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockPatients)
+        .mockResolvedValueOnce(mockDentists);
+
+      const user = { id: 2, role: "DENTIST", firstName: "María" };
+      const event = /** @type {any} */ ({
+        locals: { user, authToken: "dentist-token" },
+      });
+
+      const result = await load(event);
+      expect(result).toEqual({
+        patients: mockPatients,
+        dentists: mockDentists,
+        isPatient: false,
+        user,
+        initialDentistId: "2",
+        clinicNowIso: expect.any(String),
+      });
+    });
+
     it("should not call /api/patients if role is PATIENT and return isPatient=true", async () => {
       const mockDentists = [{ id: 2, firstName: "Dr. Jane" }];
       vi.mocked(api.apiFetch).mockResolvedValueOnce(mockDentists);
@@ -233,6 +257,42 @@ describe("Appointments Add Route Server Actions & Loader", () => {
           date: "2026-07-07",
           time: "10:00",
           description: "Routine Checkup",
+        }),
+      });
+    });
+
+    it("should force dentistId from locals.user.id when user role is DENTIST", async () => {
+      const formData = new URLSearchParams();
+      formData.append("patientId", "1");
+      formData.append("dentistId", "999");
+      formData.append("appointmentDate", "2026-12-28");
+      formData.append("appointmentTime", "10:00");
+      formData.append("description", "Control");
+
+      vi.mocked(api.apiFetch).mockResolvedValue({ id: 50 });
+
+      const event = /** @type {any} */ ({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 2, role: "DENTIST" }, authToken: "d-tok" },
+      });
+
+      await expect(actions.default(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/appointments",
+      });
+
+      expect(api.apiFetch).toHaveBeenCalledWith("/api/appointments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer d-tok",
+        },
+        body: JSON.stringify({
+          patientId: 1,
+          dentistId: 2,
+          date: "2026-12-28",
+          time: "10:00",
+          description: "Control",
         }),
       });
     });

@@ -103,7 +103,12 @@ export const actions = {
         body: JSON.stringify(dentistData),
       });
 
-      throw redirect(303, "/dentists");
+      throw redirect(
+        303,
+        locals.user.role === "DENTIST"
+          ? `/dentists/edit/${dentistId}?saved=true`
+          : "/dentists",
+      );
     } catch (error) {
       const err = /** @type {any} */ (error);
       if (err.status === 303 || err.status === 302 || err.status === 307) {

@@ -42,7 +42,10 @@ test.describe("Formularios con campos bloqueados por rol (Mock E2E)", () => {
     await page.fill("#firstName", "María Editada");
     await page.click('form[action="?/update"] button[type="submit"]');
 
-    await expect(page).toHaveURL(/\/dentists$/);
+    await expect(page).toHaveURL(/\/dentists\/edit\/2\?saved=true$/);
+    await expect(page.locator('.alert-success[role="status"]')).toContainText(
+      "Tus datos se actualizaron correctamente.",
+    );
 
     const inspectRes = await request.get(
       `${BACKEND_URL}/api/__test/last-requests`,
@@ -55,6 +58,22 @@ test.describe("Formularios con campos bloqueados por rol (Mock E2E)", () => {
       email: "dentist@dentalclinic.com",
       registrationNumber: "MAT-2002",
     });
+  });
+
+  test("DENTIST en /appointments/add tiene odontólogo precargado y bloqueado", async ({
+    page,
+  }) => {
+    await loginAs(page, "dentist@dentalclinic.com", "Dentist123!");
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goto("/appointments/add");
+
+    const dentistSelect = page.locator("#dentistId");
+    await expect(dentistSelect).toBeDisabled();
+    await expect(dentistSelect).toHaveValue("2");
+    await expect(page.locator("#dentistId-role-note")).toContainText(
+      "Este turno quedará asignado a tu agenda.",
+    );
   });
 
   test("DENTIST en /appointments/edit/1 tiene odontólogo bloqueado y envía dentistId único por hidden mirror", async ({

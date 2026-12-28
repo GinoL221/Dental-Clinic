@@ -98,3 +98,43 @@ test("authenticated patient views (/, /appointments, /appointments/add, /dentist
     await expect(dialog).toBeHidden();
   }
 });
+
+test("authenticated dentist views (/, /appointments, /patients, /appointments/add, /dentists/edit/{id}) and cancel dialog have zero WCAG A/AA violations", async ({
+  dentistPage,
+}) => {
+  const token = await readAuthToken(dentistPage);
+  expect(token).toBeTruthy();
+  const meRes = await dentistPage.request.get(`${backendUrl()}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(meRes.ok()).toBe(true);
+  const me = await meRes.json();
+  const dentistId = me.id;
+
+  const routes = [
+    "/",
+    "/appointments",
+    "/patients",
+    "/appointments/add",
+    `/dentists/edit/${dentistId}`,
+  ];
+
+  for (const route of routes) {
+    await dentistPage.goto(route);
+    await expect(dentistPage.locator("main, h1").first()).toBeVisible();
+    await expectNoA11yViolations(dentistPage);
+  }
+
+  await dentistPage.goto("/appointments");
+  const cancelBtn = dentistPage
+    .getByRole("button", { name: /Cancelar turno/i })
+    .first();
+  if (await cancelBtn.isVisible()) {
+    await cancelBtn.click();
+    const dialog = dentistPage.locator("dialog.dentist-dialog");
+    await expect(dialog).toBeVisible();
+    await expectNoA11yViolations(dentistPage);
+    await dialog.getByRole("button", { name: "Mantener turno" }).click();
+    await expect(dialog).toBeHidden();
+  }
+});

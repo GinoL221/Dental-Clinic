@@ -2,6 +2,7 @@ package com.dh.dentalClinicMVC.service.impl;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
+import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalTime;
@@ -67,6 +68,17 @@ public class AppointmentScheduleGuard {
         schedule.time(),
         appointmentRepository.findActiveTimesByPatient(patientId, schedule.date(), excludedId))) {
       throw new DuplicateResourceException("El paciente ya tiene un turno en ese horario");
+    }
+  }
+
+  /**
+   * Locks the dentist row and rejects having more than one {@code IN_PROGRESS} appointment at the
+   * same time. Callers holding an appointment lock must invoke this after locking the appointment.
+   */
+  public void ensureSingleInProgress(Long dentistId, @Nullable Long excludedId) {
+    appointmentRepository.lockUserById(dentistId);
+    if (appointmentRepository.existsInProgressByDentist(dentistId, excludedId)) {
+      throw new InvalidStatusTransitionException("El odontólogo ya tiene un turno en curso");
     }
   }
 

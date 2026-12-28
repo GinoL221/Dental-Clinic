@@ -771,7 +771,8 @@ const server = http.createServer((req, res) => {
         const payload = JSON.parse(body);
         const targetPatientId =
           user?.role === "PATIENT" ? user.id : Number(payload.patientId);
-        const targetDentistId = Number(payload.dentistId);
+        const targetDentistId =
+          user?.role === "DENTIST" ? user.id : Number(payload.dentistId);
         const date = String(payload.date || "").trim();
         const time = String(payload.time || "").trim();
         const slotMin = toMinutes(time);
@@ -918,19 +919,66 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    if (
-      req.method === "PATCH" &&
-      url.pathname === "/api/appointments/1/status"
-    ) {
+    const statusMatch = /^\/api\/appointments\/(\d+)\/status$/.exec(
+      url.pathname,
+    );
+    if (req.method === "PATCH" && statusMatch) {
+      const targetId = Number(statusMatch[1]);
+      if (!user || (user.role !== "ADMIN" && user.role !== "DENTIST")) {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      const appt = appointmentsState.find((item) => item.id === targetId);
+      if (!appt) {
+        res.writeHead(404);
+        res.end(JSON.stringify({ message: "Turno no encontrado" }));
+        return;
+      }
+      if (user.role === "DENTIST" && appt.dentistId !== user.id) {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "No podés modificar este turno." }));
+        return;
+      }
       try {
-        const payload = JSON.parse(body);
+        const payload = JSON.parse(body || "{}");
+        const nextStatus = String(payload.status || "");
+        /** @type {Record<string, string[]>} */
+        const allowed = {
+          SCHEDULED: ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
+          IN_PROGRESS: ["IN_PROGRESS", "COMPLETED", "CANCELLED"],
+          COMPLETED: ["COMPLETED"],
+          CANCELLED: ["CANCELLED"],
+        };
+        if (!allowed[appt.status]?.includes(nextStatus)) {
+          res.writeHead(409);
+          res.end(
+            JSON.stringify({
+              message: "Transición de estado no permitida.",
+            }),
+          );
+          return;
+        }
+        if (nextStatus === "IN_PROGRESS" && appt.status !== "IN_PROGRESS") {
+          const otherActive = appointmentsState.some(
+            (item) =>
+              item.id !== appt.id &&
+              item.dentistId === appt.dentistId &&
+              item.status === "IN_PROGRESS",
+          );
+          if (otherActive) {
+            res.writeHead(409);
+            res.end(
+              JSON.stringify({
+                message: "El odontólogo ya tiene un turno en curso",
+              }),
+            );
+            return;
+          }
+        }
+        appt.status = nextStatus;
         res.writeHead(200);
-        res.end(
-          JSON.stringify({
-            id: 1,
-            status: payload.status || "SCHEDULED",
-          }),
-        );
+        res.end(JSON.stringify(appt));
       } catch {
         res.writeHead(400);
         res.end(JSON.stringify({ message: "Bad Request" }));

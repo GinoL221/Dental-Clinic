@@ -1,6 +1,10 @@
 <script>
+  import { enhance } from "$app/forms";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { tick } from "svelte";
+  import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
+  import EmptyState from "#lib/components/EmptyState.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import PatientPosterDate from "#lib/components/PatientPosterDate.svelte";
   import {
@@ -10,6 +14,14 @@
     formatDentistSpecialties,
     isUpcomingPatientAppointment,
   } from "#lib/utils/clinicClock.js";
+  import {
+    findInProgressAppointment,
+    formatClinicTodayHeading,
+    getDentistDaySnapshot,
+    getDentistQuickActions,
+    getDentistStatusChipMeta,
+    getDentistStatusSuccessMessage,
+  } from "#lib/utils/dentistSchedule.js";
   import {
     formatBookingDateLong,
     getUpcomingWeekdays,
@@ -107,6 +119,91 @@
   let cancellingAppointment = $state(null);
   let cancelBusy = $state(false);
 
+  /* === Dentist home state === */
+  const dentistAppointments = $derived(
+    Array.isArray(data?.appointments) ? data.appointments : [],
+  );
+  const dentistPatients = $derived(
+    Array.isArray(data?.patients) ? data.patients : [],
+  );
+  const dentistDisplayName = $derived(formatDentistDisplayName(data?.user));
+  const clinicTodayHeading = $derived(formatClinicTodayHeading(clinicNow));
+  const dentistDay = $derived(
+    getDentistDaySnapshot(dentistAppointments, clinicNow),
+  );
+
+  /**
+   * Finds the matching patient record for an appointment's `patientId`.
+   * @param {any} patientId
+   * @returns {any | null}
+   */
+  function findPatient(patientId) {
+    return (
+      dentistPatients.find((p) => String(p.id) === String(patientId)) ?? null
+    );
+  }
+
+  /**
+   * Formats a patient display name cleanly for dentist home rows.
+   * @param {any} patientId
+   * @returns {string}
+   */
+  function getDentistPatientName(patientId) {
+    const patient = findPatient(patientId);
+    if (!patient) return `Paciente #${patientId}`;
+    const full = `${patient.firstName || ""} ${patient.lastName || ""}`.trim();
+    return full || `Paciente #${patientId}`;
+  }
+
+  /**
+   * Formats the spotlight detail line including DNI when available.
+   * @param {any} appt
+   * @returns {string}
+   */
+  function getSpotlightDetail(appt) {
+    const patient = findPatient(appt?.patientId);
+    const reason =
+      typeof appt?.description === "string" && appt.description.trim()
+        ? appt.description.trim()
+        : "Sin motivo registrado";
+    if (patient?.cardIdentity) {
+      return `DNI ${patient.cardIdentity} · ${reason}`;
+    }
+    return reason;
+  }
+
+  /** @type {{ id: number | string; date: string; time: string; patientName: string } | null} */
+  let dentistCancelling = $state(null);
+  let dentistStatusBusy = $state(false);
+  /** @type {HTMLElement | null} */
+  let dentistMsgEl = $state(null);
+  /** @type {typeof form | undefined} */
+  let dentistFormWhenDialogOpened;
+
+  /** @type {import('$app/forms').SubmitFunction} */
+  function handleDentistStatusEnhance() {
+    dentistStatusBusy = true;
+    return async ({ update }) => {
+      try {
+        await update();
+        await tick();
+        window.scrollTo({ top: 0, behavior: "instant" });
+        dentistMsgEl?.focus({ preventScroll: true });
+      } finally {
+        dentistStatusBusy = false;
+      }
+    };
+  }
+
+  async function closeDentistCancelDialog() {
+    const submitted = form !== dentistFormWhenDialogOpened;
+    dentistCancelling = null;
+    if (!submitted) return;
+    await tick();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    dentistMsgEl?.focus({ preventScroll: true });
+  }
+
   /** @param {SubmitEvent} event */
   function handleBookingSubmit(event) {
     event.preventDefault();
@@ -190,6 +287,8 @@
 <svelte:head>
   {#if data?.isPatientHome}
     <title>Inicio | Dental Clinic</title>
+  {:else if data?.isDentistHome}
+    <title>Hoy | Dental Clinic</title>
   {:else}
     <title>Dental Clinic · Sacá tu turno</title>
     <meta name="description" content={metaDescription} />
@@ -389,6 +488,351 @@
     }}
     onBusyChange={(nextBusy) => {
       cancelBusy = nextBusy;
+    }}
+  />
+{:else if data?.isDentistHome}
+  <section class="dentist-page">
+    <div class="dentist-wrap">
+      <div class="dentist-page-head">
+        <div class="dentist-head-title">
+          <h1>Jornada de hoy</h1>
+          <p class="dentist-head-meta">
+            {clinicTodayHeading} · {dentistDisplayName}
+          </p>
+        </div>
+        <div class="dentist-head-actions">
+          <a href="/appointments" class="dentist-quiet-link">
+            Ver agenda completa
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </a>
+          <a href="/appointments/add" class="btn btn-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Programar turno
+          </a>
+        </div>
+      </div>
+
+      <div
+        id="hoy-msg"
+        class="dentist-msg-slot"
+        tabindex="-1"
+        bind:this={dentistMsgEl}
+      >
+        {#if form?.statusSuccess}
+          <div class="alert alert-success" role="status">
+            <div class="alert-msg">
+              <i class="bi bi-check-circle" aria-hidden="true"></i>
+              <div class="alert-body">
+                <strong class="alert-title"
+                  >{getDentistStatusSuccessMessage(form.updatedStatus)}</strong
+                >
+              </div>
+            </div>
+          </div>
+        {:else if form?.statusError}
+          <div
+            class={form.statusConflict
+              ? "alert alert-warning"
+              : "alert alert-danger"}
+            role="alert"
+          >
+            <div class="alert-msg">
+              <i
+                class={form.statusConflict
+                  ? "bi bi-exclamation-triangle"
+                  : "bi bi-exclamation-octagon"}
+                aria-hidden="true"
+              ></i>
+              <div class="alert-body">
+                <strong class="alert-title"
+                  >{form.statusConflict
+                    ? "No se pudo cambiar el estado"
+                    : "Error al actualizar el turno"}</strong
+                >
+                <span class="alert-text">{form.statusError}</span>
+              </div>
+            </div>
+          </div>
+        {/if}
+
+        {#if data.partialWarning}
+          <div class="alert alert-warning" role="status">
+            <div class="alert-msg">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <div class="alert-body">
+                <strong class="alert-title">Información parcial</strong>
+                <span class="alert-text">{data.partialWarning}</span>
+              </div>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      {#if data.loadError}
+        <div class="dentist-sheet">
+          <EmptyState
+            variant="error"
+            title="No pudimos cargar la jornada"
+            message="Falló la conexión con el servidor. Tu agenda sigue intacta."
+            level={2}
+          />
+          <div class="dentist-state-actions">
+            <a href="/" class="btn btn-primary" data-sveltekit-reload>
+              Reintentar
+            </a>
+          </div>
+        </div>
+      {:else}
+        <div
+          class="dentist-day-summary"
+          role="group"
+          aria-label="Resumen del día"
+        >
+          <span
+            ><strong>{dentistDay.counts.total}</strong>
+            {dentistDay.counts.total === 1 ? "turno hoy" : "turnos hoy"}</span
+          >
+          <span><strong>{dentistDay.counts.inProgress}</strong> en curso</span>
+          <span
+            ><strong>{dentistDay.counts.scheduled}</strong>
+            {dentistDay.counts.scheduled === 1
+              ? "pendiente"
+              : "pendientes"}</span
+          >
+          <span
+            ><strong>{dentistDay.counts.completed}</strong>
+            {dentistDay.counts.completed === 1
+              ? "completado"
+              : "completados"}</span
+          >
+          {#if dentistDay.counts.cancelled > 0}
+            <span
+              ><strong>{dentistDay.counts.cancelled}</strong>
+              {dentistDay.counts.cancelled === 1
+                ? "cancelado"
+                : "cancelados"}</span
+            >
+          {/if}
+        </div>
+
+        {#if dentistDay.todays.length === 0}
+          <div class="dentist-sheet">
+            <EmptyState
+              variant="empty"
+              title="No tenés turnos para hoy"
+              message="Podés revisar el resto de tu agenda o cargar un turno nuevo."
+              level={2}
+            />
+            <div class="dentist-state-actions">
+              <a href="/appointments/add" class="btn btn-primary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                Programar turno
+              </a>
+              <a href="/appointments" class="btn btn-outline-primary">
+                Ver agenda
+              </a>
+            </div>
+          </div>
+        {:else}
+          {#if dentistDay.spotlight}
+            {@const spot = dentistDay.spotlight}
+            {@const spotChip = getDentistStatusChipMeta(spot.status)}
+            {@const spotPatient = getDentistPatientName(spot.patientId)}
+            {@const spotHasOtherActive = Boolean(
+              findInProgressAppointment(dentistAppointments, spot.id),
+            )}
+            {@const spotActions = getDentistQuickActions(
+              spot,
+              spotHasOtherActive,
+            )}
+            <section
+              class="dentist-spotlight"
+              aria-label={spot.status === "IN_PROGRESS"
+                ? "Turno en curso"
+                : "Próximo turno"}
+            >
+              <div class="dentist-spot-time">
+                <strong>{spot.time}</strong>
+                <span class="dentist-chip {spotChip.cls}">
+                  <i class="bi {spotChip.icon}" aria-hidden="true"></i>
+                  {spotChip.label}
+                </span>
+              </div>
+              <div class="dentist-spot-body">
+                <h2>{spotPatient}</h2>
+                <p class="dentist-spot-detail">{getSpotlightDetail(spot)}</p>
+              </div>
+              <div class="dentist-spot-actions">
+                {#each spotActions as act (act.status)}
+                  {#if act.isCancelDialog}
+                    <button
+                      type="button"
+                      class="btn btn-danger-outline dentist-btn-compact"
+                      disabled={dentistStatusBusy}
+                      aria-label={`Cancelar turno de ${spotPatient} (${spot.time})`}
+                      onclick={() => {
+                        dentistFormWhenDialogOpened = form;
+                        dentistCancelling = {
+                          id: spot.id,
+                          date: spot.date,
+                          time: spot.time,
+                          patientName: spotPatient,
+                        };
+                      }}
+                    >
+                      {act.label}
+                    </button>
+                  {:else}
+                    <form
+                      method="POST"
+                      action="?/updateStatus"
+                      class="dentist-inline-form"
+                      use:enhance={handleDentistStatusEnhance}
+                    >
+                      <input type="hidden" name="id" value={spot.id} />
+                      <input type="hidden" name="status" value={act.status} />
+                      <button
+                        type="submit"
+                        class={act.variant === "primary"
+                          ? "btn btn-primary dentist-btn-compact"
+                          : "btn btn-outline-primary dentist-btn-compact"}
+                        disabled={dentistStatusBusy}
+                        aria-label={`${act.label} turno de ${spotPatient} (${spot.time})`}
+                      >
+                        {#if act.icon}
+                          <i class="bi {act.icon}" aria-hidden="true"></i>
+                        {/if}
+                        {act.label}
+                      </button>
+                    </form>
+                  {/if}
+                {/each}
+                <a
+                  href={`/appointments/edit/${spot.id}`}
+                  class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
+                  title="Editar turno"
+                  aria-label={`Editar turno de ${spotPatient} (${spot.time})`}
+                >
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                </a>
+              </div>
+            </section>
+          {/if}
+
+          <div class="dentist-section-head">
+            <h2>
+              {dentistDay.spotlight ? "Resto de la jornada" : "Turnos del día"}
+            </h2>
+          </div>
+
+          <div class="dentist-sheet">
+            {#if dentistDay.rest.length > 0}
+              <ul class="dentist-day-list">
+                {#each dentistDay.rest as appt (appt.id)}
+                  {@const chip = getDentistStatusChipMeta(appt.status)}
+                  {@const patientName = getDentistPatientName(appt.patientId)}
+                  {@const isMuted =
+                    appt.status === "COMPLETED" ||
+                    appt.status === "CANCELLED" ||
+                    appt.status === "CANCELED"}
+                  {@const hasOtherActive = Boolean(
+                    findInProgressAppointment(dentistAppointments, appt.id),
+                  )}
+                  {@const quickActions = getDentistQuickActions(
+                    appt,
+                    hasOtherActive,
+                  )}
+                  <li class:is-muted={isMuted}>
+                    <span class="dentist-row-time">{appt.time}</span>
+                    <div class="dentist-row-main">
+                      <span class="dentist-row-patient">{patientName}</span>
+                      <span class="dentist-row-reason">
+                        {appt.description || "Sin motivo registrado"}
+                      </span>
+                    </div>
+                    <div class="dentist-row-status">
+                      <span class="dentist-chip {chip.cls}">
+                        <i class="bi {chip.icon}" aria-hidden="true"></i>
+                        {chip.label}
+                      </span>
+                    </div>
+                    <div class="dentist-row-actions">
+                      {#each quickActions as act (act.status)}
+                        {#if act.isCancelDialog}
+                          <button
+                            type="button"
+                            class="btn btn-danger-outline dentist-btn-compact"
+                            disabled={dentistStatusBusy}
+                            aria-label={`Cancelar turno de ${patientName} (${appt.time})`}
+                            onclick={() => {
+                              dentistFormWhenDialogOpened = form;
+                              dentistCancelling = {
+                                id: appt.id,
+                                date: appt.date,
+                                time: appt.time,
+                                patientName,
+                              };
+                            }}
+                          >
+                            {act.label}
+                          </button>
+                        {:else}
+                          <form
+                            method="POST"
+                            action="?/updateStatus"
+                            class="dentist-inline-form"
+                            use:enhance={handleDentistStatusEnhance}
+                          >
+                            <input type="hidden" name="id" value={appt.id} />
+                            <input
+                              type="hidden"
+                              name="status"
+                              value={act.status}
+                            />
+                            <button
+                              type="submit"
+                              class={act.variant === "primary"
+                                ? "btn btn-primary dentist-btn-compact"
+                                : "btn btn-outline-primary dentist-btn-compact"}
+                              disabled={dentistStatusBusy}
+                              aria-label={`${act.label} turno de ${patientName} (${appt.time})`}
+                            >
+                              {#if act.icon}
+                                <i class="bi {act.icon}" aria-hidden="true"></i>
+                              {/if}
+                              {act.label}
+                            </button>
+                          </form>
+                        {/if}
+                      {/each}
+                      <a
+                        href={`/appointments/edit/${appt.id}`}
+                        class="btn btn-icon btn-outline-primary dentist-btn-icon-quiet"
+                        title="Editar turno"
+                        aria-label={`Editar turno de ${patientName} (${appt.time})`}
+                      >
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                      </a>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="dentist-head-meta">No hay más turnos hoy.</p>
+            {/if}
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </section>
+
+  <DentistCancelDialog
+    appointment={dentistCancelling}
+    action="?/updateStatus"
+    busy={dentistStatusBusy}
+    onClose={closeDentistCancelDialog}
+    onBusyChange={(nextBusy) => {
+      dentistStatusBusy = nextBusy;
     }}
   />
 {:else}

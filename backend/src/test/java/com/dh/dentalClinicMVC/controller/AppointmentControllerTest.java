@@ -782,4 +782,30 @@ public class AppointmentControllerTest {
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.status").value(401));
   }
+
+  @Test
+  @Order(30)
+  @WithMockAppUser(username = "dentist_create_self@test.com", role = Role.DENTIST)
+  public void dentistCreatingAppointmentForcesOwnDentistId() throws Exception {
+    String ownDentistId = createDentistAsAdmin(9890, "dentist_create_self@test.com");
+    String otherDentistId = createDentistAsAdmin(9891, "dentist_create_other@test.com");
+    String patientId = createPatientAsAdmin(9890, "patient_create_self@test.com");
+
+    AppointmentRequestDTO dto =
+        new AppointmentRequestDTO(
+            Long.parseLong(otherDentistId),
+            Long.parseLong(patientId),
+            NextWeekday.fromToday().toString(),
+            "10:00",
+            "Forced own dentist appointment");
+
+    mockMvc
+        .perform(
+            post("/appointments")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dentistId").value(Long.parseLong(ownDentistId)));
+  }
 }

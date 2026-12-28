@@ -3,6 +3,7 @@ package com.dh.dentalClinicMVC.controller;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dh.dentalClinicMVC.dto.AppointmentRequestDTO;
@@ -234,5 +235,48 @@ public class AppointmentStatusTransitionControllerTest {
 
     // CANCELLED -> COMPLETED (illegal) -> 409
     patchStatus(appId, "COMPLETED", 409);
+  }
+
+  @Test
+  @WithMockAppUser(username = "admin@test.com", role = Role.ADMIN)
+  void testSingleInProgressPerDentistAndIsolationAcrossDentists() throws Exception {
+    Long dentistA = createDentist(12351, "dentist_ip_a@test.com");
+    Long dentistB = createDentist(12352, "dentist_ip_b@test.com");
+    Long patient1 = createPatient(12351, "patient_ip_1@test.com");
+    Long patient2 = createPatient(12352, "patient_ip_2@test.com");
+    String day = NextWeekday.fromToday().toString();
+
+    Long appA1 = createAppointment(dentistA, patient1, day, "09:00");
+    Long appA2 = createAppointment(dentistA, patient2, day, "10:00");
+    Long appB1 = createAppointment(dentistB, patient1, day, "10:00");
+
+    // First appointment for dentist A enters IN_PROGRESS (no-op re-send also returns 200)
+    patchStatus(appA1, "IN_PROGRESS", 200);
+    patchStatus(appA1, "IN_PROGRESS", 200);
+
+    // Second appointment for dentist A is rejected with 409
+    mockMvc
+        .perform(
+            patch("/appointments/" + appA2 + "/status")
+                .with(csrf())
+                .with(adminRequestPostProcessor())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("status", "IN_PROGRESS"))))
+        .andExpect(status().isConflict())
+        .andExpect(
+            jsonPath("$.message")
+                .value(org.hamcrest.Matchers.containsString("ya tiene un turno en curso")));
+
+    // Different dentist can still have their own IN_PROGRESS appointment
+    patchStatus(appB1, "IN_PROGRESS", 200);
+
+    // Completing appA1 frees dentist A so appA2 can move to IN_PROGRESS
+    patchStatus(appA1, "COMPLETED", 200);
+    patchStatus(appA2, "IN_PROGRESS", 200);
+
+    // Cancelling appA2 frees dentist A so a third appointment can move to IN_PROGRESS
+    Long appA3 = createAppointment(dentistA, patient1, day, "11:00");
+    patchStatus(appA2, "CANCELLED", 200);
+    patchStatus(appA3, "IN_PROGRESS", 200);
   }
 }

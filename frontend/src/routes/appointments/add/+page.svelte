@@ -12,7 +12,6 @@
     getUpcomingClinicWeekdays,
     nextClinicWeekdayAfter,
   } from "#lib/utils/clinicClock.js";
-  import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import {
     APPOINTMENT_HOURS_HELP,
     fieldErrorFor,
@@ -31,7 +30,17 @@
   /** @type {HTMLElement | null} */
   let doneHeadingEl = null;
 
-  const handleEnhance = createSubmitEnhance((v) => (isSubmitting = v));
+  /** @type {import('$app/forms').SubmitFunction} */
+  function handleStaffEnhance() {
+    isSubmitting = true;
+    return async ({ update }) => {
+      try {
+        await update({ reset: false });
+      } finally {
+        isSubmitting = false;
+      }
+    };
+  }
 
   // The booking may already exist, so sending again could duplicate it. Only
   // leaving this page (e.g. to check "Mis turnos") unlocks a new request.
@@ -72,6 +81,14 @@
   }
 
   $: fieldErrors = form?.fieldErrors;
+  $: isDentistRole = data.user?.role === "DENTIST";
+  $: lockedDentistId = isDentistRole
+    ? data.initialDentistId
+      ? String(data.initialDentistId)
+      : data.user?.id != null
+        ? String(data.user.id)
+        : ""
+    : "";
 
   let selectedPatientId = form?.oldData?.patientId
     ? String(form.oldData.patientId)
@@ -80,7 +97,30 @@
     ? String(form.oldData.dentistId)
     : data.initialDentistId
       ? String(data.initialDentistId)
-      : "";
+      : data.user?.role === "DENTIST" && data.user?.id != null
+        ? String(data.user.id)
+        : "";
+
+  /** @type {any} */
+  let lastAppliedOldData = null;
+  $: if (form?.oldData && form.oldData !== lastAppliedOldData) {
+    // eslint-disable-next-line no-useless-assignment -- Svelte reactive $: block re-reads this guard on subsequent updates
+    lastAppliedOldData = form.oldData;
+    if (form.oldData.patientId != null) {
+      selectedPatientId = String(form.oldData.patientId);
+    }
+    if (!isDentistRole && form.oldData.dentistId != null) {
+      selectedDentistId = String(form.oldData.dentistId);
+    }
+  }
+
+  $: if (
+    isDentistRole &&
+    lockedDentistId &&
+    selectedDentistId !== lockedDentistId
+  ) {
+    selectedDentistId = lockedDentistId;
+  }
   let selectedDate = form?.oldData?.appointmentDate
     ? String(form.oldData.appointmentDate)
     : data.initialDate || "";
@@ -805,14 +845,16 @@
   {/if}
 {:else}
   <FormCard
-    title="Agregar Turno"
+    title={isDentistRole ? "Programar turno" : "Agregar Turno"}
     subtitle="Programar un nuevo turno"
     error={form?.error}
     fieldErrors={form?.fieldErrors}
     backHref="/appointments"
-    backLabel="Volver a la lista de turnos"
+    backLabel={isDentistRole
+      ? "Volver a la agenda"
+      : "Volver a la lista de turnos"}
   >
-    <form method="POST" class="auth-form" use:enhance={handleEnhance}>
+    <form method="POST" class="auth-form" use:enhance={handleStaffEnhance}>
       <p class="auth-required-legend">
         Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
       </p>
@@ -880,18 +922,27 @@
           <label for="dentistId" class="form-label"
             >Odontólogo <span aria-hidden="true">*</span></label
           >
+          {#if isDentistRole}
+            <input type="hidden" name="dentistId" value={selectedDentistId} />
+          {/if}
           <select
             class="form-select auth-input"
             class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "dentistId"))}
             id="dentistId"
-            name="dentistId"
+            name={isDentistRole ? undefined : "dentistId"}
             bind:value={selectedDentistId}
+            disabled={isDentistRole}
             aria-invalid={fieldErrorFor(fieldErrors, "dentistId")
               ? "true"
               : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "dentistId")
-              ? "dentistId-error"
-              : undefined}
+            aria-describedby={[
+              fieldErrorFor(fieldErrors, "dentistId")
+                ? "dentistId-error"
+                : null,
+              isDentistRole ? "dentistId-role-note" : null,
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined}
             required
           >
             <option value="" disabled>Elegí un odontólogo</option>
@@ -901,6 +952,11 @@
               </option>
             {/each}
           </select>
+          {#if isDentistRole}
+            <div id="dentistId-role-note" class="auth-help-text">
+              Este turno quedará asignado a tu agenda.
+            </div>
+          {/if}
           {#if fieldErrorFor(fieldErrors, "dentistId")}
             <p id="dentistId-error" class="field-error">
               {fieldErrorFor(fieldErrors, "dentistId")}

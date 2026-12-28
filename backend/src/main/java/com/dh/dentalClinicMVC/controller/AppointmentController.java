@@ -83,6 +83,12 @@ public class AppointmentController {
           patientService.findByEmailAsDTO(auth.getName()).orElseThrow(StalePrincipalException::new);
       dto.setPatientId(patient.getId());
     }
+    // DENTIST can only create appointments in their own schedule
+    if (AuthorizationUtils.hasRole(auth, "ROLE_DENTIST")) {
+      DentistResponseDTO dentist =
+          dentistService.findByEmailAsDTO(auth.getName()).orElseThrow(StalePrincipalException::new);
+      dto.setDentistId(dentist.getId());
+    }
 
     AppointmentDTO mapped = AppointmentRequestMapper.toServiceDTO(dto, null);
     AppointmentDTO saved = appointmentService.save(mapped);

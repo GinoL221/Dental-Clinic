@@ -115,6 +115,27 @@ describe("Dentist Edit Route Server Actions & Loader", () => {
       });
     });
 
+    it("should redirect DENTIST to /dentists/edit/{id}?saved=true after updating profile", async () => {
+      const formData = new URLSearchParams();
+      formData.append("firstName", "María");
+      formData.append("lastName", "González");
+      formData.append("email", "maria@clinic.com");
+      formData.append("registrationNumber", "D123");
+
+      vi.mocked(api.apiFetch).mockResolvedValue("Dentist updated");
+
+      const event = createMockEvent({
+        params: { id: "1" },
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 1, role: "DENTIST" }, authToken: "mock-token" },
+      });
+
+      await expect(actions.update(event)).rejects.toMatchObject({
+        status: 303,
+        location: "/dentists/edit/1?saved=true",
+      });
+    });
+
     it("should surface the backend error message, falling back for HTTP errors", async () => {
       const formData = new URLSearchParams();
       formData.append("firstName", "Jane");

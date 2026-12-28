@@ -113,6 +113,54 @@ describe("Appointments Route Server Loader & Actions", () => {
       });
     });
 
+    it("should load full /api/appointments and /api/patients without calling /api/dentists for DENTIST", async () => {
+      const mockAppointments = [
+        {
+          id: 21,
+          patientId: 10,
+          dentistId: 2,
+          date: "2026-12-28",
+          time: "09:30",
+          status: "SCHEDULED",
+        },
+      ];
+      const mockPatients = [
+        { id: 10, firstName: "Lucía", lastName: "Demo", cardIdentity: 1234 },
+      ];
+
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockAppointments)
+        .mockResolvedValueOnce(mockPatients);
+
+      const dentistUser = {
+        id: 2,
+        firstName: "María",
+        lastName: "González",
+        role: "DENTIST",
+      };
+
+      const result = await load(
+        createMockEvent({
+          locals: { user: dentistUser, authToken: "dentist-token" },
+        }),
+      );
+
+      expect(result).toEqual({
+        appointments: mockAppointments,
+        patients: mockPatients,
+        dentists: [],
+        user: dentistUser,
+        clinicNowIso: expect.any(String),
+      });
+      expect(api.apiFetch).toHaveBeenCalledTimes(2);
+      expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/appointments", {
+        headers: { Authorization: "Bearer dentist-token" },
+      });
+      expect(api.apiFetch).toHaveBeenNthCalledWith(2, "/api/patients", {
+        headers: { Authorization: "Bearer dentist-token" },
+      });
+    });
+
     it("should redirect to /login if authToken is missing even when user is present", async () => {
       const event = createMockEvent({
         locals: { user: { id: 1, email: "admin@clinic.com" }, authToken: null },
@@ -342,6 +390,86 @@ describe("Appointments Route Server Loader & Actions", () => {
           cancelSuccess: false,
           cancelError: "Turno no encontrado.",
           cancelConflict: false,
+        },
+      });
+    });
+  });
+
+  describe("actions.updateStatus", () => {
+    it("allows DENTIST and ADMIN, rejects PATIENT with 403", async () => {
+      const makeEvent = (/** @type {string} */ role) =>
+        createMockEvent({
+          request: {
+            formData: vi
+              .fn()
+              .mockResolvedValue(
+                new URLSearchParams({ id: "5", status: "COMPLETED" }),
+              ),
+          },
+          locals: { user: { id: 2, role }, authToken: "tok" },
+        });
+
+      expect(await actions.updateStatus(makeEvent("PATIENT"))).toMatchObject({
+        status: 403,
+        data: { statusSuccess: false },
+      });
+
+      vi.mocked(api.apiFetch).mockResolvedValueOnce({
+        id: 5,
+        status: "COMPLETED",
+      });
+      expect(await actions.updateStatus(makeEvent("DENTIST"))).toEqual({
+        statusSuccess: true,
+        updatedId: "5",
+        updatedStatus: "COMPLETED",
+      });
+
+      vi.mocked(api.apiFetch).mockResolvedValueOnce({
+        id: 5,
+        status: "COMPLETED",
+      });
+      expect(await actions.updateStatus(makeEvent("ADMIN"))).toEqual({
+        statusSuccess: true,
+        updatedId: "5",
+        updatedStatus: "COMPLETED",
+      });
+    });
+
+    it("returns fail(409) with statusConflict=true and fail(503) on uncertain errors", async () => {
+      const makeEvent = () =>
+        createMockEvent({
+          request: {
+            formData: vi
+              .fn()
+              .mockResolvedValue(
+                new URLSearchParams({ id: "5", status: "IN_PROGRESS" }),
+              ),
+          },
+          locals: { user: { id: 2, role: "DENTIST" }, authToken: "d-tok" },
+        });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("El odontólogo ya tiene un turno en curso"), {
+          status: 409,
+        }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 409,
+        data: {
+          statusSuccess: false,
+          statusError: "El odontólogo ya tiene un turno en curso",
+          statusConflict: true,
+        },
+      });
+
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("HTTP error! status: 500"), { status: 500 }),
+      );
+      expect(await actions.updateStatus(makeEvent())).toMatchObject({
+        status: 503,
+        data: {
+          statusSuccess: false,
+          statusConflict: false,
         },
       });
     });
