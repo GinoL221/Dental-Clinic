@@ -27,10 +27,8 @@ export async function load({ locals, url }) {
 
   try {
     let auxiliaryFailed = false;
-    const appointmentsEndpoint =
-      isPatient || isDentist ? "/api/appointments" : "/api/appointments/search";
     const [res, patients, dentists] = await Promise.all([
-      apiFetch(appointmentsEndpoint, { headers: getAuthHeaders(token) }),
+      apiFetch("/api/appointments", { headers: getAuthHeaders(token) }),
       isPatient
         ? Promise.resolve(selfPatient)
         : apiFetch("/api/patients", { headers: getAuthHeaders(token) }).catch(
@@ -55,9 +53,7 @@ export async function load({ locals, url }) {
       patients,
       dentists,
       user,
-      ...(isPatient || isDentist
-        ? { clinicNowIso: new Date().toISOString() }
-        : {}),
+      clinicNowIso: new Date().toISOString(),
       ...(auxiliaryFailed
         ? {
             partialWarning:

@@ -48,6 +48,7 @@ describe("Dashboard Route Server Loader", () => {
       snapshot: mockSnapshot,
       dentists: mockDentists,
       filters: { from: null, to: null, dentistId: null },
+      clinicNowIso: expect.any(String),
     });
     expect(api.getAuthHeaders).toHaveBeenCalledWith("mock-token");
     expect(api.apiFetch).toHaveBeenCalledWith(
@@ -128,6 +129,7 @@ describe("Dashboard Route Server Loader", () => {
       snapshot: mockSnapshot,
       dentists: mockDentists,
       filters: { from: "2026-01-01", to: "2026-06-01", dentistId: 7 },
+      clinicNowIso: expect.any(String),
     });
   });
 
@@ -165,6 +167,7 @@ describe("Dashboard Route Server Loader", () => {
       snapshot: mockSnapshot,
       dentists: [],
       filters: { from: "2026-06-01", to: "2026-01-01", dentistId: "" },
+      clinicNowIso: expect.any(String),
       filterError: 'La fecha "desde" no puede ser posterior a la fecha "hasta"',
     });
   });
@@ -203,6 +206,7 @@ describe("Dashboard Route Server Loader", () => {
       snapshot: mockSnapshot,
       dentists: [],
       filters: { from: "", to: "", dentistId: "abc" },
+      clinicNowIso: expect.any(String),
       filterError: "El odontólogo seleccionado no es válido",
     });
   });
@@ -242,7 +246,7 @@ describe("Dashboard Route Server Loader", () => {
   });
 
   describe("actions.updateStatus", () => {
-    it("returns uncertain-outcome message on 503 instead of leaking raw HTTP status text", async () => {
+    it("returns fail(503) with uncertain-outcome message on 503 instead of leaking raw HTTP status text", async () => {
       const formData = new URLSearchParams();
       formData.append("id", "7");
       formData.append("status", "CANCELLED");
@@ -263,10 +267,73 @@ describe("Dashboard Route Server Loader", () => {
       });
 
       const result = await actions.updateStatus(event);
-      expect(result).toEqual({
-        success: false,
-        error:
-          "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.",
+      expect(result).toMatchObject({
+        status: 503,
+        data: {
+          statusSuccess: false,
+          statusConflict: false,
+        },
+      });
+    });
+
+    it("returns fail(409) with statusConflict=true on backend conflict", async () => {
+      const formData = new URLSearchParams({ id: "7", status: "IN_PROGRESS" });
+      vi.mocked(api.apiFetch).mockRejectedValueOnce(
+        Object.assign(new Error("El odontólogo ya tiene un turno en curso"), {
+          status: 409,
+        }),
+      );
+
+      const event = createMockEvent({
+        request: { formData: vi.fn().mockResolvedValue(formData) },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+
+      const result = await actions.updateStatus(event);
+      expect(result).toMatchObject({
+        status: 409,
+        data: {
+          statusSuccess: false,
+          statusError: "El odontólogo ya tiene un turno en curso",
+          statusConflict: true,
+        },
+      });
+    });
+
+    it("returns fail(400) for invalid status and success object on valid transition", async () => {
+      const badEvent = createMockEvent({
+        request: {
+          formData: vi
+            .fn()
+            .mockResolvedValue(
+              new URLSearchParams({ id: "7", status: "NOPE" }),
+            ),
+        },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+      expect(await actions.updateStatus(badEvent)).toMatchObject({
+        status: 400,
+        data: { statusSuccess: false },
+      });
+
+      vi.mocked(api.apiFetch).mockResolvedValueOnce({
+        id: 7,
+        status: "COMPLETED",
+      });
+      const okEvent = createMockEvent({
+        request: {
+          formData: vi
+            .fn()
+            .mockResolvedValue(
+              new URLSearchParams({ id: "7", status: "COMPLETED" }),
+            ),
+        },
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+      });
+      expect(await actions.updateStatus(okEvent)).toEqual({
+        statusSuccess: true,
+        updatedId: "7",
+        updatedStatus: "COMPLETED",
       });
     });
   });

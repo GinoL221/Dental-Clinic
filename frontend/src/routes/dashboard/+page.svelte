@@ -1,24 +1,30 @@
 <script>
-  import { onMount, onDestroy } from "svelte";
+  import { onDestroy } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { deserialize } from "$app/forms";
-  import {
-    loadUPlot,
-    createMonthlyLineChart,
-    createStatusChart,
-    createDentistChart,
-  } from "#lib/charts/dashboardCharts.js";
   import EmptyState from "#lib/components/EmptyState.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
-  import { validTransitions } from "#lib/utils/statusMachine.js";
   import {
-    formatLocalDate,
-    getStatusLabel,
-    getStatusClass,
+    buildDailyLoadItems,
+    buildDentistBreakdownItems,
+    buildStatusBreakdownItems,
+    describeDashboardFilters,
+    findActiveConflictForUpcoming,
+    formatDayMonthShort,
+    formatUpcomingDayLabel,
+  } from "#lib/utils/adminDashboard.js";
+  import {
+    formatClinicDateFull,
+    getClinicTodayIso,
+  } from "#lib/utils/clinicClock.js";
+  import {
     exportAppointmentsCsv,
+    getStatusLabel,
   } from "#lib/utils/formatters.js";
+
   /** @type {import('./$types').PageData} */
   export let data;
+
   $: snapshot = data.snapshot;
   $: errorMsg = data.error;
   $: dentists = data.dentists || [];
@@ -26,89 +32,56 @@
   $: filterError = data.filterError;
   $: statusBreakdown = snapshot?.statusBreakdown || [];
   $: dentistBreakdown = snapshot?.dentistBreakdown || [];
-  $: monthlyStats = snapshot?.monthlyStats || [];
   $: upcomingAppointments = snapshot?.upcomingAppointments || [];
-  $: hasActiveFilters = Boolean(
-    filters.from || filters.to || filters.dentistId,
+  $: dailyLoad = snapshot?.dailyLoad || [];
+  $: dailyLoadCapped = Boolean(snapshot?.dailyLoadCapped);
+  $: inProgressByDentist = snapshot?.inProgressByDentist || [];
+  $: todayCancelledAppointments = Number(
+    snapshot?.todayCancelledAppointments || 0,
   );
-  $: monthlyChartSummary = monthlyStats.length
-    ? `Turnos por mes: ${monthlyStats.map((/** @type {any} */ m) => `${m.monthName} ${m.appointmentCount}`).join(", ")}.`
-    : "Turnos por mes: sin datos disponibles.";
-  $: statusChartSummary = statusBreakdown.length
-    ? `Turnos por estado: ${statusBreakdown.map((/** @type {any} */ s) => `${getStatusLabel(s.status)} ${s.count}`).join(", ")}.`
-    : "Turnos por estado: sin datos disponibles.";
-  $: dentistChartSummary = dentistBreakdown.length
-    ? `Turnos por odontólogo: ${dentistBreakdown.map((/** @type {any} */ d) => `${d.dentistName} ${d.count}`).join(", ")}.`
-    : "Turnos por odontólogo: sin datos disponibles.";
+  $: hasActiveFilters =
+    !filterError && Boolean(filters.from || filters.to || filters.dentistId);
+  $: activeFilterSummary = describeDashboardFilters(filters, dentists);
+  $: dailyLoadHeading =
+    hasActiveFilters && (filters.from || filters.to)
+      ? "Turnos por día hábil"
+      : "Próximos 7 días hábiles";
+  $: clinicNow = data.clinicNowIso ? new Date(data.clinicNowIso) : new Date();
+  $: clinicTodayIso = getClinicTodayIso(clinicNow);
+  $: currentDateLabel = formatClinicDateFull(clinicTodayIso);
 
-  /** @type {HTMLElement} */
-  let chartContainer;
-  /** @type {HTMLElement} */
-  let statusChartContainer;
-  /** @type {HTMLElement} */
-  let dentistChartContainer;
-  /** @type {any} */
-  let chart;
-  /** @type {any} */
-  let statusChart;
-  /** @type {any} */
-  let dentistChart;
-  /** @type {(() => void) | null} */
-  let resizeHandler;
-  /** @type {number | null} */
-  let resizeRaf = null;
-  let uPlotReady = false;
-  let currentDateString = "";
+  $: dailyItems = buildDailyLoadItems(dailyLoad, clinicTodayIso);
+  $: dentistItems = buildDentistBreakdownItems(dentistBreakdown);
+  $: statusItems = buildStatusBreakdownItems(statusBreakdown, getStatusLabel);
 
-  /** Loading flag for the dashboard's own client-side refetch flows
-   *  (status change + manual refresh). Drives the skeleton rows and
-   *  aria-busy on the upcoming-appointments list (design.md §6.1). */
-  let loading = false;
+  $: hasDailyData = dailyItems.some((item) => item.count > 0);
+  $: hasDentistData = dentistItems.some((item) => item.count > 0);
+  $: hasStatusData = statusItems.some((item) => item.count > 0);
+  $: showBreakdowns = !(
+    Number(snapshot?.totalAppointments || 0) === 0 && !hasActiveFilters
+  );
+  $: exportDisabled = Boolean(errorMsg) || upcomingAppointments.length === 0;
+
+  $: emptyContextTitle = hasActiveFilters
+    ? "Sin turnos para los filtros elegidos"
+    : "Todavía no hay turnos registrados";
+  $: emptyContextText = hasActiveFilters
+    ? "Probá ampliar las fechas o limpiar los filtros."
+    : "Cuando cargues turnos aparecerán aquí.";
+
+  let refreshing = false;
+  let mutating = false;
   /** @type {string | null} */
   let statusError = null;
+  let statusConflict = false;
   /** @type {string | null} */
   let statusSuccess = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let successTimer = null;
-  /** @type {{ id: any; patientName: string; status: string; label: string } | null} */
-  let pendingStatusChange = null;
-
-  /** @type {Record<string, string>} */
-  const STATUS_ACTION_LABELS = {
-    IN_PROGRESS: "Marcar en curso",
-    COMPLETED: "Marcar completada",
-    CANCELLED: "Cancelar turno",
-  };
-
-  /**
-   * @param {string} status
-   * @returns {string}
-   */
-  function statusActionLabel(status) {
-    return STATUS_ACTION_LABELS[status] || getStatusLabel(status);
-  }
-
-  /**
-   * Opens the confirmation dialog instead of mutating immediately
-   * (design.md §6.1: own dialog, not the browser's).
-   * @param {any} appointment
-   * @param {string} status
-   */
-  function requestStatusChange(appointment, status) {
-    pendingStatusChange = {
-      id: appointment.id,
-      patientName: appointment.patientName,
-      status,
-      label: statusActionLabel(status),
-    };
-  }
-
-  async function confirmStatusChange() {
-    const pending = pendingStatusChange;
-    pendingStatusChange = null;
-    if (!pending) return;
-    await updateStatus(pending.id, pending.status);
-  }
+  /** @type {HTMLElement | null} */
+  let msgSlotEl = null;
+  /** @type {{ id: any; patientName: string; time: string } | null} */
+  let pendingCancel = null;
 
   /**
    * @param {string} message
@@ -116,10 +89,27 @@
   function showSuccess(message) {
     statusSuccess = message;
     if (successTimer) clearTimeout(successTimer);
-    // design.md §6.4: success feedback dismisses itself after 6 s.
     successTimer = setTimeout(() => {
       statusSuccess = null;
     }, 6000);
+  }
+
+  /**
+   * @param {any} appointment
+   */
+  function requestCancel(appointment) {
+    pendingCancel = {
+      id: appointment.id,
+      patientName: appointment.patientName,
+      time: appointment.time,
+    };
+  }
+
+  async function confirmCancel() {
+    const pending = pendingCancel;
+    pendingCancel = null;
+    if (!pending) return;
+    await updateStatus(pending.id, "CANCELLED");
   }
 
   /**
@@ -127,8 +117,11 @@
    * @param {string} newStatus
    */
   async function updateStatus(id, newStatus) {
-    loading = true;
+    if (mutating || refreshing) return;
+    mutating = true;
     statusError = null;
+    statusConflict = false;
+    statusSuccess = null;
     const formData = new FormData();
     formData.append("id", id);
     formData.append("status", newStatus);
@@ -155,721 +148,641 @@
       if (res.status >= 500) {
         statusError =
           "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.";
+        statusConflict = false;
+        msgSlotEl?.focus();
         return;
       }
-      const result = await res.json().catch(() => null);
+      const rawText = await res.text();
+      /** @type {any} */
+      let result = null;
+      try {
+        result = deserialize(rawText);
+      } catch {
+        result = null;
+      }
       if (result?.type === "redirect") {
         window.location.assign(
           result.location || "/login?redirectTo=%2Fdashboard",
         );
         return;
       }
-      const actionData = result?.data
-        ? /** @type {any} */ (deserialize(result.data))
-        : {};
-      if (
-        result &&
-        (result.type === "success" || result.type === "failure") &&
-        actionData.success !== false &&
-        result.type !== "failure"
-      ) {
+      if (result?.type === "success") {
+        statusError = null;
+        statusConflict = false;
         showSuccess("Estado del turno actualizado");
         await invalidateAll();
+      } else if (result?.type === "failure") {
+        statusError = String(
+          result.data?.statusError ||
+            "No pudimos actualizar el estado del turno.",
+        );
+        statusConflict = Boolean(result.data?.statusConflict);
       } else {
-        // Graceful handling of a losing race (backend 409 on an invalid
-        // transition): the action returns the backend's Spanish message.
         statusError =
-          actionData.error || "Error al actualizar el estado del turno";
+          "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.";
+        statusConflict = false;
       }
+      msgSlotEl?.focus();
     } catch {
       statusError =
         "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.";
+      statusConflict = false;
+      msgSlotEl?.focus();
     } finally {
-      loading = false;
+      mutating = false;
     }
   }
 
   async function handleRefresh() {
-    if (loading) return;
-    loading = true;
+    if (refreshing || mutating) return;
+    refreshing = true;
+    statusError = null;
+    statusConflict = false;
     try {
       await invalidateAll();
+      if (!data.error) {
+        showSuccess("Dashboard actualizado");
+      }
     } catch {
       statusError =
         "No pudimos actualizar los datos del dashboard. Intentá nuevamente.";
     } finally {
-      loading = false;
+      refreshing = false;
     }
   }
 
-  onMount(async () => {
-    // Current date display
-    const now = new Date();
-    /** @type {Intl.DateTimeFormatOptions} */
-    const options = {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    };
-    currentDateString = now.toLocaleDateString("es-AR", options);
-
-    try {
-      await loadUPlot();
-      ensureResizeHandler();
-      uPlotReady = true;
-    } catch {
-      statusError =
-        statusError ||
-        "No pudimos cargar la librería de gráficos. Recargá la página para reintentar.";
-    }
-  });
-
-  function ensureResizeHandler() {
-    if (resizeHandler) return;
-    resizeHandler = () => {
-      if (resizeRaf !== null) {
-        cancelAnimationFrame(resizeRaf);
-      }
-      resizeRaf = requestAnimationFrame(() => {
-        resizeRaf = null;
-        if (chart && chartContainer) {
-          chart.setSize({
-            width: chartContainer.clientWidth || 600,
-            height: 350,
-          });
-        }
-        if (statusChart && statusChartContainer) {
-          statusChart.setSize({
-            width: statusChartContainer.clientWidth || 600,
-            height: 350,
-          });
-        }
-        if (dentistChart && dentistChartContainer) {
-          dentistChart.setSize({
-            width: dentistChartContainer.clientWidth || 600,
-            height: 350,
-          });
-        }
-      });
-    };
-    window.addEventListener("resize", resizeHandler);
-  }
-
-  function renderMonthlyChart() {
-    if (chart) {
-      try {
-        chart.destroy();
-      } catch {
-        /* ignore destroy errors */
-      }
-      chart = null;
-    }
-    if (chartContainer) {
-      chart = createMonthlyLineChart(chartContainer, snapshot?.monthlyStats);
+  function exportCsv() {
+    if (!exportAppointmentsCsv(upcomingAppointments)) {
+      statusError = "No hay datos para exportar";
+      msgSlotEl?.focus();
     }
   }
 
-  function renderStatusChart() {
-    if (statusChart) {
-      try {
-        statusChart.destroy();
-      } catch {
-        /* ignore destroy errors */
-      }
-      statusChart = null;
-    }
-    if (statusChartContainer) {
-      statusChart = createStatusChart(
-        statusChartContainer,
-        statusBreakdown,
-        getStatusLabel,
-      );
-    }
+  /**
+   * Formats conflict date/time concisely (omits date when on the same day).
+   * @param {{ patientName: string, date: string, time: string }} conflict
+   * @param {string} appointmentDate
+   * @returns {string}
+   */
+  function formatConflictMessage(conflict, appointmentDate) {
+    const when =
+      conflict.date && conflict.date !== appointmentDate
+        ? `${formatDayMonthShort(conflict.date)} ${conflict.time}`
+        : conflict.time;
+    return `En curso con ${conflict.patientName} (${when})`;
   }
-
-  function renderDentistChart() {
-    if (dentistChart) {
-      try {
-        dentistChart.destroy();
-      } catch {
-        /* ignore destroy errors */
-      }
-      dentistChart = null;
-    }
-    if (dentistChartContainer) {
-      dentistChart = createDentistChart(
-        dentistChartContainer,
-        dentistBreakdown,
-      );
-    }
-  }
-
-  // Re-render every chart once uPlot is loaded and whenever the snapshot changes.
-  $: if (uPlotReady && snapshot && chartContainer) renderMonthlyChart();
-  $: if (uPlotReady && snapshot && statusChartContainer) renderStatusChart();
-  $: if (uPlotReady && snapshot && dentistChartContainer) renderDentistChart();
 
   onDestroy(() => {
     if (successTimer) {
       clearTimeout(successTimer);
       successTimer = null;
     }
-    if (resizeRaf !== null) {
-      cancelAnimationFrame(resizeRaf);
-      resizeRaf = null;
-    }
-    if (resizeHandler) {
-      window.removeEventListener("resize", resizeHandler);
-      resizeHandler = null;
-    }
-    [chart, statusChart, dentistChart].forEach(
-      (/** @type {any} */ instance) => {
-        if (instance) {
-          try {
-            instance.destroy();
-          } catch {
-            /* ignore destroy errors */
-          }
-        }
-      },
-    );
-    chart = null;
-    statusChart = null;
-    dentistChart = null;
   });
-
-  function exportCsv() {
-    if (!exportAppointmentsCsv(snapshot?.upcomingAppointments || [])) {
-      statusError = "No hay datos para exportar";
-    }
-  }
 </script>
 
 <svelte:head>
   <title>Dashboard | Dental Clinic</title>
-  <link rel="stylesheet" href="/css/lib/uPlot.min.css" />
 </svelte:head>
 
-<div class="main-content dashboard-page">
-  <div class="container">
-    <!-- Encabezado del Dashboard -->
-    <div class="dashboard-header mb-4">
-      <div class="dashboard-header-row">
-        <div>
-          <h1 class="page-title mb-0">
-            <i
-              class="bi bi-speedometer2 dashboard-title-icon me-2"
-              aria-hidden="true"
-            ></i>Dashboard
-          </h1>
-          <div class="page-title-rule" aria-hidden="true"></div>
-        </div>
-        <div class="dashboard-header-meta">
-          <small class="dashboard-date">
-            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
-            <span>{currentDateString}</span>
-          </small>
-          <div class="dashboard-header-actions">
-            <button
-              type="button"
-              on:click={handleRefresh}
-              class="btn btn-sm btn-outline-primary"
-              disabled={loading}
-            >
-              <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-              {loading ? "Actualizando..." : "Refrescar"}
-            </button>
-            <button
-              type="button"
-              on:click={exportCsv}
-              class="btn btn-sm btn-outline-primary"
-            >
-              <i class="bi bi-download" aria-hidden="true"></i>
-              Exportar CSV
-            </button>
-          </div>
-        </div>
+<section class="admin-page">
+  <div class="admin-wrap">
+    <div class="admin-page-head">
+      <div class="admin-head-title">
+        <h1>Dashboard</h1>
+        <p class="admin-head-meta">
+          {currentDateLabel} · Administración
+        </p>
+      </div>
+      <div class="admin-head-actions">
+        <button
+          type="button"
+          class="btn btn-outline-primary"
+          disabled={refreshing || mutating}
+          on:click={handleRefresh}
+        >
+          <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+          {refreshing ? "Actualizando..." : "Refrescar"}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-primary"
+          disabled={exportDisabled}
+          on:click={exportCsv}
+        >
+          <i class="bi bi-download" aria-hidden="true"></i>
+          Exportar CSV
+        </button>
       </div>
     </div>
 
-    <!-- Feedback del cambio de estado (design.md §6.4: alerta bajo el
-         título; el éxito se descarta solo a los 6 s, el error persiste) -->
-    {#if statusError}
-      <div id="status-error" class="alert alert-danger mb-3" role="alert">
-        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-        <span>{statusError}</span>
-      </div>
-    {/if}
+    <div
+      id="dash-msg"
+      class="admin-msg-slot"
+      tabindex="-1"
+      bind:this={msgSlotEl}
+    >
+      {#if statusError}
+        <div
+          id="status-error"
+          class="alert {statusConflict ? 'alert-warning' : 'alert-danger'}"
+          role="alert"
+        >
+          <i
+            class="bi {statusConflict
+              ? 'bi-exclamation-circle'
+              : 'bi-exclamation-triangle'} me-2"
+            aria-hidden="true"
+          ></i>
+          <span>{statusError}</span>
+        </div>
+      {/if}
 
-    {#if data.partialWarning}
-      <div class="alert alert-warning mb-3" role="status">
-        <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
-        <span>{data.partialWarning}</span>
-      </div>
-    {/if}
-    {#if statusSuccess}
-      <div class="alert alert-success mb-3" role="status">
-        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
-        <span>{statusSuccess}</span>
-      </div>
-    {/if}
+      {#if data.partialWarning}
+        <div class="alert alert-warning" role="status">
+          <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
+          <span>{data.partialWarning}</span>
+        </div>
+      {/if}
 
-    <!-- Error de validación de filtros -->
-    {#if filterError}
+      {#if statusSuccess}
+        <div class="alert alert-success" role="status">
+          <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+          <span>{statusSuccess}</span>
+        </div>
+      {/if}
+
+      {#if filterError}
+        <div id="filter-error" class="alert alert-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
+          <span>{filterError}</span>
+        </div>
+      {/if}
+    </div>
+
+    {#if errorMsg}
+      <div id="error-message" class="admin-sheet" role="alert">
+        <EmptyState
+          variant="error"
+          title="No pudimos cargar el dashboard"
+          message="Falló la conexión con el servidor. Los datos de la clínica siguen intactos."
+          level={2}
+        />
+        <div class="admin-state-actions">
+          <a href="/dashboard" class="btn btn-primary" data-sveltekit-reload>
+            Reintentar
+          </a>
+        </div>
+      </div>
+    {:else}
+      <search aria-label="Filtrar métricas del dashboard">
+        <form method="GET" id="dashboard-filters" class="admin-filter-bar">
+          <div class="admin-filter-field">
+            <label for="filter-from">Desde</label>
+            <input
+              type="date"
+              id="filter-from"
+              name="from"
+              class="form-control"
+              value={filters.from ?? ""}
+              aria-invalid={filterError ? "true" : undefined}
+              aria-describedby={filterError ? "filter-error" : undefined}
+            />
+          </div>
+          <div class="admin-filter-field">
+            <label for="filter-to">Hasta</label>
+            <input
+              type="date"
+              id="filter-to"
+              name="to"
+              class="form-control"
+              value={filters.to ?? ""}
+              aria-invalid={filterError ? "true" : undefined}
+              aria-describedby={filterError ? "filter-error" : undefined}
+            />
+          </div>
+          <div class="admin-filter-field">
+            <label for="filter-dentist">Odontólogo</label>
+            <select
+              id="filter-dentist"
+              name="dentistId"
+              class="form-select"
+              aria-invalid={filterError ? "true" : undefined}
+              aria-describedby={filterError ? "filter-error" : undefined}
+            >
+              <option value="" selected={!filters.dentistId}>Todos</option>
+              {#each dentists as dentist (dentist.id)}
+                <option
+                  value={dentist.id}
+                  selected={String(dentist.id) ===
+                    String(filters.dentistId ?? "")}
+                >
+                  {dentist.firstName}
+                  {dentist.lastName}
+                </option>
+              {/each}
+            </select>
+          </div>
+          <div class="admin-filter-actions">
+            <button type="submit" id="apply-filters" class="btn btn-primary">
+              Filtrar
+            </button>
+            <a href="/dashboard" class="btn btn-outline-primary">Limpiar</a>
+          </div>
+          {#if hasActiveFilters && activeFilterSummary}
+            <div class="admin-filter-summary" role="status">
+              <strong>Filtro activo:</strong>
+              <span>{activeFilterSummary}</span>
+            </div>
+          {/if}
+        </form>
+      </search>
+
       <div
-        id="filter-error"
-        class="alert dashboard-filter-alert mb-3"
-        role="alert"
+        id="stats-cards"
+        class="admin-sheet admin-kpi-strip"
+        role="group"
+        aria-label="Resumen de métricas"
       >
-        <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
-        <span>{filterError}</span>
-      </div>
-    {/if}
-
-    <!-- Barra de filtros -->
-    <search aria-label="Filtrar métricas del dashboard">
-      <form method="GET" id="dashboard-filters" class="filter-bar mb-4">
-        <div class="filter-bar-field">
-          <label for="filter-from" class="form-label">Desde</label>
-          <input
-            type="date"
-            id="filter-from"
-            name="from"
-            class="form-control form-control-sm"
-            value={filters.from ?? ""}
-            aria-invalid={filterError ? "true" : "false"}
-            aria-describedby={filterError ? "filter-error" : undefined}
-          />
-        </div>
-        <div class="filter-bar-field">
-          <label for="filter-to" class="form-label">Hasta</label>
-          <input
-            type="date"
-            id="filter-to"
-            name="to"
-            class="form-control form-control-sm"
-            value={filters.to ?? ""}
-            aria-invalid={filterError ? "true" : "false"}
-            aria-describedby={filterError ? "filter-error" : undefined}
-          />
-        </div>
-        <div class="filter-bar-field">
-          <label for="filter-dentist" class="form-label">Odontólogo</label>
-          <select
-            id="filter-dentist"
-            name="dentistId"
-            class="form-select form-select-sm"
-            aria-invalid={filterError ? "true" : "false"}
-            aria-describedby={filterError ? "filter-error" : undefined}
-          >
-            <option value="" selected={!filters.dentistId}>Todos</option>
-            {#each dentists as dentist (dentist.id)}
-              <option
-                value={dentist.id}
-                selected={String(dentist.id) ===
-                  String(filters.dentistId ?? "")}
-              >
-                {dentist.firstName}
-                {dentist.lastName}
-              </option>
-            {/each}
-          </select>
-        </div>
-        <div class="filter-bar-actions">
-          <button
-            type="submit"
-            id="apply-filters"
-            class="btn btn-sm btn-primary"
-          >
-            Filtrar
-          </button>
-          <a href="/dashboard" class="btn btn-sm btn-outline-primary">Limpiar</a
-          >
-        </div>
-        {#if hasActiveFilters}
-          <span class="dashboard-filter-active" role="status">
-            <i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>
-            Filtros activos
+        <div class="admin-kpi-cell">
+          <div class="admin-kpi-top">
+            <span class="admin-kpi-label">
+              <i class="bi bi-clock" aria-hidden="true"></i>
+              Turnos hoy
+            </span>
+            {#if hasActiveFilters}
+              <span class="admin-kpi-scope">Filtrado</span>
+            {/if}
+          </div>
+          <span class="admin-kpi-value" data-stat="todayAppointments">
+            {snapshot.todayAppointments || 0}
           </span>
-        {/if}
-      </form>
-    </search>
-
-    <!-- Tarjetas de Estadísticas -->
-    <h2 class="visually-hidden">Resumen de métricas</h2>
-    <div class="row mb-4" id="stats-cards">
-      <div class="col-lg-3 col-md-6 mb-4">
-        <div class="card stat-card stat-card-total">
-          <div class="card-body d-flex align-items-center">
-            <div class="flex-grow-1">
-              <p class="stat-card-value h4 mb-0">
-                {snapshot.totalAppointments || 0}
-              </p>
-              <p class="mb-0">Total turnos</p>
-            </div>
-            <div class="ms-3">
-              <i
-                class="bi bi-calendar-check fs-1 stat-card-icon"
-                aria-hidden="true"
-              ></i>
-            </div>
-          </div>
+          {#if todayCancelledAppointments > 0}
+            <span class="admin-kpi-sub">
+              +{todayCancelledAppointments}
+              {todayCancelledAppointments === 1 ? "cancelado" : "cancelados"}
+            </span>
+          {/if}
         </div>
-      </div>
 
-      <div class="col-lg-3 col-md-6 mb-4">
-        <div class="card stat-card stat-card-dentists">
-          <div class="card-body d-flex align-items-center">
-            <div class="flex-grow-1">
-              <p class="stat-card-value h4 mb-0">
-                {snapshot.totalDentists || 0}
-              </p>
-              <p class="mb-0">Odontólogos</p>
-            </div>
-            <div class="ms-3">
-              <i
-                class="bi bi-person-badge fs-1 stat-card-icon"
-                aria-hidden="true"
-              ></i>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-3 col-md-6 mb-4">
-        <div class="card stat-card stat-card-patients">
-          <div class="card-body d-flex align-items-center">
-            <div class="flex-grow-1">
-              <p class="stat-card-value h4 mb-0">
-                {snapshot.totalPatients || 0}
-              </p>
-              <p class="mb-0">Pacientes</p>
-            </div>
-            <div class="ms-3">
-              <i class="bi bi-people fs-1 stat-card-icon" aria-hidden="true"
-              ></i>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-3 col-md-6 mb-4">
-        <div class="card stat-card stat-card-today">
-          <div class="card-body d-flex align-items-center">
-            <div class="flex-grow-1">
-              <p class="stat-card-value h4 mb-0">
-                {snapshot.todayAppointments || 0}
-              </p>
-              <p class="mb-0">Turnos hoy</p>
-            </div>
-            <div class="ms-3">
-              <i
-                class="bi bi-calendar-event fs-1 stat-card-icon"
-                aria-hidden="true"
-              ></i>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sección de Gráficos y Próximos Turnos -->
-    <div class="row">
-      <!-- Gráfico de Turnos por Mes -->
-      <div class="col-lg-8 mb-4">
-        <div class="card dashboard-card">
-          <div class="card-header dashboard-card-header">
-            <h2 class="card-title mb-0">
-              <i
-                class="bi bi-bar-chart-line dashboard-icon-info me-2"
-                aria-hidden="true"
-              ></i>
-              Turnos por mes
-            </h2>
-          </div>
-          <div class="card-body">
-            <div
-              bind:this={chartContainer}
-              id="appointmentsChart"
-              class="chart-container"
-              role="img"
-              aria-label={monthlyChartSummary}
-            ></div>
-            {#if monthlyStats.length > 0}
-              <table class="visually-hidden">
-                <caption>Turnos por mes</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Mes</th>
-                    <th scope="col">Cantidad de turnos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each monthlyStats as item (item.monthName)}
-                    <tr>
-                      <td>{item.monthName}</td>
-                      <td>{item.appointmentCount}</td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
+        <div class="admin-kpi-cell">
+          <div class="admin-kpi-top">
+            <span class="admin-kpi-label">
+              <i class="bi bi-calendar-check" aria-hidden="true"></i>
+              Total turnos
+            </span>
+            {#if hasActiveFilters}
+              <span class="admin-kpi-scope">Filtrado</span>
             {/if}
           </div>
+          <span class="admin-kpi-value" data-stat="totalAppointments">
+            {snapshot.totalAppointments || 0}
+          </span>
+        </div>
+
+        <div class="admin-kpi-cell">
+          <div class="admin-kpi-top">
+            <span class="admin-kpi-label">
+              <i class="bi bi-person-badge" aria-hidden="true"></i>
+              Odontólogos
+            </span>
+            {#if hasActiveFilters}
+              <span class="admin-kpi-scope">Global</span>
+            {/if}
+          </div>
+          <span class="admin-kpi-value" data-stat="totalDentists">
+            {snapshot.totalDentists || 0}
+          </span>
+        </div>
+
+        <div class="admin-kpi-cell">
+          <div class="admin-kpi-top">
+            <span class="admin-kpi-label">
+              <i class="bi bi-people" aria-hidden="true"></i>
+              Pacientes
+            </span>
+            {#if hasActiveFilters}
+              <span class="admin-kpi-scope">Global</span>
+            {/if}
+          </div>
+          <span class="admin-kpi-value" data-stat="totalPatients">
+            {snapshot.totalPatients || 0}
+          </span>
         </div>
       </div>
 
-      <!-- Próximos Turnos -->
-      <div class="col-lg-4 mb-4">
-        <div class="card dashboard-card">
-          <div
-            class="card-header dashboard-card-header d-flex justify-content-between align-items-center gap-2"
-          >
-            <h2 class="card-title mb-0">
-              <i
-                class="bi bi-clock dashboard-icon-primary me-2"
-                aria-hidden="true"
-              ></i>
-              Próximos turnos
-            </h2>
-            {#if upcomingAppointments.length > 0}
-              <span class="badge status-neutral upcoming-count">
-                {upcomingAppointments.length}
-              </span>
-            {/if}
+      <div class="admin-dash-grid">
+        <section class="admin-sheet" aria-labelledby="upcoming-h">
+          <div class="admin-panel-head">
+            <h2 id="upcoming-h">Próximos turnos</h2>
           </div>
-          <div class="card-body p-0">
-            <div
+
+          {#if refreshing}
+            <div aria-busy="true" aria-label="Actualizando próximos turnos">
+              {#each [0, 1, 2] as row (row)}
+                <div class="admin-skeleton-row" aria-hidden="true">
+                  <div class="admin-skeleton-line admin-skeleton-name"></div>
+                  <div class="admin-skeleton-line admin-skeleton-meta"></div>
+                </div>
+              {/each}
+            </div>
+          {:else if upcomingAppointments.length > 0}
+            <ul
               id="upcoming-appointments"
-              class="upcoming-list"
-              aria-busy={loading ? "true" : "false"}
+              class="admin-upcoming-list"
+              aria-label="Próximos turnos"
             >
-              {#if loading}
-                <!-- Skeleton rows (design.md §6.1 «cargando (esqueleto de
-                     filas)») while a client-side refetch runs -->
-                {#each [0, 1, 2] as row (row)}
-                  <div class="skeleton-row" aria-hidden="true">
-                    <div class="skeleton-line skeleton-line-name"></div>
-                    <div class="skeleton-line skeleton-line-meta"></div>
-                    <div class="skeleton-line skeleton-line-chip"></div>
+              {#each upcomingAppointments as appointment (appointment.id)}
+                {@const conflict = findActiveConflictForUpcoming(
+                  appointment,
+                  inProgressByDentist,
+                  upcomingAppointments,
+                )}
+                {@const target = `${appointment.patientName} (${appointment.time})`}
+                <li class="admin-upcoming-item" data-id={appointment.id}>
+                  <div class="admin-upcoming-clock">
+                    <span class="admin-upcoming-time">{appointment.time}</span>
+                    <span class="admin-upcoming-day">
+                      {formatUpcomingDayLabel(appointment.date, clinicTodayIso)}
+                    </span>
                   </div>
-                {/each}
-              {:else if snapshot.upcomingAppointments && snapshot.upcomingAppointments.length > 0}
-                {#each snapshot.upcomingAppointments as appointment (appointment.id)}
-                  <div class="appointment-item" data-id={appointment.id}>
-                    <div class="appointment-info">
-                      <h3 class="appointment-patient mb-1">
+                  <div class="admin-upcoming-main">
+                    <div class="admin-upcoming-head">
+                      <span class="admin-upcoming-patient">
                         {appointment.patientName}
-                      </h3>
-                      <small class="appointment-dentist"
-                        >Dr/a. {appointment.dentistName}</small
-                      >
-                      <div class="appointment-chips mt-1">
-                        <span class="badge dashboard-chip-time">
-                          <i class="bi bi-clock me-1" aria-hidden="true"
-                          ></i>{appointment.time}
+                      </span>
+                      {#if appointment.status === "IN_PROGRESS"}
+                        <span class="admin-chip-progress">
+                          <i class="bi bi-play-fill" aria-hidden="true"></i>
+                          En curso
                         </span>
-                        <span class="badge dashboard-chip-date">
-                          <i class="bi bi-calendar3 me-1" aria-hidden="true"
-                          ></i>{formatLocalDate(appointment.date)}
-                        </span>
-                        <span
-                          class="badge {getStatusClass(
-                            appointment.status,
-                          )} appointment-status"
-                        >
-                          {getStatusLabel(appointment.status)}
-                        </span>
-                      </div>
-                    </div>
-                    <div class="appointment-actions">
-                      <a
-                        href="/appointments/edit/{appointment.id}"
-                        class="btn btn-sm btn-outline-primary"
-                        aria-label="Editar turno de {appointment.patientName}"
-                      >
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                      </a>
-                      {#if validTransitions(appointment.status).length > 0}
-                        <div class="dropdown appointment-status-dropdown">
-                          <button
-                            class="btn btn-sm btn-outline-primary dropdown-toggle appointment-status-btn"
-                            type="button"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                          >
-                            Estado
-                          </button>
-                          <ul class="dropdown-menu dropdown-menu-end">
-                            {#each validTransitions(appointment.status) as option (option)}
-                              <li>
-                                <button
-                                  type="button"
-                                  class="dropdown-item change-status {option ===
-                                  'CANCELLED'
-                                    ? 'change-status-cancel'
-                                    : ''}"
-                                  on:click={() =>
-                                    requestStatusChange(appointment, option)}
-                                  >{statusActionLabel(option)}</button
-                                >
-                              </li>
-                            {/each}
-                          </ul>
-                        </div>
                       {/if}
                     </div>
+                    <span class="admin-upcoming-sub">
+                      Dr/a. {appointment.dentistName}
+                    </span>
+                    {#if conflict}
+                      <span class="admin-upcoming-conflict">
+                        {formatConflictMessage(conflict, appointment.date)}
+                      </span>
+                    {/if}
                   </div>
-                {/each}
-              {:else}
-                <EmptyState
-                  title="No hay turnos próximos"
-                  message="Los turnos programados aparecerán aquí."
-                  icon="bi-calendar-x"
-                  level={3}
-                />
-              {/if}
+                  <div class="admin-upcoming-actions">
+                    {#if appointment.status === "SCHEDULED"}
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary admin-btn-compact"
+                        disabled={Boolean(conflict) || mutating}
+                        aria-label={conflict
+                          ? `Iniciar no disponible para ${target}: ya hay un turno en curso`
+                          : `Iniciar turno de ${target}`}
+                        on:click={() =>
+                          updateStatus(appointment.id, "IN_PROGRESS")}
+                      >
+                        <i class="bi bi-play-fill" aria-hidden="true"></i>
+                        Iniciar
+                      </button>
+                    {/if}
+                    <button
+                      type="button"
+                      class={appointment.status === "IN_PROGRESS"
+                        ? "btn admin-btn-active-action admin-btn-compact"
+                        : "btn btn-ghost admin-btn-compact"}
+                      disabled={mutating}
+                      aria-label="Completar turno de {target}"
+                      on:click={() => updateStatus(appointment.id, "COMPLETED")}
+                    >
+                      <i class="bi bi-check-lg" aria-hidden="true"></i>
+                      Completar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost-danger admin-btn-compact"
+                      disabled={mutating}
+                      aria-label="Cancelar turno de {target}"
+                      on:click={() => requestCancel(appointment)}
+                    >
+                      Cancelar
+                    </button>
+                    <a
+                      href="/appointments/edit/{appointment.id}"
+                      class="btn btn-icon btn-ghost"
+                      title="Editar turno"
+                      aria-label="Editar turno de {target}"
+                    >
+                      <i class="bi bi-pencil" aria-hidden="true"></i>
+                    </a>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+            <div class="admin-panel-foot">
+              <span class="tabular">
+                {upcomingAppointments.length}
+                {upcomingAppointments.length === 1
+                  ? "turno activo"
+                  : "turnos activos"}
+              </span>
+              <a href="/appointments">
+                Ver todos en Turnos
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          {:else}
+            <div id="upcoming-appointments">
+              <EmptyState
+                title={hasActiveFilters
+                  ? "Sin próximos turnos para este filtro"
+                  : "Todavía no hay turnos próximos"}
+                message={hasActiveFilters
+                  ? "Limpiá los filtros para volver a ver toda la agenda."
+                  : "Programá el primer turno para empezar la jornada."}
+                level={3}
+              />
+              <div class="admin-state-actions">
+                <a href="/appointments/add" class="btn btn-primary">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                  Programar turno
+                </a>
+              </div>
+            </div>
+          {/if}
+        </section>
 
-    <!-- Desgloses: por estado y por odontólogo -->
-    <div class="row chart-grid">
-      <div class="col-lg-6 mb-4">
-        <div class="card dashboard-card">
-          <div class="card-header dashboard-card-header">
-            <h2 class="card-title mb-0">
-              <i
-                class="bi bi-pie-chart dashboard-icon-info me-2"
-                aria-hidden="true"
-              ></i>
-              Turnos por estado
-            </h2>
-          </div>
-          <div class="card-body position-relative">
-            <div
-              bind:this={statusChartContainer}
-              id="statusChart"
-              class="chart-container {statusBreakdown.length ? '' : 'd-none'}"
-              role="img"
-              aria-label={statusChartSummary}
-            ></div>
-            {#if statusBreakdown.length > 0}
-              <table class="visually-hidden">
-                <caption>Turnos por estado</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Cantidad de turnos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each statusBreakdown as item (item.status)}
-                    <tr>
-                      <td>{getStatusLabel(item.status)}</td>
-                      <td>{item.count}</td>
-                    </tr>
+        <div class="admin-dash-aside">
+          <section class="admin-sheet" aria-labelledby="chart-daily-h">
+            <div class="admin-panel-head">
+              <h2 id="chart-daily-h">{dailyLoadHeading}</h2>
+              <span class="admin-panel-note">
+                {dailyLoadCapped
+                  ? "Primeros 14 días · sin cancelados"
+                  : "Activos · sin cancelados"}
+              </span>
+            </div>
+            {#if hasDailyData}
+              <div class="admin-chart-box" id="dailyLoadChart">
+                <div class="admin-bar-chart" aria-hidden="true">
+                  {#each dailyItems as item (item.date)}
+                    <div class="admin-bar-row">
+                      <span
+                        class="admin-bar-label"
+                        class:is-today={item.isToday}
+                      >
+                        {item.label}
+                      </span>
+                      <span class="admin-bar-track">
+                        <span
+                          class="admin-bar-fill {item.barCls}"
+                          class:is-nonzero={item.count > 0}
+                          style="width: {item.pct}%"
+                        ></span>
+                      </span>
+                      <span class="admin-bar-value">{item.count}</span>
+                    </div>
                   {/each}
-                </tbody>
-              </table>
-            {/if}
-            {#if !statusBreakdown.length}
-              <div class="chart-empty" id="statusChart-empty">
-                <i
-                  class="bi bi-bar-chart chart-empty-icon mb-2"
-                  aria-hidden="true"
-                ></i>
-                <p class="chart-empty-text mb-0" role="status">
-                  No hay datos para mostrar
-                </p>
+                </div>
+                <div class="visually-hidden">
+                  <table>
+                    <caption>Carga activa de los próximos días hábiles</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Día</th>
+                        <th scope="col">Turnos activos</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each dailyItems as item (item.date)}
+                        <tr>
+                          <td>{item.label}</td>
+                          <td>{item.count}</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {:else}
+              <div class="admin-chart-empty" id="dailyLoadChart-empty">
+                <strong>{emptyContextTitle}</strong>
+                <p>{emptyContextText}</p>
               </div>
             {/if}
-          </div>
-        </div>
-      </div>
+          </section>
 
-      <div class="col-lg-6 mb-4">
-        <div class="card dashboard-card">
-          <div class="card-header dashboard-card-header">
-            <h2 class="card-title mb-0">
-              <i
-                class="bi bi-person-badge dashboard-icon-success me-2"
-                aria-hidden="true"
-              ></i>
-              Turnos por odontólogo
-            </h2>
-          </div>
-          <div class="card-body position-relative">
-            <div
-              bind:this={dentistChartContainer}
-              id="dentistChart"
-              class="chart-container {dentistBreakdown.length ? '' : 'd-none'}"
-              role="img"
-              aria-label={dentistChartSummary}
-            ></div>
-            {#if dentistBreakdown.length > 0}
-              <table class="visually-hidden">
-                <caption>Turnos por odontólogo</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Odontólogo</th>
-                    <th scope="col">Cantidad de turnos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each dentistBreakdown as item (item.dentistName)}
-                    <tr>
-                      <td>{item.dentistName}</td>
-                      <td>{item.count}</td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            {/if}
-            {#if !dentistBreakdown.length}
-              <div class="chart-empty" id="dentistChart-empty">
-                <i
-                  class="bi bi-bar-chart chart-empty-icon mb-2"
-                  aria-hidden="true"
-                ></i>
-                <p class="chart-empty-text mb-0" role="status">
-                  No hay datos para mostrar
-                </p>
+          {#if showBreakdowns}
+            <section class="admin-sheet" aria-labelledby="chart-dentist-h">
+              <div class="admin-panel-head">
+                <h2 id="chart-dentist-h">Turnos por odontólogo</h2>
               </div>
-            {/if}
-          </div>
-        </div>
-      </div>
-    </div>
+              {#if hasDentistData}
+                <div class="admin-chart-box" id="dentistChart">
+                  <div class="admin-bar-chart" aria-hidden="true">
+                    {#each dentistItems as item, index (`${item.dentistId ?? "other"}-${index}`)}
+                      <div class="admin-bar-row">
+                        <span class="admin-bar-label">{item.label}</span>
+                        <span class="admin-bar-track">
+                          <span
+                            class="admin-bar-fill {item.barCls}"
+                            class:is-nonzero={item.count > 0}
+                            style="width: {item.pct}%"
+                          ></span>
+                        </span>
+                        <span class="admin-bar-value">{item.count}</span>
+                      </div>
+                    {/each}
+                  </div>
+                  <div class="visually-hidden">
+                    <table>
+                      <caption>Turnos por odontólogo</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Odontólogo</th>
+                          <th scope="col">Cantidad</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {#each dentistItems as item, index (`${item.dentistId ?? "other"}-${index}`)}
+                          <tr>
+                            <td>{item.label}</td>
+                            <td>{item.count}</td>
+                          </tr>
+                        {/each}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              {:else}
+                <div class="admin-chart-empty" id="dentistChart-empty">
+                  <strong>{emptyContextTitle}</strong>
+                  <p>{emptyContextText}</p>
+                </div>
+              {/if}
+            </section>
 
-    <!-- Mensaje de Error -->
-    {#if errorMsg}
-      <div id="error-message" class="alert alert-danger" role="alert">
-        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-        <span>{errorMsg}</span>
+            <section class="admin-sheet" aria-labelledby="chart-status-h">
+              <div class="admin-panel-head">
+                <h2 id="chart-status-h">Turnos por estado</h2>
+              </div>
+              {#if hasStatusData}
+                <div class="admin-chart-box" id="statusChart">
+                  <div class="admin-bar-chart" aria-hidden="true">
+                    {#each statusItems as item (item.status)}
+                      <div class="admin-bar-row">
+                        <span class="admin-bar-label">{item.label}</span>
+                        <span class="admin-bar-track">
+                          <span
+                            class="admin-bar-fill {item.barCls}"
+                            class:is-nonzero={item.count > 0}
+                            style="width: {item.pct}%"
+                          ></span>
+                        </span>
+                        <span class="admin-bar-value">{item.valueText}</span>
+                      </div>
+                    {/each}
+                  </div>
+                  <div class="visually-hidden">
+                    <table>
+                      <caption>Turnos por estado</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Estado</th>
+                          <th scope="col">Cantidad</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {#each statusItems as item (item.status)}
+                          <tr>
+                            <td>{item.label}</td>
+                            <td>{item.valueText}</td>
+                          </tr>
+                        {/each}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              {:else}
+                <div class="admin-chart-empty" id="statusChart-empty">
+                  <strong>{emptyContextTitle}</strong>
+                  <p>{emptyContextText}</p>
+                </div>
+              {/if}
+            </section>
+          {/if}
+        </div>
       </div>
     {/if}
   </div>
-</div>
+</section>
 
 <ConfirmDialog
-  open={!!pendingStatusChange}
-  busy={loading}
-  variant={pendingStatusChange?.status === "CANCELLED" ? "danger" : "primary"}
-  title={pendingStatusChange?.status === "CANCELLED"
-    ? "Cancelar turno"
-    : "Cambiar estado del turno"}
-  message={pendingStatusChange
-    ? pendingStatusChange.status === "CANCELLED"
-      ? `¿Cancelar el turno de ${pendingStatusChange.patientName}? Esta acción no se puede deshacer.`
-      : `¿Cambiar el estado del turno de ${pendingStatusChange.patientName} a «${getStatusLabel(pendingStatusChange.status)}»?`
+  open={Boolean(pendingCancel)}
+  busy={mutating}
+  variant="danger"
+  title="Cancelar turno"
+  message={pendingCancel
+    ? `¿Cancelar el turno de ${pendingCancel.patientName} (${pendingCancel.time})? Esta acción no se puede deshacer.`
     : ""}
-  confirmLabel={pendingStatusChange?.status === "CANCELLED"
-    ? "Sí, cancelar"
-    : "Confirmar"}
-  cancelLabel="Cancelar"
-  on:confirm={confirmStatusChange}
-  on:cancel={() => (pendingStatusChange = null)}
+  confirmLabel="Sí, cancelar"
+  cancelLabel="Mantener turno"
+  on:confirm={confirmCancel}
+  on:cancel={() => (pendingCancel = null)}
 />

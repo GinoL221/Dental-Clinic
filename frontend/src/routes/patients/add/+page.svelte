@@ -1,5 +1,6 @@
 <script>
   import { onDestroy } from "svelte";
+  import { beforeNavigate } from "$app/navigation";
   import { enhance } from "$app/forms";
   import FormCard from "#lib/components/FormCard.svelte";
   import PasswordField from "#lib/components/PasswordField.svelte";
@@ -14,6 +15,8 @@
 
   /** @type {"copied" | "failed" | null} */
   let copyState = null;
+  let hasCopiedPassword = false;
+  let leaveWarningVisible = false;
   let copyMessage = "";
   let lastCopyMessage = "";
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -24,6 +27,13 @@
   $: createdForm = form && "created" in form && form.created ? form : null;
   $: errorForm = form && "success" in form && !form.success ? form : null;
   $: fieldErrors = errorForm?.fieldErrors;
+
+  beforeNavigate(({ cancel }) => {
+    if (createdForm && !hasCopiedPassword && !leaveWarningVisible) {
+      cancel();
+      leaveWarningVisible = true;
+    }
+  });
 
   /** @param {boolean} ok */
   function reportCopy(ok) {
@@ -55,6 +65,8 @@
 
     try {
       await navigator.clipboard.writeText(text);
+      hasCopiedPassword = true;
+      leaveWarningVisible = false;
       reportCopy(true);
     } catch {
       reportCopy(false);
@@ -79,8 +91,8 @@
   backLabel="Volver a la lista de pacientes"
 >
   {#if createdForm}
-    <div class="temp-password-panel" role="status">
-      <div class="alert alert-success mb-3">
+    <div class="temp-password-panel">
+      <div class="alert alert-success mb-3" role="status">
         <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
         Paciente <strong>{createdForm.createdName}</strong>
         ({createdForm.createdEmail}) registrado correctamente.
@@ -120,16 +132,30 @@
         </span>
       </div>
 
+      {#if leaveWarningVisible && !hasCopiedPassword}
+        <div class="alert alert-warning admin-leave-warning" role="alert">
+          <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+          Todavía no copiaste la clave temporal. Copiala ahora o volvé a hacer clic
+          para salir sin copiarla.
+        </div>
+      {/if}
+
       <div class="auth-actions">
-        <a
-          href="/patients/add"
+        <button
+          type="button"
           class="btn btn-outline-primary"
-          on:click|preventDefault={() => {
+          on:click={() => {
+            if (!hasCopiedPassword && !leaveWarningVisible) {
+              leaveWarningVisible = true;
+              return;
+            }
+            hasCopiedPassword = false;
+            leaveWarningVisible = false;
             form = null;
           }}
         >
           Registrar otro
-        </a>
+        </button>
         <a href="/patients" class="btn auth-btn-primary">
           Ir al listado de pacientes
         </a>

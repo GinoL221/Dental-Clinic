@@ -1,7 +1,7 @@
 # Sistema de Diseño — Dental Clinic (`design/system.md`)
 
 Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/charts/dashboardCharts.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
-Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso**, **Etapa 3 — Recorrido del paciente** y **Etapa 4 — Odontólogo** de la identidad «Afiche de escuela» implementadas; administración migra en la etapa siguiente).
+Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso**, **Etapa 3 — Recorrido del paciente**, **Etapa 4 — Odontólogo** y **Etapa 5 — Administración** de la identidad «Afiche de escuela» / modo Operate calmo implementadas).
 
 ---
 
@@ -12,7 +12,7 @@ Registra exclusivamente los valores observados en el código fuente actual (**Et
 - **Tipografía Gabarito (variable `400..900`, SIL OFL 1.1):** autoalojada en `frontend/static/fonts/Gabarito-latin.woff2`, precargada en `frontend/src/app.html` y declarada con `@font-face` en `frontend/static/css/base/typography.css`. Sin CDNs externos.
 - **Marca vectorial (`BrandLogo.svelte`):** redibujo vectorial de `Logo.webp` con variantes `variant="full" | "mark"` y tonos `brand | ink | inverse`, usada en el encabezado y pie de `frontend/src/routes/+layout.svelte`. La misma silueta de muela se reutiliza en `EmptyState.svelte` (`variant="empty" | "error"`).
 - **Bootstrap `5.3.3` y Bootstrap Icons `1.11.3`** (`frontend/package.json`): importados vía Vite en `frontend/src/routes/+layout.svelte` (sin CDN externo).
-- **uPlot** (gráficos del dashboard): hoja local `/css/lib/uPlot.min.css` y script `/js/lib/uPlot.min.js`.
+- **Gráficos del dashboard:** barras horizontales nativas HTML/CSS con tokens de `base/tokens.css` y tablas equivalentes `.visually-hidden` (`uPlot` ya no se carga en `/dashboard`; los assets locales bajo `/css/lib/` y `/js/lib/` quedan solo como legado inactivo).
 - **Regla de artboards (`design/**/*.html`):** todo artboard es HTML autocontenido (CSS, JS, fuente y SVGs embebidos), sin URLs externas ni CDNs.
 
 ### 1.2 Hojas de estilo propias (`frontend/src/app.css`)
@@ -23,7 +23,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 2. **Componentes:** `components/buttons.css`, `components/cards.css`, `components/forms.css`, `components/alerts.css`, `components/tables.css`
 3. **Layout:** `layout/header.css`, `layout/footer.css`
 4. **Utilidades (movimiento):** `utilities/animations.css`
-5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`, `views/dentist.css`
+5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`, `views/dentist.css`, `views/admin.css`
 6. **Responsive:** `utilities/responsive.css` (cargado después de `views/*` sin `!important`).
 
 ---
@@ -152,3 +152,12 @@ Importadas en este orden exacto en `frontend/src/app.css`:
   - **Pacientes (`/patients`):** directorio de solo lectura de 4 columnas (`DNI`, `Nombre completo`, `Email`, `Admisión`) sin columna vacía de `Acciones`, con `@container (width < 52rem)` y `@container (width < 24rem)` para evitar desborde en `768px` y `320px`.
   - **Programar turno (`/appointments/add`):** precarga y bloquea `#dentistId` al odontólogo autenticado (`disabled` + hidden mirror + `#dentistId-role-note`), consistente con `/appointments/edit/[id]` y el backend.
   - **Mi perfil (`/dentists/edit/[id]?saved=true`):** título y retorno a `/` («Volver a hoy»), matrícula y email de solo lectura, especialidades de solo lectura y confirmación `.alert-success` al guardar.
+
+### 3.8 Recorrido de administración (`views/admin.css`, `adminDashboard.js`)
+
+- **Navegación plana de administración (`+layout.svelte`):** para `role === "ADMIN"`, reemplaza los tres desplegables por cinco enlaces planos (`Dashboard` → `/dashboard`, `Turnos` → `/appointments`, `Pacientes` → `/patients`, `Odontólogos` → `/dentists` y `Programar turno` → `/appointments/add` con `.nav-link.nav-book`), manteniendo el menú de usuario (`Cambiar contraseña`, `Cerrar Sesión`).
+- **Dashboard operativo calmo (`/dashboard`, `adminDashboard.js`):**
+  - Tira unificada `.admin-kpi-strip` con 4 celdas en orden operativo (`Turnos hoy` con nota `+N cancelado(s)`, `Total turnos`, `Odontólogos`, `Pacientes`).
+  - Grilla unificada de 2 columnas `.admin-dash-grid` (`1.45fr` / `1fr`): `Próximos turnos` protagonista a la izquierda (reloj tabular `09:30 / Hoy`, chip `En curso` solo en filas activas, aviso ámbar de conflicto por odontólogo, `Iniciar`/`Completar` en 1 clic, `Cancelar` vía `ConfirmDialog`, contador único al pie) y 3 gráficos de barras horizontales HTML/CSS a la derecha (`Próximos 7 días hábiles` sobre `--track`, `Turnos por odontólogo` y `Turnos por estado` con porcentajes), cada uno con su `<table>` accesible dentro de `.visually-hidden`.
+- **Listado `/appointments` de administración:** agrega filtro por odontólogo, ordena hoy y próximos primero (pasados descendentes), marca filas de hoy y ofrece transiciones rápidas `Iniciar`/`Completar` en 1 clic con detección de conflicto por odontólogo, preservando las 8 columnas y sus `data-label` exactos.
+- **Resguardo de clave temporal (`/patients/add`, `/dentists/add`):** `beforeNavigate` avisa una vez con `.alert-warning` si se intenta salir o registrar otro antes de copiar la clave temporal; el segundo clic permite salir sin atrapar la navegación.

@@ -1,19 +1,22 @@
-import { redirect, error } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "../../lib/api.js";
-import { resolveMutationError } from "../../lib/serverErrors.js";
+import { executeAppointmentStatusUpdate } from "../../lib/server/appointmentStatusAction.js";
 import { requireSession } from "../../lib/sessionGuard.js";
 import { parseDashboardFilters } from "../../lib/validation/dashboardFilters.js";
-import { parseNumericId } from "../../lib/validation/routeId.js";
 
 const EMPTY_SNAPSHOT = {
   totalAppointments: 0,
   totalDentists: 0,
   totalPatients: 0,
   todayAppointments: 0,
+  todayCancelledAppointments: 0,
   monthlyStats: [],
   upcomingAppointments: [],
   statusBreakdown: [],
   dentistBreakdown: [],
+  dailyLoad: [],
+  dailyLoadCapped: false,
+  inProgressByDentist: [],
 };
 
 /**
@@ -62,6 +65,7 @@ export async function load({ url, locals }) {
       snapshot,
       dentists,
       filters,
+      clinicNowIso: new Date().toISOString(),
       ...(dentistsFailed
         ? {
             partialWarning:
@@ -76,6 +80,7 @@ export async function load({ url, locals }) {
       snapshot: EMPTY_SNAPSHOT,
       dentists: [],
       filters,
+      clinicNowIso: new Date().toISOString(),
       error: "Error al cargar el dashboard",
       ...(parsed.valid ? {} : { filterError: parsed.error }),
     };
@@ -84,44 +89,10 @@ export async function load({ url, locals }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-  updateStatus: async ({ request, locals }) => {
-    if (!locals.user || !locals.authToken) {
-      throw redirect(303, "/login");
-    }
-    if (locals.user.role !== "ADMIN") {
-      throw error(403, "No tenés permisos");
-    }
-
-    const data = await request.formData();
-    const id = parseNumericId(data.get("id"));
-    const status = String(data.get("status") || "");
-
-    if (!id) {
-      return {
-        success: false,
-        error: "Identificador de turno inválido.",
-      };
-    }
-
-    try {
-      await apiFetch(`/api/appointments/${id}/status`, {
-        method: "PATCH",
-        headers: {
-          ...getAuthHeaders(locals.authToken),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ status }),
-      });
-      return { success: true };
-    } catch (err) {
-      return {
-        success: false,
-        error: resolveMutationError(err, {
-          uncertainMessage:
-            "No pudimos confirmar si el estado del turno se actualizó. Refrescá el dashboard para comprobarlo.",
-          fallbackMessage: "Error al actualizar el estado del turno.",
-        }),
-      };
-    }
-  },
+  updateStatus: async ({ request, locals }) =>
+    executeAppointmentStatusUpdate({
+      request,
+      locals,
+      allowedRoles: ["ADMIN"],
+    }),
 };

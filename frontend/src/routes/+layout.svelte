@@ -135,95 +135,71 @@
                   Programar turno
                 </a>
               </li>
+            {:else if user.role === "ADMIN"}
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/dashboard"
+                  aria-current={pathname === "/dashboard" ? "page" : undefined}
+                >
+                  Dashboard
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/appointments"
+                  aria-current={pathname === "/appointments" ||
+                  pathname.startsWith("/appointments/edit")
+                    ? "page"
+                    : undefined}
+                >
+                  Turnos
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/patients"
+                  aria-current={pathname.startsWith("/patients")
+                    ? "page"
+                    : undefined}
+                >
+                  Pacientes
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/dentists"
+                  aria-current={pathname.startsWith("/dentists")
+                    ? "page"
+                    : undefined}
+                >
+                  Odontólogos
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link nav-book"
+                  href="/appointments/add"
+                  aria-current={pathname === "/appointments/add"
+                    ? "page"
+                    : undefined}
+                >
+                  Programar turno
+                </a>
+              </li>
             {:else}
-              {#if user.role === "ADMIN"}
-                <li class="nav-item">
-                  <a
-                    class="nav-link"
-                    href="/dashboard"
-                    aria-current={pathname === "/dashboard"
-                      ? "page"
-                      : undefined}
-                  >
-                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"
-                    ></i>Dashboard
-                  </a>
-                </li>
-
-                <li class="nav-item dropdown">
-                  <button
-                    type="button"
-                    class="nav-link dropdown-toggle"
-                    class:is-active={pathname.startsWith("/patients")}
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                  >
-                    Pacientes
-                  </button>
-                  <ul class="dropdown-menu">
-                    <li>
-                      <a
-                        class="dropdown-item"
-                        href="/patients"
-                        aria-current={pathname === "/patients"
-                          ? "page"
-                          : undefined}>Listar pacientes</a
-                      >
-                    </li>
-                    <li>
-                      <a
-                        class="dropdown-item"
-                        href="/patients/add"
-                        aria-current={pathname === "/patients/add"
-                          ? "page"
-                          : undefined}>Agregar paciente</a
-                      >
-                    </li>
-                  </ul>
-                </li>
-
-                <li class="nav-item dropdown">
-                  <button
-                    type="button"
-                    class="nav-link dropdown-toggle"
-                    class:is-active={pathname.startsWith("/dentists")}
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                  >
-                    Odontólogos
-                  </button>
-                  <ul class="dropdown-menu">
-                    <li>
-                      <a
-                        class="dropdown-item"
-                        href="/dentists"
-                        aria-current={pathname === "/dentists"
-                          ? "page"
-                          : undefined}>Listar odontólogos</a
-                      >
-                    </li>
-                    <li>
-                      <a
-                        class="dropdown-item"
-                        href="/dentists/add"
-                        aria-current={pathname === "/dentists/add"
-                          ? "page"
-                          : undefined}>Agregar odontólogo</a
-                      >
-                    </li>
-                  </ul>
-                </li>
-              {:else}
-                <li class="nav-item">
-                  <a
-                    class="nav-link"
-                    href="/dentists"
-                    aria-current={pathname.startsWith("/dentists")
-                      ? "page"
-                      : undefined}>Odontólogos</a
-                  >
-                </li>
-              {/if}
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/dentists"
+                  aria-current={pathname.startsWith("/dentists")
+                    ? "page"
+                    : undefined}>Odontólogos</a
+                >
+              </li>
 
               <li class="nav-item dropdown">
                 <button

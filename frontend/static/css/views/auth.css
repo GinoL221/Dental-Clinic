@@ -312,10 +312,11 @@
 
 .auth-disclosure-panel {
   margin-top: var(--s-3);
-  padding: var(--s-4);
-  border: var(--b-1) solid var(--line);
-  border-radius: var(--r-2);
-  background-color: var(--sky-pale);
+  padding: var(--s-3) 0 0;
+  border: 0;
+  border-top: var(--b-1) solid var(--line);
+  border-radius: 0;
+  background-color: transparent;
 }
 
 .field-error {
