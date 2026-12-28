@@ -28,7 +28,6 @@
 /* Views */
 @import "../static/css/views/landing.css";
 @import "../static/css/views/auth.css";
-@import "../static/css/views/dashboard.css";
 @import "../static/css/views/error.css";
 @import "../static/css/views/patient.css";
 @import "../static/css/views/dentist.css";
