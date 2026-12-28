@@ -2,7 +2,7 @@
   import { createEventDispatcher, onDestroy, tick } from "svelte";
 
   /**
-   * In-page confirmation dialog (design.md §6.1: «Eliminar exige
+   * Native modal confirmation dialog (design.md §6.1: «Eliminar exige
    * confirmación en un diálogo propio, no confirm() del navegador»).
    * Shared by the dashboard status-change flow and the delete flows of the
    * patients/dentists/appointments lists.
@@ -24,42 +24,50 @@
   /** @type {"danger" | "primary"} */
   export let variant = "danger";
 
+  /** @type {HTMLDialogElement | null} */
+  let dialogEl = null;
   /** @type {HTMLButtonElement | null} */
   let cancelButton = null;
-  /** @type {HTMLDivElement | null} */
-  let dialogEl = null;
-  /** @type {HTMLElement | null} */
-  let previousFocus = null;
-  let wasOpen = false;
+  let isShown = false;
+  let closedExternally = false;
+  let pressedOutside = false;
 
-  async function syncFocus(/** @type {boolean} */ isOpen) {
-    if (isOpen && !wasOpen) {
-      wasOpen = true;
-      previousFocus =
-        typeof document !== "undefined" &&
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-      await tick();
-      cancelButton?.focus();
-    } else if (!isOpen && wasOpen) {
-      wasOpen = false;
-      const target = previousFocus;
-      previousFocus = null;
-      await tick();
-      if (target && target.isConnected) {
-        target.focus();
+  /**
+   * @param {boolean} shouldOpen
+   * @param {HTMLDialogElement | null} el
+   */
+  async function syncDialog(shouldOpen, el) {
+    if (!el) return;
+    if (shouldOpen) {
+      if (!isShown && !closedExternally) {
+        isShown = true;
+        if (typeof el.showModal === "function" && !el.open) {
+          el.showModal();
+        }
+        await tick();
+        cancelButton?.focus();
+      }
+    } else {
+      closedExternally = false;
+      pressedOutside = false;
+      if (isShown) {
+        isShown = false;
+        if (typeof el.close === "function" && el.open) {
+          el.close();
+        }
       }
     }
   }
 
-  $: syncFocus(open);
+  $: syncDialog(open, dialogEl);
 
   onDestroy(() => {
-    if (previousFocus && previousFocus.isConnected) {
-      previousFocus.focus();
+    if (isShown && dialogEl && typeof dialogEl.close === "function") {
+      dialogEl.close();
     }
-    previousFocus = null;
+    isShown = false;
+    closedExternally = false;
+    pressedOutside = false;
   });
 
   function cancel() {
@@ -68,103 +76,145 @@
   }
 
   /**
-   * @param {KeyboardEvent} event
+   * @param {Event} event
    */
-  function handleKeydown(event) {
-    if (!open) return;
+  function handleCancel(event) {
+    event.preventDefault();
+    cancel();
+  }
 
-    if (event.key === "Escape") {
-      event.preventDefault();
+  function handleClose() {
+    if (dialogEl) {
+      dialogEl.returnValue = "";
+    }
+    pressedOutside = false;
+    if (isShown) {
+      isShown = false;
+      closedExternally = true;
       cancel();
+    }
+  }
+
+  function supportsClosedBy() {
+    return (
+      typeof HTMLDialogElement !== "undefined" &&
+      "closedBy" in HTMLDialogElement.prototype
+    );
+  }
+
+  /**
+   * @param {PointerEvent} event
+   * @param {HTMLDialogElement} el
+   * @returns {boolean}
+   */
+  function isOutsideDialog(event, el) {
+    const rect = el.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  }
+
+  /**
+   * Fallback light-dismiss for browsers without <dialog closedby="any">
+   * (e.g. Safari): require press and release outside so text-selection drags
+   * ending on the backdrop do not dismiss the dialog.
+   * @param {PointerEvent} event
+   */
+  function handlePointerDown(event) {
+    if (
+      supportsClosedBy() ||
+      !open ||
+      busy ||
+      !dialogEl ||
+      event.target !== dialogEl
+    ) {
+      pressedOutside = false;
       return;
     }
+    pressedOutside = isOutsideDialog(event, dialogEl);
+  }
 
-    if (event.key === "Tab" && dialogEl) {
-      const focusables = Array.from(
-        dialogEl.querySelectorAll(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((el) => el instanceof HTMLElement);
-
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey) {
-        if (active === first || !dialogEl.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !dialogEl.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
+  /**
+   * @param {PointerEvent} event
+   */
+  function handlePointerUp(event) {
+    const startedOutside = pressedOutside;
+    pressedOutside = false;
+    if (
+      supportsClosedBy() ||
+      !startedOutside ||
+      !open ||
+      busy ||
+      !dialogEl ||
+      event.target !== dialogEl
+    ) {
+      return;
+    }
+    if (isOutsideDialog(event, dialogEl)) {
+      cancel();
     }
   }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
-
-{#if open}
-  <!-- Keyboard dismissal is handled by the Escape listener above; the
-       backdrop click is a mouse-only convenience for closing the dialog. -->
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="confirm-backdrop" on:click={cancel}></div>
-  <div
-    bind:this={dialogEl}
-    class="confirm-dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="confirm-dialog-title"
-    aria-describedby="confirm-dialog-message"
-  >
-    <h2 id="confirm-dialog-title">{title}</h2>
-    <p id="confirm-dialog-message">{message}</p>
-    <div class="d-flex justify-content-end gap-2">
-      <button
-        type="button"
-        bind:this={cancelButton}
-        class="btn btn-sm btn-outline-primary"
-        disabled={busy}
-        on:click={cancel}>{cancelLabel}</button
-      >
-      <button
-        type="button"
-        class="btn btn-sm {variant === 'primary'
-          ? 'btn-primary'
-          : 'btn-danger'}"
-        disabled={busy}
-        on:click={() => {
-          if (!busy) dispatch("confirm");
-        }}>{confirmLabel}</button
-      >
-    </div>
+<dialog
+  bind:this={dialogEl}
+  class="confirm-dialog"
+  aria-labelledby="confirm-dialog-title"
+  aria-describedby="confirm-dialog-message"
+  {...{
+    closedby: busy ? "none" : "any",
+  }}
+  on:cancel={handleCancel}
+  on:close={handleClose}
+  on:pointerdown={handlePointerDown}
+  on:pointerup={handlePointerUp}
+>
+  <h2 id="confirm-dialog-title">{title}</h2>
+  <p id="confirm-dialog-message">{message}</p>
+  <div class="d-flex justify-content-end gap-2">
+    <button
+      type="button"
+      bind:this={cancelButton}
+      class="btn btn-sm btn-outline-primary"
+      disabled={busy}
+      on:click={cancel}>{cancelLabel}</button
+    >
+    <button
+      type="button"
+      class="btn btn-sm {variant === 'primary' ? 'btn-primary' : 'btn-danger'}"
+      disabled={busy}
+      on:click={() => {
+        if (!busy) dispatch("confirm");
+      }}>{confirmLabel}</button
+    >
   </div>
-{/if}
+</dialog>
 
 <style>
-  .confirm-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: var(--backdrop-ink);
-    z-index: 1050;
-  }
-
-  .confirm-dialog {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(92vw, 30rem);
+  dialog.confirm-dialog {
+    margin: auto;
+    width: min(100% - 2rem, 30rem);
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
     padding: var(--s-6);
     background-color: var(--white);
+    color: var(--ink);
     border: var(--b-1) solid var(--line);
     border-radius: var(--r-3);
     box-shadow: var(--e-2);
-    z-index: 1051;
+  }
+
+  dialog.confirm-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.confirm-dialog::backdrop {
+    background-color: var(--backdrop-ink);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .confirm-dialog h2 {

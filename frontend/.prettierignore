@@ -7,5 +7,3 @@ playwright-report/
 test-results/
 .cache/
 static/assets/
-static/css/lib/uPlot.min.css
-static/js/lib/uPlot.min.js

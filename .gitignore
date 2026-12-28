@@ -21,6 +21,7 @@ dist-ssr
 
 # Agent Tools
 .atl/
+.impeccable/
 .pi/
 judgment/
 

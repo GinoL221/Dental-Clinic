@@ -1,7 +1,6 @@
 // Page object for /dashboard (frontend/src/routes/dashboard/+page.svelte).
 // Reads seeded backend values from the four stats cards and the upcoming
 // appointments panel — never a bare heading, per design.md.
-import { installCanvasAxisObserver } from "../fixtures/canvas-axis-observer.js";
 export class DashboardPage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
@@ -9,9 +8,6 @@ export class DashboardPage {
   }
 
   async goto() {
-    await this.page.addInitScript({
-      content: `(${installCanvasAxisObserver.toString()})(document);`,
-    });
     await this.page.goto("/dashboard");
   }
 
@@ -124,26 +120,6 @@ export class DashboardPage {
       .locator(`#${chartId} .admin-bar-label`)
       .allTextContents();
     return texts.map((t) => t.trim());
-  }
-
-  monthlyChartRendered() {
-    return this.page.locator("#appointmentsChart .uplot");
-  }
-
-  /**
-   * @param {string} chartId
-   * @returns {Promise<string[]>}
-   */
-  async xAxisLabels(chartId) {
-    await this.page.waitForFunction(
-      (id) => window.__e2eCanvasAxisObserver?.completedLabels(id) !== undefined,
-      chartId,
-    );
-    return this.page.evaluate((id) => {
-      const labels = window.__e2eCanvasAxisObserver.completedLabels(id) || [];
-      window.__e2eCanvasAxisObserver.reset(id);
-      return labels;
-    }, chartId);
   }
 
   /**

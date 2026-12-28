@@ -1,6 +1,6 @@
 # Sistema de Diseño — Dental Clinic (`design/system.md`)
 
-Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/charts/dashboardCharts.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
+Documento sincronizado desde los archivos fuente vigentes en `frontend/static/css/**`, `frontend/static/fonts/Gabarito-latin.woff2`, `frontend/src/app.css`, `frontend/src/app.html`, `frontend/src/routes/+layout.svelte`, `frontend/src/lib/utils/adminDashboard.js`, `frontend/package.json` y `frontend/src/lib/components/{BrandLogo,ConfirmDialog,EmptyState,FormCard,ListPageHeader}.svelte`.
 Registra exclusivamente los valores observados en el código fuente actual (**Etapa 1 — Base común**, **Etapa 2 — Portada y acceso**, **Etapa 3 — Recorrido del paciente**, **Etapa 4 — Odontólogo** y **Etapa 5 — Administración** de la identidad «Afiche de escuela» / modo Operate calmo implementadas).
 
 ---
@@ -12,7 +12,7 @@ Registra exclusivamente los valores observados en el código fuente actual (**Et
 - **Tipografía Gabarito (variable `400..900`, SIL OFL 1.1):** autoalojada en `frontend/static/fonts/Gabarito-latin.woff2`, precargada en `frontend/src/app.html` y declarada con `@font-face` en `frontend/static/css/base/typography.css`. Sin CDNs externos.
 - **Marca vectorial (`BrandLogo.svelte`):** redibujo vectorial de `Logo.webp` con variantes `variant="full" | "mark"` y tonos `brand | ink | inverse`, usada en el encabezado y pie de `frontend/src/routes/+layout.svelte`. La misma silueta de muela se reutiliza en `EmptyState.svelte` (`variant="empty" | "error"`).
 - **Bootstrap `5.3.3` y Bootstrap Icons `1.11.3`** (`frontend/package.json`): importados vía Vite en `frontend/src/routes/+layout.svelte` (sin CDN externo).
-- **Gráficos del dashboard:** barras horizontales nativas HTML/CSS con tokens de `base/tokens.css` y tablas equivalentes `.visually-hidden` (`uPlot` ya no se carga en `/dashboard`; los assets locales bajo `/css/lib/` y `/js/lib/` quedan solo como legado inactivo).
+- **Gráficos del dashboard:** barras horizontales nativas HTML/CSS con tokens de `base/tokens.css` y tablas equivalentes `.visually-hidden` (sin dependencia de `uPlot` ni canvas).
 - **Regla de artboards (`design/**/*.html`):** todo artboard es HTML autocontenido (CSS, JS, fuente y SVGs embebidos), sin URLs externas ni CDNs.
 
 ### 1.2 Hojas de estilo propias (`frontend/src/app.css`)
@@ -23,7 +23,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 2. **Componentes:** `components/buttons.css`, `components/cards.css`, `components/forms.css`, `components/alerts.css`, `components/tables.css`
 3. **Layout:** `layout/header.css`, `layout/footer.css`
 4. **Utilidades (movimiento):** `utilities/animations.css`
-5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/dashboard.css`, `views/error.css`, `views/patient.css`, `views/dentist.css`, `views/admin.css`
+5. **Vistas:** `views/landing.css`, `views/auth.css`, `views/error.css`, `views/patient.css`, `views/dentist.css`, `views/admin.css`
 6. **Responsive:** `utilities/responsive.css` (cargado después de `views/*` sin `!important`).
 
 ---
@@ -83,7 +83,6 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 ### 2.5 Limpieza de literales
 
 - **CSS propio:** `0` declaraciones `!important` y `0` valores hexadecimales fuera de `tokens.css`.
-- **Gráficos (`dashboardCharts.js`):** `0` hexadecimales literales; consume tokens desde `:root` vía `getComputedStyle`.
 
 ---
 
@@ -115,7 +114,7 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 - **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), `<BrandLogo variant="full" decorative={true} />`, estado activo píldora en `--blue-dark` + `--white` (hover `--ink`) y dropdown de usuario en píldora con borde `1px solid var(--control-line)`.
 - **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, `<BrandLogo variant="full" />` y texto `--ink-2`.
 - **`EmptyState.svelte`:** usa la silueta vectorial unificada de la muela del logo (`variant="empty"` con sonrisa `--logo-mint`, `variant="error"` con curva neutra y sello `--danger`).
-- **`ConfirmDialog.svelte`:** telón `--backdrop-ink`, diálogo `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», trampa de `Tab`, `Escape` y restauración de foco.
+- **`ConfirmDialog.svelte`:** elemento `<dialog>` nativo (`showModal()`, `closedby="any"` / `"none"` en `busy` con fallback de puntero fuera del cuadro para Safari, `::backdrop` con `--backdrop-ink` y `overscroll-behavior: contain`), superficie `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», cierre por `Escape` y restauración nativa de foco.
 
 ### 3.5 Portada y acceso (`+page.svelte`, `views/landing.css`, `views/auth.css`)
 

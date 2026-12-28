@@ -24,8 +24,6 @@ export default [
       globals: {
         ...globals.browser,
         ...globals.node,
-        // Loaded globally via static/js/lib/uPlot.min.js (declared in src/global.d.ts)
-        uPlot: "readonly",
       },
     },
     rules: {
