@@ -41,14 +41,6 @@
   margin-bottom: var(--s-2);
 }
 
-.auth-title-rule {
-  height: 3px;
-  width: 4rem;
-  border-radius: var(--r-pill);
-  margin: var(--s-3) auto;
-  background-color: var(--blue);
-}
-
 .auth-subtitle {
   color: var(--ink-2);
   font-size: var(--fs-2);
@@ -347,17 +339,19 @@
 
 .auth-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-3);
   margin-top: var(--s-5);
   margin-bottom: var(--s-2);
 }
 
 .auth-actions .btn {
-  flex: 1 1 0%;
+  flex: 1 1 auto;
   min-height: var(--h-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
 }
 
 .auth-section-divider {

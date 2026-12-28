@@ -141,7 +141,6 @@
 <FormCard
   title="Registro de Paciente"
   subtitle="Creá tu cuenta para empezar a sacar turnos"
-  titleIcon="bi bi-person-plus-fill"
   wide={true}
   error={form?.errors?.general?.msg}
   bind:errorBannerEl

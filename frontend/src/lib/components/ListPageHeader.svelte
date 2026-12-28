@@ -31,7 +31,6 @@
     </a>
   {/if}
 </div>
-<div class="list-title-rule" aria-hidden="true"></div>
 
 <search class="list-search-bar">
   <div class="list-search-field">

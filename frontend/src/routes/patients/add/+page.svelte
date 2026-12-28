@@ -400,7 +400,7 @@
         id="password"
         name="password"
         label="Contraseña (opcional)"
-        placeholder="Dejar en blanco para generar clave temporal segura"
+        placeholder="Opcional — se genera automáticamente"
         autocomplete="new-password"
         required={false}
         invalid={Boolean(fieldErrorFor(fieldErrors, "password"))}

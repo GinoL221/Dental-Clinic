@@ -13,8 +13,6 @@
   export let backLabel = undefined;
   /** @type {boolean} */
   export let wide = false;
-  /** @type {string} */
-  export let titleIcon = "";
   /** @type {HTMLElement | null} */
   export let errorBannerEl = null;
 </script>
@@ -24,12 +22,7 @@
     <div class="auth-container">
       <div class="auth-card" class:auth-card--wide={wide}>
         <div class="auth-header">
-          <h1 class="auth-title">
-            {#if titleIcon}
-              <i class="{titleIcon} me-2" aria-hidden="true"></i>
-            {/if}{title}
-          </h1>
-          <div class="auth-title-rule" aria-hidden="true"></div>
+          <h1 class="auth-title">{title}</h1>
           {#if subtitle}
             <p class="auth-subtitle">{subtitle}</p>
           {/if}

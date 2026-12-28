@@ -764,7 +764,7 @@
   />
 {:else}
   <div class="main-content">
-    <div class="container">
+    <div class="list-wrap">
       <div class="content-card">
         <ListPageHeader
           title="Lista de Turnos"

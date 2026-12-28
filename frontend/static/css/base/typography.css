@@ -27,6 +27,11 @@ body {
   accent-color: var(--blue-dark);
 }
 
+/* Preserve Bootstrap Icon metrics when body uses font-size-adjust */
+.bi {
+  font-size-adjust: none;
+}
+
 h1,
 h2,
 h3,
