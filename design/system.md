@@ -111,8 +111,8 @@ Importadas en este orden exacto en `frontend/src/app.css`:
 
 ### 3.4 Encabezado, pie, diálogo y estado vacío
 
-- **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), `<BrandLogo variant="full" decorative={true} />`, estado activo píldora en `--blue-dark` + `--white` (hover `--ink`) y dropdown de usuario en píldora con borde `1px solid var(--control-line)`.
-- **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, `<BrandLogo variant="full" />` y texto `--ink-2`.
+- **Encabezado (`layout/header.css`, `+layout.svelte`):** barra sticky blanca opaca con borde inferior `1px solid var(--line)` (sin `backdrop-filter` ni filete degradado), contenedor interior `.navbar-inner` acotado a `min(100% - 2 * var(--gutter), var(--page-max))` (alineado con `.poster-wrap`, `.dentist-wrap` y `.admin-wrap`), `<BrandLogo variant="full" decorative={true} />`, estado activo píldora en `--blue-dark` + `--white` (hover `--ink`) y dropdown de usuario en píldora con borde `1px solid var(--control-line)`.
+- **Pie (`layout/footer.css`, `+layout.svelte`):** barra sólida `--white` con borde superior `1px solid var(--line)`, contenedor interior `.footer-inner` acotado a `min(100% - 2 * var(--gutter), var(--page-max))`, `<BrandLogo variant="full" />` y texto `--ink-2`.
 - **`EmptyState.svelte`:** usa la silueta vectorial unificada de la muela del logo (`variant="empty"` con sonrisa `--logo-mint`, `variant="error"` con curva neutra y sello `--danger`).
 - **`ConfirmDialog.svelte`:** elemento `<dialog>` nativo (`showModal()`, `closedby="any"` / `"none"` en `busy` con fallback de puntero fuera del cuadro para Safari, `::backdrop` con `--backdrop-ink` y `overscroll-behavior: contain`), superficie `--white` con radio `--r-3`, borde `--line`, sombra `--e-2` y botones píldora de `44px`, conservando foco inicial en «Cancelar», cierre por `Escape` y restauración nativa de foco.
 

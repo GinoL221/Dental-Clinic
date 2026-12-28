@@ -13,6 +13,11 @@ footer {
   padding: var(--s-5) 0;
 }
 
+.footer-inner {
+  inline-size: min(100% - 2 * var(--gutter), var(--page-max));
+  margin-inline: auto;
+}
+
 footer .text-muted {
   color: var(--ink-2);
 }
