@@ -151,9 +151,14 @@ for (const route of ROUTES) {
     const list = new ListPage(adminPage, route.path);
     await list.goto();
 
-    const firstRow = list.row(0);
-    const editLink = firstRow.locator('a[title="Editar"]');
-    const deleteButton = firstRow.locator('button[title="Eliminar"]');
+    // Terminal appointments intentionally omit the edit link, so pick the first
+    // row that renders both edit and delete controls.
+    const editableRow = list
+      .rows()
+      .filter({ has: adminPage.locator('a[title="Editar"]') })
+      .first();
+    const editLink = editableRow.locator('a[title="Editar"]');
+    const deleteButton = editableRow.locator('button[title="Eliminar"]');
 
     const editBox = await editLink.boundingBox();
     const deleteBox = await deleteButton.boundingBox();
