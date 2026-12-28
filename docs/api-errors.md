@@ -49,13 +49,13 @@ Las escrituras simultáneas se serializan con bloqueos de fila, porque la constr
 
 ### Caso especial: horarios libres
 
-`GET /api/appointments/availability?dentistId=&date=` es exclusivo de `PATIENT`. Responde **200** con un array JSON ordenado de inicios `HH:mm` (vacío si no hay, si la fecha es pasada o si cae en fin de semana).
+`GET /api/appointments/availability?dentistId=&date=[&patientId=]` admite `ADMIN`, `DENTIST` y `PATIENT`. Responde **200** con un array JSON ordenado de inicios `HH:mm` (vacío si no hay, si la fecha es pasada o si cae en fin de semana). `PATIENT` queda acotado a su propia agenda e ignora cualquier `patientId`; `DENTIST` queda acotado a su propia matrícula (ignorando otro `dentistId`) y puede enviar `patientId` opcional; `ADMIN` requiere `dentistId` y admite `patientId` opcional.
 
 | Código | Cuándo |
 | ------ | ------ |
-| `400`  | Falta `dentistId` o `date`, `dentistId` no es numérico o `date` no es una fecha `yyyy-MM-dd` válida. |
-| `401`  | Sin sesión válida, o la cuenta ya no tiene un paciente asociado. |
-| `403`  | Rol distinto de `PATIENT`, o cambio de contraseña obligatorio pendiente (`mustChangePassword`). |
+| `400`  | Falta `date` (o falta `dentistId` para `ADMIN`/`PATIENT`), `dentistId`/`patientId` no es numérico o `date` no es una fecha `yyyy-MM-dd` válida. |
+| `401`  | Sin sesión válida, o la cuenta `PATIENT`/`DENTIST` ya no tiene registro asociado (`StalePrincipalException`). |
+| `403`  | Cambio de contraseña obligatorio pendiente (`mustChangePassword`) o rol sin permiso. |
 | `404`  | El odontólogo no existe. |
 
 ### Caso especial: cancelación propia de turno
