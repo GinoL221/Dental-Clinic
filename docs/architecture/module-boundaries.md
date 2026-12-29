@@ -1,0 +1,43 @@
+# Responsabilidades y límites del backend
+
+[Arquitectura](overview.md) · [Reglas de negocio](../business-rules.md)
+
+El criterio para ubicar una regla es quién debe garantizarla cuando cambia el canal de entrada. El navegador puede anticipar una validación, pero no debe ser el único lugar que la aplica.
+
+## Mapa actual y evolución propuesta
+
+La columna central identifica código de `76785b4`. La última columna propone responsabilidades, no paquetes ya creados ni contratos publicados.
+
+| Área | Punto de referencia actual | Límite propuesto |
+| --- | --- | --- |
+| Identidad | [AuthenticationService](../../backend/src/main/java/com/dh/dentalClinicMVC/authentication/AuthenticationService.java) | Crear cuentas y gestionar credenciales. No aceptar privilegios elegidos por el visitante. |
+| Demo | [DemoModePolicy](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoModePolicy.java), [DemoResetService](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) | Decidir capacidades efectivas y aportar datos ficticios. No duplicar persistencia ni convertir el reset en un borrado administrativo. |
+| Pacientes y profesionales | [PatientController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/PatientController.java), [DentistController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/DentistController.java) | Mantener perfiles y exponer solo los campos que necesita cada recorrido. Una búsqueda no otorga acceso completo. |
+| Turnos | [AppointmentServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentServiceImpl.java) | Coordinar reserva, cambio, cancelación y atención. Conservar la identidad del turno al reprogramar. |
+| Disponibilidad | [AppointmentScheduleValidator](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java), [AppointmentScheduleGuard](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleGuard.java) y cálculo en el servicio de turnos | Compartir reglas de intervalos entre consulta y escritura. La consulta no adquiere una reserva. |
+| Administración | [DashboardController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/DashboardController.java) y operaciones autorizadas por rol | Presentar resultados y coordinar excepciones sin escribir por fuera de los casos de uso. |
+
+## Cómo aplicar estos límites
+
+- **Entrada:** el controlador adapta HTTP, valida el DTO y exige el rol. El servicio comprueba las condiciones que dependen de datos mutables dentro de la operación. El repositorio no decide permisos de producto por sí solo.
+- **Colaboración:** compartir una regla mediante una operación explícita. No copiarla en una acción BFF, en otro controlador o en un paquete genérico. No introducir interfaces sin una alternativa real o un contrato que proteger.
+- **Escritura:** identificar todos los caminos que cambian el mismo dato. Incluir tareas programadas, carga inicial y fixtures cuando escriban directamente en repositorios.
+- **Salida:** construir DTOs según el destinatario. No usar una entidad como proyección pública ni devolver detalles de terceros para explicar un conflicto.
+
+### Ejemplo para E1: motivo del turno
+
+Hoy [AppointmentRequestDTO](../../backend/src/main/java/com/dh/dentalClinicMVC/dto/AppointmentRequestDTO.java) limita la longitud a 500 caracteres. En E1, `AppointmentServiceImpl` aplica DEM-04 en alta y edición con `DemoModePolicy`: motivo vacío o del catálogo ficticio. Al editar también permite conservar el valor histórico exacto de la fila bloqueada.
+
+Aplicar la misma política en alta y edición, aunque la solicitud no pase por la interfaz. Alinear los ejemplos de [DemoSeedService](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoSeedService.java). Probar también el modo normal. Al editar otro campo, admitir el motivo histórico guardado sin cambios. Compararlo con el registro actual, sin confiar en un indicador enviado por el navegador.
+
+## Límites para próximas entregas
+
+| Área futura | Responsabilidad y restricción |
+| --- | --- |
+| Recepción | Registrar la llegada, no iniciar la atención. La delegación de excepciones sigue abierta (REC-05). |
+| Jornadas y bloqueos | Informar impacto y coordinar cambios con reservas concurrentes. No cancelar automáticamente. |
+| Tratamientos | De aprobarse DEC-09, distinguir la oferta actual de la duración ya confirmada. |
+| Avisos | De aprobarse DEC-10, separar la entrega externa de la confirmación de la reserva. |
+| Trazabilidad | Distinguir autor y motivo de una operación de los logs técnicos; no almacenar secretos ni replicar información sensible. |
+
+Para evaluar un cambio, identificar primero el actor, la regla, el dueño de la transacción y el dato que debe permanecer intacto ante rechazo. Ver [consistencia](data-consistency.md) y [seguridad](../security/security-model.md).

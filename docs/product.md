@@ -2,6 +2,12 @@
 
 Documento vivo de producto. Define el **propósito del proyecto**, la experiencia de evaluación objetivo y las **capacidades implementadas hoy** verificadas contra el código (referencias `archivo:línea` entre paréntesis). Lo que todavía no existe o está pendiente figura como límite explícito o en [Brechas conocidas](#brechas-conocidas), nunca como funcionalidad terminada.
 
+Para revisar quién puede actuar, qué ocurre ante un conflicto y qué cambios todavía requieren aprobación, consultá las [reglas de negocio](business-rules.md).
+
+El [modelo de clínica](clinic-model.md) describe el escenario objetivo, la capacidad física y las fuentes consultadas. No representa el inventario actual de la demo.
+
+Referencias técnicas: [arquitectura](architecture/overview.md), [responsabilidades del backend](architecture/module-boundaries.md), [consistencia de datos](architecture/data-consistency.md) y [modelo de seguridad](security/security-model.md).
+
 ## 1. Propósito, usuarios y posicionamiento
 
 ### Propósito del producto
@@ -190,9 +196,12 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 | G6  | La API usa `camelCase` al recibir turnos (`patientId`) y `snake_case` al responder (`patient_id`).                                                                                                                                            | **Resuelta** (Fase 4) | `AppointmentDTO` expone únicamente `patientId` y `dentistId` en `camelCase`.                                               |
 | G7  | Enlace de edición solo con ícono, sin nombre accesible, en próximos turnos del dashboard.                                                                                                                                                     | **Resuelta** (Fase 3) | Añadido `aria-label="Editar turno de {appointment.patientName}"`, logrando 0 warnings en `svelte-check`.                   |
 
-## Decisiones pendientes de producto
+## Decisiones de producto
 
-- ¿Debe poder consultar `PATIENT` el detalle de un turno propio por id?
-- ¿Debe existir un perfil propio («Mi cuenta») para `DENTIST`?
-- ¿Las especialidades se gestionan desde la interfaz y se usan para elegir odontólogo al reservar?
-- ¿Horario y días laborables configurables por odontólogo, o se mantiene la franja fija?
+- [Paciente: decisiones aprobadas, todavía no implementadas](business-rules.md#paciente--decisiones-aprobadas-pendientes-de-implementación): consulta pública con selección sin reserva, detalle propio, reprogramación con el mismo profesional y plazo de una hora para cancelar o reprogramar por autoservicio. Se admitirá reservar dentro de la última hora con aviso previo.
+- [Odontólogo: decisiones aprobadas, todavía no implementadas](business-rules.md#odontólogo--decisiones-aprobadas-pendientes-de-implementación): jornada propia, ausencias con intervención administrativa, correcciones justificadas y directorio acotado.
+- [Administración y reglas compartidas](business-rules.md#administración-y-reglas-compartidas--aprobadas-pendientes-de-implementación): excepciones de última hora, reasignación aceptada, historial sin borrado habitual, cierres y límites de atención. Aprobadas, no implementadas.
+- [Demo](business-rules.md#demo--implementación-local-de-e1): cuenta ficticia completa y motivos de ejemplo sin texto libre. Implementación local de E1, sin despliegue confirmado. El registro normal conserva sus requisitos.
+- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — aprobado, no implementado. Un cuarto rol con cuentas individuales gestionará pacientes, reservas y llegadas. Administración conservará esas funciones. Registrar la llegada permite ver la espera, pero no inicia ni condiciona la atención.
+- [Imágenes de perfil](business-rules.md#imágenes-de-perfil) — aprobado, no implementado. Galería opcional para pacientes, retratos individuales para odontólogos e ilustraciones por función para recepción y administración. Sin carga de archivos en la primera versión.
+- Ver también las [decisiones de producto pendientes](business-rules.md#decisiones-de-producto-pendientes).

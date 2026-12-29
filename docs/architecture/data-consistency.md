@@ -1,0 +1,43 @@
+# Consistencia de reservas y datos
+
+[Arquitectura](overview.md) · [Reglas de negocio](../business-rules.md) · [Errores HTTP](../api-errors.md)
+
+**Un horario ofrecido no está reservado.** Confirmar exige volver a comprobar el estado vigente. Una escritura rechazada no debe deshacer otra operación válida. Una respuesta perdida no prueba que hubo rollback.
+
+## Garantías observadas en `76785b4`
+
+| Regla | Mecanismo | Límite |
+| --- | --- | --- |
+| TUR-01 y TUR-02 | [ClinicClock](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/ClinicClock.java) y [validador](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java). Hora local de Buenos Aires, días hábiles de lunes a viernes, duración de 30 minutos. | La consulta ofrece intervalos de media hora; la validación admite minutos intermedios. DEC-02 sigue abierta. |
+| TUR-03 | La clave única de [V1](../../backend/src/main/resources/db/migration/V1__create_initial_schema.sql) protege inicios activos idénticos por profesional. El servicio controla superposición por profesional y paciente. | La clave sola no detecta que un turno de 10:15 a 10:45 impide otro a las 10:30. |
+| TUR-04 | Se bloquea la fila del odontólogo al garantizar un solo turno en curso. | Un estado terminal impide otra transición; no demuestra que toda edición general esté prohibida. |
+| TUR-05 | La cancelación propia bloquea el turno y verifica titularidad, estado programado e inicio estrictamente futuro. | El plazo de 60 minutos de TUR-09 está aprobado, pero no es la regla actual. |
+
+### Orden de escritura
+
+[AppointmentServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentServiceImpl.java) usa `READ_COMMITTED` para alta, edición, transición y cancelación propia. [AppointmentScheduleGuard](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleGuard.java) requiere una transacción activa. Cuando existe una reserva a modificar, primero se bloquea el turno. Para reservar el intervalo, se bloquean las filas de los participantes por ID ascendente antes de comprobar superposiciones. No todos los caminos necesitan los mismos bloqueos.
+
+No extrapolar ese protocolo al borrado administrativo ni al reset. En edición y estado, verificar con una prueba concurrente la titularidad si administración reasigna mientras el odontólogo espera: la comprobación del controlador es anterior al bloqueo. Es un escenario a comprobar, no un fallo reproducido.
+
+### Una acción de pantalla puede tener dos resultados
+
+La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page.server.js) envía primero un `PUT` de datos y, si cambia el estado, un `PATCH` posterior. Si el primero confirma y el segundo falla, los datos ya cambiaron. Si se pierde la respuesta del segundo, el estado queda por comprobar. No repetir ambas escrituras a ciegas.
+
+## Criterios para cambios futuros
+
+- **Reprogramación (TUR-07):** una operación transaccional, sin cancelar y volver a crear. Ante destino ocupado, conservar el origen. Ante modificación concurrente, no restaurar una versión obsoleta. Diseñar la reconciliación de reintentos antes de prometer idempotencia.
+- **Plazo (TUR-09 y TUR-10):** evaluar el inicio del turno de origen al confirmar, después de esperar por recursos. Para las 10:00, a las 09:00:00 se admite; a las 09:00:01 no. Un destino a menos de una hora requiere aviso previo.
+- **Agenda (DEC-05 y DEC-06):** volver a evaluar el impacto al guardar. Una reducción ordinaria incompatible se rechaza. Una ausencia explícita conserva las reservas afectadas para coordinarlas. Los nuevos escritores deben compartir un protocolo de exclusión con la reserva.
+- **Efectos derivados:** revisar la invalidación de `dashboardSnapshot`. No confundir la persistencia confirmada con la entrega de un aviso.
+
+## Migraciones y recuperación
+
+Preservar las [migraciones existentes](../../backend/src/main/resources/db/migration). Probar en MySQL 8.4 descartable tanto instalación limpia como actualización desde V5 con reservas históricas. Un esquema generado por Hibernate no demuestra que Flyway pueda actualizar datos existentes. Revertir código no revierte por sí solo una migración.
+
+El [reset de demo](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) borra una lista explícita de tablas y vuelve a sembrar datos dentro de una transacción. Por cada tabla nueva, revisar claves foráneas, orden de limpieza, semilla y fixtures. Verificar recuperación ante fallo y comportamiento frente a reservas simultáneas; no asumir que evitar dos resets simultáneos excluye otras escrituras.
+
+## Evidencia y pruebas pendientes
+
+[MySqlAppointmentConcurrencyTest](../../backend/src/test/java/com/dh/dentalClinicMVC/integration/MySqlAppointmentConcurrencyTest.java) cubre, entre otros casos, reservas en competencia, cancelaciones y doble inicio. [AuthenticationRegistrationAtomicityTest](../../backend/src/test/java/com/dh/dentalClinicMVC/authentication/AuthenticationRegistrationAtomicityTest.java) cubre atomicidad del registro.
+
+Para reglas nuevas, sincronizar dos operaciones y comprobar las respuestas **y** el resultado final: titulares, intervalo, estado, historial y efectos secundarios. Incluir edición contra reasignación, cambio de jornada contra reserva y respuesta perdida tras confirmar. Son pruebas propuestas, no resultados de esta revisión.
