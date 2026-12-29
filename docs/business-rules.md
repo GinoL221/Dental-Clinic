@@ -35,9 +35,20 @@ Se descuentan los turnos no cancelados del profesional y, cuando se conoce, del 
 
 ### TUR-02 · Crear o modificar una reserva
 
-El sistema vuelve a validar al guardar. No acepta fechas pasadas, fines de semana ni nuevos inicios anteriores a la hora actual de la clínica. **Hoy la validación admite minutos intermedios** dentro de los límites, aunque la consulta no los ofrezca. Es una diferencia vigente, no una regla futura acordada.
+El sistema vuelve a validar al guardar. No acepta fechas pasadas, fines de semana ni nuevos inicios anteriores a la hora actual de la clínica. Todo inicio nuevo, lo cargue quien lo cargue, debe ser `:00` o `:30` (DEC-02); las 10:15 se rechazan con `400`.
 
-Al editar únicamente el motivo de una reserva de hoy o futura en día hábil, se puede conservar su horario histórico sin ajustarlo a los límites actuales. Esto no autoriza trasladar ese horario excepcional a otra reserva.
+Lo que se puede editar depende del turno. Conservar la reserva significa no cambiar fecha, hora, odontólogo ni paciente.
+
+| Turno | Qué se puede editar |
+| --- | --- |
+| Programado, dentro de las reglas actuales | Todo, según el rol. |
+| Programado, con fecha pasada, en fin de semana o con un inicio histórico como las 10:15 | El motivo, conservando la reserva. Cualquier otro cambio exige una fecha y un inicio válidos: el horario excepcional no se traslada a otro odontólogo ni a otro paciente. |
+| En curso | Solo el motivo. Mover o reasignar devuelve `409`. Se puede completar o cancelar. |
+| Completado o cancelado | Nada: devuelve `409`. Corregir el motivo se habilitará con ADM-03, cuando quede registrado quién lo hizo y por qué. |
+
+Una diferencia vigente: un turno programado de hoy cuya hora ya pasó todavía admite cambiar el odontólogo o el paciente conservando esa hora. ADM-01 lo limitará.
+
+**DEC-02 · Grilla.** Aprobada el 2026-12-29. Consulta, alta y cambio usan la misma grilla de media hora para todos los perfiles. Los turnos históricos no se redondean y siguen bloqueando los inicios con los que se superponen. Es provisoria hasta resolver DEC-09.
 
 ### TUR-03 · Evitar superposiciones
 
@@ -61,7 +72,7 @@ Administración y el odontólogo titular pueden solicitar estos cambios. El paci
 | Completado (`COMPLETED`) | Ninguno |
 | Cancelado (`CANCELLED`) | Ninguno |
 
-Solo puede haber **un turno en curso por odontólogo**, aun entre fechas distintas. Iniciar un segundo devuelve `409` y no termina el primero. Que un estado sea terminal impide otra transición; por sí solo no demuestra que la edición general impida mover la reserva. Ver DEC-03.
+Solo puede haber **un turno en curso por odontólogo**, aun entre fechas distintas. Iniciar un segundo devuelve `409` y no termina el primero. Un estado terminal impide otra transición y también la edición general (TUR-02).
 
 ### TUR-05 · Cancelar un turno propio
 
@@ -123,7 +134,7 @@ Referencia: revisión de producto del 2026-12-28, perfiles y casos cruzados. Est
 | DEC-07a | Retirar el borrado administrativo habitual. Cancelar las altas erróneas con motivo y conservar el historial. | El reset de demo es una operación separada. Conservar el historial operativo no define un plazo de retención indefinido. |
 | DEC-06a | Solo administración confirma cierres generales por feriados o imprevistos. Antes de confirmar revisa qué reservas afecta. | El cierre impide nuevas reservas, pero las existentes quedan pendientes de coordinación, sin cancelaciones ni reasignaciones automáticas. |
 | DEC-03a | El titular puede iniciar una atención el día del turno en Buenos Aires, incluso antes de la hora prevista. El recorrido habitual para completarla es programado → en curso → completado. | No puede iniciar hoy la atención de mañana ni completar directamente desde programado. La regla de un solo turno en curso sigue vigente. |
-| ADM-03 | Administración puede registrar o rectificar un inicio o fin omitido sin reabrir turnos terminales. Registrar autor, motivo, estado anterior y nuevo. | Un turno completado o cancelado no vuelve a programado ni a en curso mediante una corrección. |
+| ADM-03 | Administración puede registrar o rectificar un inicio o fin omitido, o corregir el motivo de consulta de un turno terminado, sin reabrir turnos terminales. Registrar autor, justificación y valores anterior y nuevo. | Un turno completado o cancelado no vuelve a programado ni a en curso mediante una corrección. |
 | DEC-11a | El directorio del profesional incluye a quien tenga al menos un turno programado, en curso o completado con él. | Si solo hay cancelaciones no aparece. Si hay una cancelación y una atención completada con ese profesional, sí aparece. |
 | DEC-04a | Los profesionales nuevos comienzan sin disponibilidad. Los que ya existen conservan su jornada al migrar. | Un alta nueva no ofrece turnos hasta configurar franjas. Una migración no debe interpretar la jornada anterior como una agenda vacía. |
 
@@ -175,10 +186,9 @@ Cada fila expresa una recomendación, no una capacidad actual. Resolverla antes 
 | ID | Pregunta | Propuesta y ejemplo verificable |
 | --- | --- | --- |
 | REC-05 · Excepciones | ¿Puede recepción resolver pedidos dentro de la última hora o confirmar una reasignación aceptada? | Hasta definir la delegación, distinguir la coordinación de REC-03 de las facultades de administración en ADM-01 y ADM-02. |
-| DEC-02 · Grilla | ¿Qué inicios se aceptan? | Alinear consulta, alta y cambio a `:00` y `:30`. Conservar el turno histórico de las 10:15 sin redondearlo y mantener las colisiones de TUR-03. |
 | DEC-07b · Retención | ¿Cuánto tiempo se conserva el historial fuera de demo? | Definir una política independiente del permiso de cancelar. |
 | DEC-08a · Límites | ¿Con qué anticipación se puede consultar sin sesión? | Evaluar un horizonte de 60 días y límites de frecuencia. |
-| DEC-09 · Tratamientos | ¿Quién los ofrece y cuánto duran? | Administración asigna tratamientos compatibles con la especialidad. Separar inicios cada 15 minutos de duraciones de 30, 45, 60 o 90 minutos. Una reserva de 45 minutos debe comenzar a más tardar a las 11:15 si la jornada termina a las 12. Cambiar el catálogo no altera reservas confirmadas. |
+| DEC-09 · Tratamientos | ¿Quién los ofrece y cuánto duran? | Administración asigna tratamientos compatibles con la especialidad. Separar inicios cada 15 minutos de duraciones de 30, 45, 60 o 90 minutos. Una reserva de 45 minutos debe comenzar a más tardar a las 11:15 si la jornada termina a las 12. Aprobar inicios cada 15 minutos reemplazaría la grilla de DEC-02. Cambiar el catálogo no altera reservas confirmadas. |
 | DEC-10 · Avisos | ¿Cuándo y por qué canal se informa? | Simular confirmación, cambio, cancelación y recordatorio 24 horas antes. No duplicar avisos ni recordar el horario anterior. Una falla de entrega no invalida el turno. Sin información clínica ni envíos reales en demo o pruebas. |
 | DEC-11b · Búsqueda | ¿Con qué dato se identifica a un paciente nuevo para el profesional? | Definir el identificador exacto y los campos mínimos de respuesta. |
 

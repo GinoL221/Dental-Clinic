@@ -4,7 +4,7 @@ import { validTransitions, canTransition } from "./statusMachine.js";
 /**
  * These tests assert an EXACT mirror of the backend transition rules in
  * AppointmentStatus.canTransitionTo
- * (backend/src/main/java/com/dh/dentalClinicMVC/entity/AppointmentStatus.java:9-19):
+ * (backend/src/main/java/com/dh/dentalClinicMVC/entity/AppointmentStatus.java):
  *
  *   this == target            -> true (no-op allowed, lines 10-12)
  *   SCHEDULED   -> any status (line 14)

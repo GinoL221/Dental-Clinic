@@ -6,6 +6,11 @@ public enum AppointmentStatus {
   COMPLETED,
   CANCELLED;
 
+  /** Finished appointments are history: no transition or edit applies to them. */
+  public boolean isTerminal() {
+    return this == COMPLETED || this == CANCELLED;
+  }
+
   public boolean canTransitionTo(AppointmentStatus target) {
     if (this == target) {
       return true;

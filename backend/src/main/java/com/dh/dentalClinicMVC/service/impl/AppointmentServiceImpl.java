@@ -142,6 +142,10 @@ public class AppointmentServiceImpl implements IAppointmentService {
         scheduleGuard
             .lockAppointment(appointmentDTO.getId())
             .orElseThrow(() -> new ResourceNotFoundException("El ID no puede ser nulo"));
+    if (existing.getStatus().isTerminal()) {
+      throw new InvalidStatusTransitionException(
+          "Un turno completado o cancelado no se puede modificar");
+    }
 
     demoModePolicy.requireAllowedAppointmentReason(
         appointmentDTO.getDescription(), existing.getDescription());
@@ -162,9 +166,23 @@ public class AppointmentServiceImpl implements IAppointmentService {
                     new ResourceNotFoundException(
                         "Dentista no encontrado con ID: " + appointmentDTO.getDentistId()));
 
+    // Keeping the slot and participants adds no new reservation, so no schedule rule applies.
+    boolean keepsReservation =
+        AppointmentScheduleValidator.keepsSchedule(
+                appointmentDTO.getDate(), appointmentDTO.getTime(), existing)
+            && Objects.equals(existing.getDentist(), dentist)
+            && Objects.equals(existing.getPatient(), patient);
+    if (existing.getStatus() == AppointmentStatus.IN_PROGRESS && !keepsReservation) {
+      throw new InvalidStatusTransitionException(
+          "El turno está en curso: solo se puede modificar el motivo");
+    }
+
     AppointmentScheduleValidator.ValidatedSchedule schedule =
-        scheduleValidator.validateSchedule(
-            appointmentDTO.getDate(), appointmentDTO.getTime(), existing);
+        keepsReservation
+            ? new AppointmentScheduleValidator.ValidatedSchedule(
+                existing.getDate(), existing.getTime())
+            : scheduleValidator.validateSchedule(
+                appointmentDTO.getDate(), appointmentDTO.getTime(), existing);
 
     AppointmentStatus status = existing.getStatus();
     if (appointmentDTO.getStatus() != null) {
@@ -174,14 +192,6 @@ public class AppointmentServiceImpl implements IAppointmentService {
         status = AppointmentStatus.SCHEDULED;
       }
     }
-
-    // An active appointment that keeps its slot and participants adds no new reservation.
-    boolean keepsReservation =
-        existing.getStatus() != AppointmentStatus.CANCELLED
-            && existing.getDate().equals(schedule.date())
-            && existing.getTime().equals(schedule.time())
-            && Objects.equals(existing.getDentist(), dentist)
-            && Objects.equals(existing.getPatient(), patient);
 
     // Reserve before mutating the managed row: a query would otherwise flush it ahead of the locks.
     if (status != AppointmentStatus.CANCELLED && !keepsReservation) {

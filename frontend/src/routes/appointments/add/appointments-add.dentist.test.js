@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 
 /** @type {any} */
@@ -217,6 +217,11 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
     await user.click(slotBtn);
     expect(container.querySelector("#appointmentTime")).toHaveValue("09:30");
     expect(slotBtn).toHaveAttribute("aria-pressed", "true");
+    await fireEvent.input(
+      /** @type {HTMLElement} */ (container.querySelector("#appointmentTime")),
+      { target: { value: "10:15" } },
+    );
+    expect(container.querySelector("#appointmentTime")).toBeInvalid();
     vi.unstubAllGlobals();
   });
 });

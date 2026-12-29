@@ -8,9 +8,9 @@
 
 | Regla | Mecanismo | Límite |
 | --- | --- | --- |
-| TUR-01 y TUR-02 | [ClinicClock](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/ClinicClock.java) y [validador](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java). Hora local de Buenos Aires, días hábiles de lunes a viernes, duración de 30 minutos. | La consulta ofrece intervalos de media hora; la validación admite minutos intermedios. DEC-02 sigue abierta. |
+| TUR-01 y TUR-02 | [ClinicClock](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/ClinicClock.java) y [validador](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java). Hora local de Buenos Aires, días hábiles de lunes a viernes, duración de 30 minutos. | Consulta y validación comparten la grilla de media hora (DEC-02). La base no la impone: hay turnos históricos fuera de ella. |
 | TUR-03 | La clave única de [V1](../../backend/src/main/resources/db/migration/V1__create_initial_schema.sql) protege inicios activos idénticos por profesional. El servicio controla superposición por profesional y paciente. | La clave sola no detecta que un turno de 10:15 a 10:45 impide otro a las 10:30. |
-| TUR-04 | Se bloquea la fila del odontólogo al garantizar un solo turno en curso. | Un estado terminal impide otra transición; no demuestra que toda edición general esté prohibida. |
+| TUR-04 | Se bloquea la fila del odontólogo al garantizar un solo turno en curso. | La edición comprueba el estado con el turno ya bloqueado: rechaza los terminales y, en curso, todo cambio de reserva. |
 | TUR-05 | La cancelación propia bloquea el turno y verifica titularidad, estado programado e inicio estrictamente futuro. | El plazo de 60 minutos de TUR-09 está aprobado, pero no es la regla actual. |
 
 ### Orden de escritura
