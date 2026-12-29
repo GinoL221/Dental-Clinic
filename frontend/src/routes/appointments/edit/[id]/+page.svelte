@@ -1,8 +1,8 @@
 <script>
   import { enhance } from "$app/forms";
+  import { restoreLegacyReason } from "./legacyReason.js";
   import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
-  import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import {
     APPOINTMENT_HOURS_HELP,
     fieldErrorFor,
@@ -17,7 +17,19 @@
   export let form;
 
   let isSubmitting = false;
-  const handleEnhance = createSubmitEnhance((v) => (isSubmitting = v));
+  /** @type {import("$app/forms").SubmitFunction} */
+  function handleEnhance() {
+    isSubmitting = true;
+    return async ({ update }) => {
+      try {
+        // Failed edits return plain action data. A native reset would clear
+        // the selected reason on client-side navigation. Still reload the row.
+        await update({ reset: false });
+      } finally {
+        isSubmitting = false;
+      }
+    };
+  }
 
   $: appointment = (form && form.oldData) || data.appointment;
   $: fieldErrors = form?.fieldErrors;
@@ -260,7 +272,10 @@
         <AppointmentReasonSelect
           class="form-select auth-input"
           reasons={data.demo.appointmentReasons}
-          value={appointment.description || ""}
+          value={restoreLegacyReason(
+            appointment.description || "",
+            data.appointment?.description,
+          )}
           current={data.appointment?.description || ""}
           invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
           describedby={fieldErrorFor(fieldErrors, "description")

@@ -103,18 +103,7 @@
 
   let submitting = false;
 
-  /** @param {{ update: () => Promise<void> }} result */
-  async function handleSubmitResult({ update }) {
-    try {
-      await update();
-      await tick();
-      focusErrorBanner();
-    } finally {
-      submitting = false;
-    }
-  }
-
-  /** @param {{ cancel: () => void }} args */
+  /** @type {import("$app/forms").SubmitFunction} */
   function handleSubmit({ cancel }) {
     if (submitting) {
       cancel();
@@ -133,7 +122,21 @@
     }
 
     submitting = true;
-    return handleSubmitResult;
+    return async ({ result, update }) => {
+      try {
+        // The action returns validation and configuration errors as plain data.
+        // Refreshing the layout during an outage would unmount the draft.
+        if (result.type === "success" && result.data?.success === false) {
+          await update({ reset: false, refreshAll: false });
+        } else {
+          await update();
+        }
+        await tick();
+        focusErrorBanner();
+      } finally {
+        submitting = false;
+      }
+    };
   }
 </script>
 

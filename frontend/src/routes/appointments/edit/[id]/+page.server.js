@@ -1,3 +1,4 @@
+import { restoreLegacyReason } from "./legacyReason.js";
 import { error, redirect } from "@sveltejs/kit";
 import {
   apiFetch,
@@ -125,11 +126,7 @@ export const actions = {
             headers: getAuthHeaders(token),
           }))
         )?.description;
-        const unify = (/** @type {string} */ text) =>
-          text.replace(/\r\n?/g, "\n");
-        if (stored && unify(stored) === unify(description)) {
-          appointmentData.description = stored;
-        }
+        appointmentData.description = restoreLegacyReason(description, stored);
       }
 
       await apiFetch(`/api/appointments/${appointmentId}`, {

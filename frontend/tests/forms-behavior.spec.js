@@ -151,6 +151,7 @@ test.describe("Contraseña temporal única al crear paciente y odontólogo (Mock
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.goto("/patients/add");
+    await page.locator('html[data-hydrated="true"]').waitFor();
     await page.fill("#cardIdentity", "40123456");
     await page.fill("#firstName", "Lucía");
     await page.fill("#lastName", "Fernández");

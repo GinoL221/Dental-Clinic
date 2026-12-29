@@ -126,6 +126,10 @@ class DemoAppointmentReasonTest {
                 .content(body("10:00", LEGACY)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value(LEGACY));
+
+    Appointment stored = appointments.findById(id).orElseThrow();
+    assertThat(stored.getDescription()).isEqualTo(LEGACY);
+    assertThat(stored.getTime()).isEqualTo(LocalTime.of(10, 0));
   }
 
   @ParameterizedTest
@@ -140,6 +144,8 @@ class DemoAppointmentReasonTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("09:00", reason)))
         .andExpect(status().isOk());
+
+    assertThat(appointments.findById(id).orElseThrow().getDescription()).isEqualTo(reason);
   }
 
   @Test
