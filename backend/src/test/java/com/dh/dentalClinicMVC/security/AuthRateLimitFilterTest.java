@@ -80,6 +80,21 @@ class AuthRateLimitFilterTest {
   }
 
   @Test
+  @DisplayName("Demo registration shares the auth bucket and is rate-limited")
+  void demoRegistrationIsRateLimited() throws Exception {
+    for (int i = 0; i < 3; i++) {
+      mockMvc
+          .perform(post("/auth/register/demo").with(fromIp("198.51.100.90")))
+          .andExpect(status().isNotFound());
+    }
+
+    mockMvc
+        .perform(post("/auth/register/demo").with(fromIp("198.51.100.90")))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.status").value(429));
+  }
+
+  @Test
   @DisplayName("Register endpoint is rate-limited while healthcheck GET remains unaffected")
   void registerIsRateLimitedWhileHealthcheckStaysOpen() throws Exception {
     String invalidRegister = "{\"email\":\"bad\"}";

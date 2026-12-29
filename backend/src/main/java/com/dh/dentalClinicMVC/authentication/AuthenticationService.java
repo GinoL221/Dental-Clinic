@@ -6,11 +6,15 @@ import com.dh.dentalClinicMVC.entity.*;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
 import com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException;
 import com.dh.dentalClinicMVC.exception.ResourceInUseException;
+import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.exception.StalePrincipalException;
 import com.dh.dentalClinicMVC.repository.IAddressRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
+import com.dh.dentalClinicMVC.service.impl.UserPasswordPolicy;
+import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +35,8 @@ public class AuthenticationService {
   private final JwtService jwtService;
   private final AuthenticationManager authenticationManager;
   private final DemoModePolicy demoModePolicy;
+  private final UserPasswordPolicy userPasswordPolicy;
+  private final SecureRandom random = new SecureRandom();
 
   public AuthenticationService(
       IUserRepository userRepository,
@@ -46,7 +52,8 @@ public class AuthenticationService {
         passwordEncoder,
         jwtService,
         authenticationManager,
-        DemoModePolicy.disabled());
+        DemoModePolicy.disabled(),
+        new UserPasswordPolicy(passwordEncoder));
   }
 
   @Autowired
@@ -57,7 +64,8 @@ public class AuthenticationService {
       PasswordEncoder passwordEncoder,
       JwtService jwtService,
       AuthenticationManager authenticationManager,
-      DemoModePolicy demoModePolicy) {
+      DemoModePolicy demoModePolicy,
+      UserPasswordPolicy userPasswordPolicy) {
     this.userRepository = userRepository;
     this.patientRepository = patientRepository;
     this.addressRepository = addressRepository;
@@ -65,6 +73,7 @@ public class AuthenticationService {
     this.jwtService = jwtService;
     this.authenticationManager = authenticationManager;
     this.demoModePolicy = demoModePolicy;
+    this.userPasswordPolicy = userPasswordPolicy;
   }
 
   private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
@@ -73,6 +82,11 @@ public class AuthenticationService {
   @Transactional
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AuthenticationResponse register(RegisterRequest request) {
+    if (demoModePolicy.isEnabled()) {
+      throw new IllegalArgumentException(
+          "En modo demo no se aceptan datos personales: usá el registro de demostración");
+    }
+
     // Validar rol y contraseña ANTES de consultar duplicados para no exponer un oráculo
     // de existencia de emails sin efectos secundarios (ej. role=ADMIN -> 400 siempre).
     Role requested = request.getRole() == null ? Role.PATIENT : request.getRole();
@@ -108,6 +122,52 @@ public class AuthenticationService {
         .email(savedUser.getEmail())
         .mustChangePassword(false)
         .build();
+  }
+
+  // Alta de un paciente ficticio: ningún dato proviene del visitante.
+  @Transactional
+  @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
+  public DemoRegistrationResponse registerDemo(boolean hasVisitorInput)
+      throws ResourceNotFoundException {
+    if (!demoModePolicy.isEnabled()) {
+      throw new ResourceNotFoundException("Recurso no encontrado");
+    }
+    if (hasVisitorInput) {
+      throw new IllegalArgumentException("El registro de demostración no acepta datos");
+    }
+
+    String password = userPasswordPolicy.generateSecureTemporaryPassword();
+    User savedUser =
+        createPatient(
+            RegisterRequest.builder()
+                .firstName("Paciente")
+                .lastName("Demo")
+                .email("demo-" + UUID.randomUUID() + "@demo.invalid")
+                .password(password)
+                .cardIdentity(unusedFictitiousCardIdentity())
+                .address(
+                    RegisterAddressRequest.builder()
+                        .street("Calle Ficticia")
+                        .number(1 + random.nextInt(9_999))
+                        .location("Ciudad Demo")
+                        .province("Provincia Demo")
+                        .build())
+                .build());
+
+    return new DemoRegistrationResponse(
+        jwtService.generateToken(savedUser),
+        savedUser.getRole().name(),
+        savedUser.getEmail(),
+        password);
+  }
+
+  // The unique constraint stays the final guard against two concurrent equal draws.
+  private int unusedFictitiousCardIdentity() {
+    int candidate;
+    do {
+      candidate = 900_000_000 + random.nextInt(100_000_000);
+    } while (patientRepository.findByCardIdentity(candidate).isPresent());
+    return candidate;
   }
 
   private User createPatient(RegisterRequest request) {

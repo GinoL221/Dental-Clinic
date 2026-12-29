@@ -11,11 +11,8 @@ import { parseNumericId } from "../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
-  const demoMode =
-    typeof process !== "undefined" && process.env?.APP_DEMO_ENABLED === "true";
-
   if (!locals?.user || !locals.authToken) {
-    return { demoMode };
+    return {};
   }
 
   const token = locals.authToken;
@@ -40,7 +37,6 @@ export async function load({ locals }) {
       const patients = Array.isArray(rawPatients) ? rawPatients : [];
 
       return {
-        demoMode,
         isDentistHome: true,
         appointments,
         patients,
@@ -54,7 +50,6 @@ export async function load({ locals }) {
       };
     } catch {
       return {
-        demoMode,
         isDentistHome: true,
         appointments: [],
         patients: [],
@@ -65,7 +60,7 @@ export async function load({ locals }) {
   }
 
   if (locals.user.role !== "PATIENT") {
-    return { demoMode };
+    return {};
   }
 
   let auxiliaryFailed = false;
@@ -85,7 +80,6 @@ export async function load({ locals }) {
     const dentists = Array.isArray(rawDentists) ? rawDentists : [];
 
     return {
-      demoMode,
       isPatientHome: true,
       appointments,
       dentists,
@@ -99,7 +93,6 @@ export async function load({ locals }) {
     };
   } catch {
     return {
-      demoMode,
       isPatientHome: true,
       appointments: [],
       dentists: [],

@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
+import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
@@ -81,7 +82,8 @@ class AppointmentAvailabilityServiceTest {
             mock(AppointmentSearchQuery.class),
             new AppointmentScheduleValidator(clock),
             mock(AppointmentScheduleGuard.class),
-            clock);
+            clock,
+            DemoModePolicy.disabled());
 
     return service.findAvailableStarts("patient@test.com", 1L, date);
   }

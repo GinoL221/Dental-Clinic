@@ -1032,8 +1032,13 @@
               <div>
                 <h3>Creá tu cuenta</h3>
                 <p>
-                  Con tu nombre, email, DNI y dirección. Si ya tenés una,
-                  ingresá.
+                  {#if data?.demo?.demoMode}
+                    Te damos una cuenta ficticia sin pedirte datos. Si ya tenés
+                    una, ingresá.
+                  {:else}
+                    Con tu nombre, email, DNI y dirección. Si ya tenés una,
+                    ingresá.
+                  {/if}
                 </p>
               </div>
             </li>
@@ -1197,7 +1202,7 @@
 
           <div class="poster-project-card access-panel demo-credentials-card">
             <h3>Accesos de demo</h3>
-            {#if data?.demoMode}
+            {#if data?.demo?.demoMode}
               <p class="poster-demo-intro">
                 Cuentas de prueba activas para explorar cada rol en el sistema.
               </p>
@@ -1270,8 +1275,10 @@
               </div>
             {:else}
               <p class="poster-demo-intro">
-                El modo demo no está activado en esta instancia. Podés ingresar
-                con tu cuenta o crear una cuenta de paciente.
+                {data?.demo === null
+                  ? "No pudimos comprobar si el modo demo está activo."
+                  : "El modo demo no está activado en esta instancia."}
+                Podés ingresar con tu cuenta o crear una cuenta de paciente.
               </p>
               <div class="poster-actions">
                 <a class="btn btn-primary" href="/login">Ingresar</a>

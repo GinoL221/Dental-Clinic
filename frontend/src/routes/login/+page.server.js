@@ -1,6 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch } from "../../lib/api.js";
 import { getBffAuthHeaders } from "../../lib/bffHeaders.js";
+import { setSessionCookies } from "../../lib/server/sessionCookies.js";
 import { usefulErrorMessage } from "../../lib/utils/formatters.js";
 import {
   isAllowedRedirectForRole,
@@ -12,9 +13,7 @@ export async function load({ locals }) {
   if (locals.user) {
     throw redirect(303, "/");
   }
-  const demoMode =
-    typeof process !== "undefined" && process.env?.APP_DEMO_ENABLED === "true";
-  return { demoMode };
+  return {};
 }
 
 /** @type {import('./$types').Actions} */
@@ -37,18 +36,7 @@ export const actions = {
 
       const { token, role } = response;
 
-      /** @type {any} */
-      const cookieOptions = {
-        path: "/",
-        httpOnly: true,
-        maxAge: 36000, // 10 hours, matches JWT expiry
-        sameSite: "lax",
-        secure: url.protocol === "https:",
-      };
-
-      cookies.set("authToken", token, cookieOptions);
-      cookies.set("userRole", role, cookieOptions);
-      cookies.set("userEmail", email, cookieOptions);
+      setSessionCookies(cookies, url, { token, role, email });
 
       if (
         response.mustChangePassword &&

@@ -38,6 +38,7 @@ describe("Logout Route Server Load & Action", () => {
       get: vi.fn(() => "active-jwt"),
     };
     const event = createMockEvent({
+      url: new URL("http://127.0.0.1:4173/users/logout"),
       cookies,
       locals: { authToken: "active-jwt" },
     });
@@ -53,9 +54,18 @@ describe("Logout Route Server Load & Action", () => {
       method: "POST",
       headers: { Authorization: "Bearer active-jwt" },
     });
-    expect(cookies.delete).toHaveBeenCalledWith("authToken", { path: "/" });
-    expect(cookies.delete).toHaveBeenCalledWith("userRole", { path: "/" });
-    expect(cookies.delete).toHaveBeenCalledWith("userEmail", { path: "/" });
+    expect(cookies.delete).toHaveBeenCalledWith("authToken", {
+      path: "/",
+      secure: false,
+    });
+    expect(cookies.delete).toHaveBeenCalledWith("userRole", {
+      path: "/",
+      secure: false,
+    });
+    expect(cookies.delete).toHaveBeenCalledWith("userEmail", {
+      path: "/",
+      secure: false,
+    });
   });
 
   it("actions.default still clears local cookies when backend logout fails", async () => {
@@ -64,6 +74,7 @@ describe("Logout Route Server Load & Action", () => {
       get: vi.fn(() => "expired-jwt"),
     };
     const event = createMockEvent({
+      url: new URL("https://clinic.invalid/users/logout"),
       cookies,
       locals: { authToken: "expired-jwt" },
     });
@@ -75,8 +86,17 @@ describe("Logout Route Server Load & Action", () => {
       location: "/",
     });
 
-    expect(cookies.delete).toHaveBeenCalledWith("authToken", { path: "/" });
-    expect(cookies.delete).toHaveBeenCalledWith("userRole", { path: "/" });
-    expect(cookies.delete).toHaveBeenCalledWith("userEmail", { path: "/" });
+    expect(cookies.delete).toHaveBeenCalledWith("authToken", {
+      path: "/",
+      secure: true,
+    });
+    expect(cookies.delete).toHaveBeenCalledWith("userRole", {
+      path: "/",
+      secure: true,
+    });
+    expect(cookies.delete).toHaveBeenCalledWith("userEmail", {
+      path: "/",
+      secure: true,
+    });
   });
 });

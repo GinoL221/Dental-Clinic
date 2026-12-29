@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import {
@@ -255,20 +256,33 @@
     <!-- Descripción -->
     <div class="mb-3">
       <label for="description" class="form-label">Descripción / Motivo</label>
-      <textarea
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
-        id="description"
-        name="description"
-        rows="3"
-        placeholder="Ingresá el motivo de la consulta"
-        value={appointment.description || ""}
-        aria-invalid={fieldErrorFor(fieldErrors, "description")
-          ? "true"
-          : undefined}
-        aria-describedby={fieldErrorFor(fieldErrors, "description")
-          ? "description-error"
-          : undefined}></textarea>
+      {#if data.demo?.demoMode}
+        <AppointmentReasonSelect
+          class="form-select auth-input"
+          reasons={data.demo.appointmentReasons}
+          value={appointment.description || ""}
+          current={data.appointment?.description || ""}
+          invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
+          describedby={fieldErrorFor(fieldErrors, "description")
+            ? "description-error"
+            : undefined}
+        />
+      {:else}
+        <textarea
+          class="form-control auth-input"
+          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
+          id="description"
+          name="description"
+          rows="3"
+          placeholder="Ingresá el motivo de la consulta"
+          value={appointment.description || ""}
+          aria-invalid={fieldErrorFor(fieldErrors, "description")
+            ? "true"
+            : undefined}
+          aria-describedby={fieldErrorFor(fieldErrors, "description")
+            ? "description-error"
+            : undefined}></textarea>
+      {/if}
       {#if fieldErrorFor(fieldErrors, "description")}
         <p id="description-error" class="field-error">
           {fieldErrorFor(fieldErrors, "description")}

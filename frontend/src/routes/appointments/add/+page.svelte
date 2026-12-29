@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import { enhance } from "$app/forms";
   import { afterNavigate } from "$app/navigation";
+  import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import PatientPosterDate from "#lib/components/PatientPosterDate.svelte";
   import {
@@ -772,20 +773,30 @@
               <label class="form-label fw-bold" for="description">
                 Motivo <span class="patient-help">(opcional)</span>
               </label>
-              <textarea
-                class="patient-input patient-textarea"
-                id="description"
-                name="description"
-                maxlength="500"
-                rows="3"
-                bind:value={description}
-                aria-invalid={reasonError ? "true" : "false"}
-                aria-describedby={reasonError
-                  ? "description-error reason-help"
-                  : "reason-help"}></textarea>
-              <p class="patient-help mt-2" id="reason-help">
-                Hasta 500 caracteres.
-              </p>
+              {#if data.demo?.demoMode}
+                <AppointmentReasonSelect
+                  class="patient-input"
+                  reasons={data.demo.appointmentReasons}
+                  bind:value={description}
+                  invalid={Boolean(reasonError)}
+                  describedby={reasonError ? "description-error" : undefined}
+                />
+              {:else}
+                <textarea
+                  class="patient-input patient-textarea"
+                  id="description"
+                  name="description"
+                  maxlength="500"
+                  rows="3"
+                  bind:value={description}
+                  aria-invalid={reasonError ? "true" : "false"}
+                  aria-describedby={reasonError
+                    ? "description-error reason-help"
+                    : "reason-help"}></textarea>
+                <p class="patient-help mt-2" id="reason-help">
+                  Hasta 500 caracteres.
+                </p>
+              {/if}
               {#if reasonError}
                 <p id="description-error" class="patient-field-error">
                   <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
@@ -1106,20 +1117,34 @@
       <!-- Descripción -->
       <div class="mb-3">
         <label for="description" class="form-label">Descripción / Motivo</label>
-        <textarea
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
-          id="description"
-          name="description"
-          rows="3"
-          placeholder="Ingresá el motivo de la consulta"
-          value={form?.oldData?.description ?? ""}
-          aria-invalid={fieldErrorFor(fieldErrors, "description")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "description")
-            ? "description-error"
-            : undefined}></textarea>
+        {#if data.demo?.demoMode}
+          <AppointmentReasonSelect
+            class="form-select auth-input"
+            reasons={data.demo.appointmentReasons}
+            value={form?.oldData?.description ?? ""}
+            invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
+            describedby={fieldErrorFor(fieldErrors, "description")
+              ? "description-error"
+              : undefined}
+          />
+        {:else}
+          <textarea
+            class="form-control auth-input"
+            class:is-invalid={Boolean(
+              fieldErrorFor(fieldErrors, "description"),
+            )}
+            id="description"
+            name="description"
+            rows="3"
+            placeholder="Ingresá el motivo de la consulta"
+            value={form?.oldData?.description ?? ""}
+            aria-invalid={fieldErrorFor(fieldErrors, "description")
+              ? "true"
+              : undefined}
+            aria-describedby={fieldErrorFor(fieldErrors, "description")
+              ? "description-error"
+              : undefined}></textarea>
+        {/if}
         {#if fieldErrorFor(fieldErrors, "description")}
           <p id="description-error" class="field-error">
             {fieldErrorFor(fieldErrors, "description")}

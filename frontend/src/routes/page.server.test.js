@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { load, actions } from "./+page.server.js";
 import * as api from "../lib/api.js";
 import { createMockEvent } from "../test/mockFactory.js";
@@ -15,65 +15,23 @@ vi.mock("../lib/api.js", async (importOriginal) => {
 });
 
 describe("Landing / Home Page Server Loader & Actions", () => {
-  const originalDemoEnabled = process.env.APP_DEMO_ENABLED;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.APP_DEMO_ENABLED;
-  });
-
-  afterEach(() => {
-    if (originalDemoEnabled === undefined) {
-      delete process.env.APP_DEMO_ENABLED;
-    } else {
-      process.env.APP_DEMO_ENABLED = originalDemoEnabled;
-    }
   });
 
   describe("load()", () => {
-    it("defaults demoMode to false when APP_DEMO_ENABLED is unset or false", async () => {
-      delete process.env.APP_DEMO_ENABLED;
-      expect(await load(createMockEvent())).toEqual({ demoMode: false });
-
-      process.env.APP_DEMO_ENABLED = "false";
-      expect(await load(createMockEvent())).toEqual({ demoMode: false });
-
-      process.env.APP_DEMO_ENABLED = "TRUE";
-      expect(await load(createMockEvent())).toEqual({ demoMode: false });
-    });
-
-    it("enables demoMode only when APP_DEMO_ENABLED is strictly 'true'", async () => {
-      process.env.APP_DEMO_ENABLED = "true";
-      expect(await load(createMockEvent())).toEqual({ demoMode: true });
-    });
-
-    it("returns exact demoMode shape for ADMIN, DENTIST without authToken, and PATIENT without authToken", async () => {
-      process.env.APP_DEMO_ENABLED = "true";
-      expect(
-        await load(
-          createMockEvent({
-            locals: { user: { id: 1, role: "ADMIN" }, authToken: "tok" },
-          }),
-        ),
-      ).toEqual({ demoMode: true });
-
-      expect(
-        await load(
-          createMockEvent({
-            locals: { user: { id: 2, role: "DENTIST" }, authToken: null },
-          }),
-        ),
-      ).toEqual({ demoMode: true });
-
-      expect(
-        await load(
-          createMockEvent({
-            locals: { user: { id: 3, role: "PATIENT" }, authToken: null },
-          }),
-        ),
-      ).toEqual({ demoMode: true });
-
+    it("ignores APP_DEMO_ENABLED and fetches nothing for guests, admins and sessionless users", async () => {
+      vi.stubEnv("APP_DEMO_ENABLED", "true");
+      for (const locals of [
+        {},
+        { user: { id: 1, role: "ADMIN" }, authToken: "tok" },
+        { user: { id: 2, role: "DENTIST" }, authToken: null },
+        { user: { id: 3, role: "PATIENT" }, authToken: null },
+      ]) {
+        expect(await load(createMockEvent({ locals }))).toEqual({});
+      }
       expect(api.apiFetch).not.toHaveBeenCalled();
+      vi.unstubAllEnvs();
     });
 
     it("loads appointments and patients for authenticated DENTIST", async () => {
@@ -107,7 +65,6 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       );
 
       expect(result).toMatchObject({
-        demoMode: false,
         isDentistHome: true,
         appointments: mockAppointments,
         patients: mockPatients,
@@ -214,7 +171,6 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       );
 
       expect(result).toMatchObject({
-        demoMode: false,
         isPatientHome: true,
         appointments: mockAppointments,
         dentists: mockDentists,
@@ -246,7 +202,6 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       );
 
       expect(result).toMatchObject({
-        demoMode: false,
         isPatientHome: true,
         appointments: [],
         dentists: [],
@@ -278,7 +233,6 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       );
 
       expect(result).toMatchObject({
-        demoMode: false,
         isPatientHome: true,
         appointments: mockAppointments,
         dentists: [],
@@ -306,7 +260,6 @@ describe("Landing / Home Page Server Loader & Actions", () => {
       );
 
       expect(result).toMatchObject({
-        demoMode: false,
         isPatientHome: true,
         appointments: [],
         dentists: [],

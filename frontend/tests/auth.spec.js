@@ -84,6 +84,7 @@ test.describe("Autenticación E2E", () => {
   }) => {
     await page.goto("/login");
 
+    await page.locator('html[data-hydrated="true"]').waitFor();
     const passwordInput = page.locator("#password");
     const toggle = page.locator("#password + .btn-eye-toggle");
 

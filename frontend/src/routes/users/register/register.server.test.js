@@ -14,8 +14,22 @@ vi.mock("../../../lib/api.js", async (importOriginal) => {
 });
 
 describe("Register Route Server Actions & Loader", () => {
+  const NORMAL = {
+    demoMode: false,
+    demoResetEnabled: false,
+    appointmentReasons: [],
+  };
+
+  /** @param {() => Promise<any>} answer what the register endpoint does */
+  function mockRegister(answer) {
+    vi.mocked(api.apiFetch).mockImplementation((endpoint) =>
+      endpoint === "/api/auth/demo-config" ? Promise.resolve(NORMAL) : answer(),
+    );
+  }
+
   beforeEach(() => {
     vi.resetAllMocks();
+    mockRegister(() => Promise.resolve({ id: 2 }));
   });
 
   describe("load()", () => {
@@ -57,12 +71,14 @@ describe("Register Route Server Actions & Loader", () => {
         formData: vi.fn().mockResolvedValue(formData),
       };
 
-      vi.mocked(api.apiFetch).mockResolvedValue({
-        id: 2,
-        firstName: "Jane",
-        lastName: "Doe",
-        email: "jane@email.com",
-      });
+      mockRegister(() =>
+        Promise.resolve({
+          id: 2,
+          firstName: "Jane",
+          lastName: "Doe",
+          email: "jane@email.com",
+        }),
+      );
 
       const event = /** @type {any} */ ({ request });
 
@@ -107,7 +123,7 @@ describe("Register Route Server Actions & Loader", () => {
         new Error("El email ya está registrado")
       );
       error.status = 400;
-      vi.mocked(api.apiFetch).mockRejectedValue(error);
+      mockRegister(() => Promise.reject(error));
 
       const event = /** @type {any} */ ({ request });
       const result = await actions.default(event);
@@ -145,7 +161,7 @@ describe("Register Route Server Actions & Loader", () => {
 
       const error = /** @type {any} */ (new Error("HTTP error! status: 500"));
       error.status = 500;
-      vi.mocked(api.apiFetch).mockRejectedValue(error);
+      mockRegister(() => Promise.reject(error));
 
       const event = /** @type {any} */ ({ request });
       const result = /** @type {any} */ (await actions.default(event));
@@ -188,7 +204,7 @@ describe("Register Route Server Actions & Loader", () => {
           formData: vi.fn().mockResolvedValue(formData),
         };
 
-        vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+        mockRegister(() => Promise.resolve({ id: 2 }));
 
         const event = /** @type {any} */ ({
           request,
@@ -236,7 +252,10 @@ describe("Register Route Server Actions & Loader", () => {
       const event = /** @type {any} */ ({ request });
       const result = /** @type {any} */ (await actions.default(event));
 
-      expect(api.apiFetch).not.toHaveBeenCalled();
+      expect(api.apiFetch).not.toHaveBeenCalledWith(
+        "/api/auth/register",
+        expect.anything(),
+      );
       expect(result).toEqual({
         success: false,
         errors: {
@@ -269,7 +288,7 @@ describe("Register Route Server Actions & Loader", () => {
       );
 
       const request = { formData: vi.fn().mockResolvedValue(formData) };
-      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+      mockRegister(() => Promise.resolve({ id: 2 }));
 
       await expect(
         actions.default(/** @type {any} */ ({ request })),
@@ -292,7 +311,7 @@ describe("Register Route Server Actions & Loader", () => {
       const url = new URL(
         "http://localhost/users/register?redirectTo=%2Fappointments",
       );
-      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+      mockRegister(() => Promise.resolve({ id: 2 }));
 
       await expect(
         actions.default(/** @type {any} */ ({ request, url })),
@@ -312,7 +331,7 @@ describe("Register Route Server Actions & Loader", () => {
       formData.append("redirectTo", "https://evil.example/phish");
 
       const request = { formData: vi.fn().mockResolvedValue(formData) };
-      vi.mocked(api.apiFetch).mockResolvedValue({ id: 2 });
+      mockRegister(() => Promise.resolve({ id: 2 }));
 
       await expect(
         actions.default(/** @type {any} */ ({ request })),

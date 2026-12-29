@@ -462,6 +462,19 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    // Public, like the backend. The mock runs as a normal (non demo) instance.
+    if (req.method === "GET" && url.pathname === "/api/auth/demo-config") {
+      res.writeHead(200);
+      res.end(
+        JSON.stringify({
+          demoMode: false,
+          demoResetEnabled: false,
+          appointmentReasons: [],
+        }),
+      );
+      return;
+    }
+
     const user = resolveUserByAuthHeader(req.headers.authorization);
     if (!user && url.pathname.startsWith("/api/")) {
       res.writeHead(401);

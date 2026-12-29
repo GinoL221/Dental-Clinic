@@ -34,8 +34,23 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
 | `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
 | `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno superpuesto, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
-| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
+| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
+
+### Registro y motivos de turno en demo
+
+`GET /api/auth/demo-config` es público. Devuelve `demoMode`, `demoResetEnabled` y `appointmentReasons`. En modo normal ambos indicadores son falsos y la lista está vacía. El reset exige el programador activo, no solo el indicador de demo.
+
+| Solicitud | Resultado |
+| --- | --- |
+| `POST /api/auth/register/demo` sin cuerpo ni parámetros, en demo | `200`, `Cache-Control: no-store`. Devuelve `token`, `role` (`PATIENT`), `email` y `password` generados al crear la cuenta. El BFF guarda el JWT en cookie httpOnly; no debe incluirlo en los datos de la página. |
+| Misma ruta en modo normal | `404`. No se crea la cuenta. |
+| Misma ruta con datos en demo (incluso `{}`) | `400`. Enviar una solicitud sin cuerpo. |
+| `POST /api/auth/register` en demo | `400`. El alta pública con datos del visitante solo está disponible en modo normal. |
+| Límite de solicitudes de registro excedido | `429` y `Retry-After`. No reintentar automáticamente. |
+| `POST /api/appointments` o `PUT /api/appointments/{id}` con motivo nuevo fuera del catálogo en demo | `400`. Se admite vacío, una opción exacta de `appointmentReasons` o, solo al editar, el motivo anterior sin cambios. |
+
+El alta administrativa no usa este registro público. Ante un resultado incierto no se puede recuperar la contraseña desde el perfil ni asegurar que la cuenta no se haya creado.
 
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 

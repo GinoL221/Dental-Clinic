@@ -8,6 +8,7 @@ import {
   handleLoaderError,
   resolveMutationError,
 } from "../../../../lib/serverErrors.js";
+import { getDemoConfig } from "../../../../lib/server/demoConfig.js";
 import { requireSession } from "../../../../lib/sessionGuard.js";
 import {
   usefulErrorMessage,
@@ -109,6 +110,25 @@ export const actions = {
               status,
             },
           };
+        }
+      }
+
+      // Forms send CRLF line endings. A demo reason must match the stored text
+      // exactly to count as unchanged, so send the stored value back.
+      if (
+        /[\r\n]/.test(description) &&
+        (await getDemoConfig(locals))?.demoMode
+      ) {
+        const stored = (
+          current ??
+          (await apiFetch(`/api/appointments/${appointmentId}`, {
+            headers: getAuthHeaders(token),
+          }))
+        )?.description;
+        const unify = (/** @type {string} */ text) =>
+          text.replace(/\r\n?/g, "\n");
+        if (stored && unify(stored) === unify(description)) {
+          appointmentData.description = stored;
         }
       }
 

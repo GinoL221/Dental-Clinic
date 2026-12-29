@@ -6,12 +6,14 @@
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import BrandLogo from "#lib/components/BrandLogo.svelte";
+  import DemoNotice from "#lib/components/DemoNotice.svelte";
 
   let { data, children } = $props();
   const user = $derived(data?.user);
   const pathname = $derived(page.url.pathname);
 
   onMount(() => {
+    document.documentElement.dataset.hydrated = "true";
     void import("bootstrap/dist/js/bootstrap.bundle.min.js");
   });
 
@@ -369,6 +371,7 @@
       </div>
     </div>
   {/if}
+  <DemoNotice demo={data?.demo} />
   {@render children()}
 </main>
 
