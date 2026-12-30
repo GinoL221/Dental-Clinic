@@ -47,7 +47,7 @@ class ReceptionistAccessTest {
       "{\"dentistId\":1,\"patientId\":1,\"date\":\"2030-01-07\",\"time\":\"10:00\"}";
   private static final String PATIENT =
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
-          + "\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\"}";
+          + "\"phone\":\"1112345678\",\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\"}";
   private static final String DENTIST =
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
           + "\"registrationNumber\":123}";
@@ -202,7 +202,7 @@ class ReceptionistAccessTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"firstName\":\"Rita\",\"lastName\":\"Sol\",\"email\":\"rita@test.com\","
-                        + "\"password\":\"Secret123!\",\"cardIdentity\":4567,"
+                        + "\"password\":\"Secret123!\",\"phone\":\"1112345678\",\"cardIdentity\":4567,"
                         + "\"role\":\"RECEPTIONIST\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(

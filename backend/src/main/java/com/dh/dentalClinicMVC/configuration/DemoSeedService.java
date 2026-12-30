@@ -125,6 +125,7 @@ public class DemoSeedService {
             "juan.perez@email.com",
             "juan123",
             12345678,
+            "+54 11 0000-0001",
             "Av. Corrientes",
             1234,
             "CABA",
@@ -137,6 +138,7 @@ public class DemoSeedService {
             "maria.lopez@email.com",
             "maria456",
             23456789,
+            "+54 11 0000-0002",
             "San Martín",
             567,
             "San Isidro",
@@ -149,6 +151,7 @@ public class DemoSeedService {
             "carlos.garcia@email.com",
             "carlos456",
             34567890,
+            "+54 11 0000-0003",
             "Rivadavia",
             890,
             "Córdoba",
@@ -161,6 +164,7 @@ public class DemoSeedService {
             "ana.morales@email.com",
             "ana456",
             45678901,
+            "+54 11 0000-0004",
             "Belgrano",
             456,
             "Rosario",
@@ -173,6 +177,7 @@ public class DemoSeedService {
             "pedro.ruiz@email.com",
             "pedro789",
             56789012,
+            "+54 11 0000-0005",
             "Mitre",
             789,
             "La Plata",
@@ -185,6 +190,7 @@ public class DemoSeedService {
             "laura.silva@email.com",
             "laura789",
             67890123,
+            "+54 11 0000-0006",
             "9 de Julio",
             321,
             "Mendoza",
@@ -197,6 +203,7 @@ public class DemoSeedService {
             "diego.torres@email.com",
             "diego000",
             78901234,
+            "+54 11 0000-0007",
             "Sarmiento",
             654,
             "CABA",
@@ -209,6 +216,7 @@ public class DemoSeedService {
             "sofia.vega@email.com",
             "sofia000",
             89012345,
+            "+54 11 0000-0008",
             "Maipú",
             987,
             "Mar del Plata",
@@ -221,6 +229,7 @@ public class DemoSeedService {
             "lucas.herrera@email.com",
             "lucas123",
             11223344,
+            "+54 11 0000-0009",
             "Florida",
             200,
             "Vicente López",
@@ -233,6 +242,7 @@ public class DemoSeedService {
             "valeria.castro@email.com",
             "vale456",
             55667788,
+            "+54 11 0000-0010",
             "Lavalle",
             300,
             "CABA",
@@ -295,6 +305,7 @@ public class DemoSeedService {
       String email,
       String rawPassword,
       int cardIdentity,
+      String phone,
       String street,
       int number,
       String location,
@@ -314,6 +325,7 @@ public class DemoSeedService {
     p.setPassword(passwordEncoder.encode(rawPassword));
     p.setRole(Role.PATIENT);
     p.setCardIdentity(cardIdentity);
+    p.setPhone(phone);
     p.setAdmissionDate(admissionDate);
     p.setAddress(address);
     return patientRepository.save(p);

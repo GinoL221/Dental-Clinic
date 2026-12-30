@@ -126,6 +126,7 @@ function createInitialPatients() {
       lastName: "Pérez",
       email: "juan@example.com",
       cardIdentity: 12345678,
+      phone: "11 5555-0001",
       admissionDate: "2026-01-10",
       address: {
         street: "Av. Corrientes",
@@ -140,6 +141,7 @@ function createInitialPatients() {
       lastName: "López",
       email: "ana@example.com",
       cardIdentity: 87654321,
+      phone: "11 5555-0002",
       admissionDate: "2026-02-15",
       address: {
         street: "Av. Santa Fe",
@@ -168,6 +170,7 @@ function createInitialPatients() {
       lastName: "Demo",
       email: "patient@dentalclinic.com",
       cardIdentity: 40123456,
+      phone: "11 5555-0004",
       admissionDate: "2026-03-10",
       address: {
         street: "Av. Rivadavia",
@@ -688,6 +691,7 @@ const server = http.createServer((req, res) => {
             lastName: payload.lastName,
             email: payload.email,
             cardIdentity: payload.cardIdentity,
+            phone: payload.phone,
             admissionDate: payload.admissionDate || "2026-01-10",
             ...(hasCustomPassword
               ? {}
@@ -784,6 +788,8 @@ const server = http.createServer((req, res) => {
               ? (payload.cardIdentity ?? existing.cardIdentity)
               : existing.cardIdentity,
           admissionDate: payload.admissionDate ?? existing.admissionDate,
+          // A blank phone keeps the stored one, as the API does.
+          phone: payload.phone?.trim() || existing.phone,
           address:
             payload.address !== undefined ? payload.address : existing.address,
         };

@@ -198,6 +198,8 @@ class AppointmentOverlapTest {
             "Overlap",
             "email",
             "patient" + number + "@overlap.test",
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             number,
             "admissionDate",

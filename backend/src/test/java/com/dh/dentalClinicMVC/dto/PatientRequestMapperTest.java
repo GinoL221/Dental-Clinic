@@ -25,7 +25,8 @@ class PatientRequestMapperTest {
             12345678,
             LocalDate.of(2024, 1, 1),
             addressDto,
-            "secret");
+            "secret",
+            "11 1234-5678");
 
     Patient patient = PatientRequestMapper.toEntity(dto);
 
@@ -46,7 +47,14 @@ class PatientRequestMapperTest {
   void toEntity_withNullAddress_mapsNullAddress() {
     PatientRequestDTO dto =
         new PatientRequestDTO(
-            "Jane", "Doe", "jane@example.com", 87654321, LocalDate.of(2023, 5, 10), null, null);
+            "Jane",
+            "Doe",
+            "jane@example.com",
+            87654321,
+            LocalDate.of(2023, 5, 10),
+            null,
+            null,
+            "11 1234-5678");
 
     Patient patient = PatientRequestMapper.toEntity(dto);
 

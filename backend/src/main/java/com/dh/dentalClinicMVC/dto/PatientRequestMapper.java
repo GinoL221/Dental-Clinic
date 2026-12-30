@@ -19,6 +19,7 @@ public final class PatientRequestMapper {
     patient.setCardIdentity(dto.getCardIdentity());
     patient.setAdmissionDate(dto.getAdmissionDate());
     patient.setPassword(dto.getPassword());
+    patient.setPhone(toStoredPhone(dto.getPhone()));
     patient.setAddress(toAddressEntity(dto.getAddress()));
     return patient;
   }
@@ -31,7 +32,13 @@ public final class PatientRequestMapper {
     dto.setCardIdentity(patient.getCardIdentity());
     dto.setAdmissionDate(patient.getAdmissionDate());
     dto.setAddress(toAddressDTO(patient.getAddress()));
+    dto.setPhone(patient.getPhone());
     return dto;
+  }
+
+  // Stored as typed, without surrounding spaces; blank means "not provided".
+  private static String toStoredPhone(String phone) {
+    return phone == null || phone.isBlank() ? null : phone.strip();
   }
 
   private static Address toAddressEntity(AddressRequestDTO dto) {

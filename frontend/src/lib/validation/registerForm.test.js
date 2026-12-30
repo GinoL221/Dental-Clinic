@@ -8,6 +8,7 @@ function validValues(overrides = {}) {
     lastName: "Doe",
     email: "jane@example.com",
     cardIdentity: "12345678",
+    phone: "11 1234-5678",
     street: "Oak St",
     number: "123",
     location: "Metropolis",
@@ -25,6 +26,7 @@ describe("validateRegisterField", () => {
       "lastName",
       "email",
       "cardIdentity",
+      "phone",
       "street",
       "number",
       "location",
@@ -96,6 +98,15 @@ describe("validateRegisterField", () => {
     });
   });
 
+  describe("phone format", () => {
+    it("reports the area-code message for a malformed phone", () => {
+      const values = validValues({ phone: "1234567" });
+      expect(validateRegisterField("phone", values.phone, values)).toBe(
+        "Ingresá un teléfono válido, con código de área",
+      );
+    });
+  });
+
   describe("confirmPassword match", () => {
     it("reports an error when confirmPassword does not match password", () => {
       const values = validValues({
@@ -158,6 +169,7 @@ describe("validateRegisterForm", () => {
       lastName: "",
       email: "",
       cardIdentity: "",
+      phone: "",
       street: "",
       number: "",
       location: "",
@@ -176,6 +188,7 @@ describe("validateRegisterForm", () => {
         "location",
         "number",
         "password",
+        "phone",
         "province",
         "street",
       ].sort(),

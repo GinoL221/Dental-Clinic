@@ -65,6 +65,7 @@ class AuthenticationControllerTest {
     body.put("password", "secret123");
     body.put("role", "ADMIN");
     body.put("cardIdentity", 90011000);
+    body.put("phone", "11 1234-5678");
 
     mockMvc
         .perform(
@@ -88,6 +89,7 @@ class AuthenticationControllerTest {
     body.put("password", "secret123");
     body.put("role", "PATIENT");
     body.put("cardIdentity", 90011001);
+    body.put("phone", "11 1234-5678");
 
     mockMvc
         .perform(
@@ -415,6 +417,7 @@ class AuthenticationControllerTest {
     body.put("email", email);
     body.put("password", password);
     body.put("cardIdentity", cardIdentity);
+    body.put("phone", "11 1234-5678");
     return body;
   }
 }

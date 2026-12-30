@@ -177,6 +177,8 @@ public class PatientServiceImpl implements IPatientService {
     if (patient.getCardIdentity() != null) existing.setCardIdentity(patient.getCardIdentity());
     if (patient.getAdmissionDate() != null) existing.setAdmissionDate(patient.getAdmissionDate());
     if (patient.getAddress() != null) existing.setAddress(patient.getAddress());
+    // A missing or blank phone keeps the stored one.
+    if (!isBlank(patient.getPhone())) existing.setPhone(patient.getPhone());
 
     // Password: conservar si no viene; si viene, solo rotar el hash y bump-ear tokenVersion
     // cuando el hash resuelto difiere del almacenado (T5, S7): re-enviar la misma contraseña
@@ -286,13 +288,16 @@ public class PatientServiceImpl implements IPatientService {
   }
 
   private PatientResponseDTO convertToDTO(Patient patient) {
-    return new PatientResponseDTO(
-        patient.getId(),
-        patient.getFirstName(),
-        patient.getLastName(),
-        patient.getEmail(),
-        patient.getCardIdentity(),
-        patient.getAdmissionDate(),
-        patient.getAddress());
+    PatientResponseDTO dto =
+        new PatientResponseDTO(
+            patient.getId(),
+            patient.getFirstName(),
+            patient.getLastName(),
+            patient.getEmail(),
+            patient.getCardIdentity(),
+            patient.getAdmissionDate(),
+            patient.getAddress());
+    dto.setPhone(patient.getPhone());
+    return dto;
   }
 }

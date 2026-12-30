@@ -78,6 +78,7 @@ Todos los DTOs de request y response utilizan `camelCase` de forma uniforme.
   "lastName": "Pérez",
   "email": "juan@email.com",
   "cardIdentity": 12345678,
+  "phone": "11 1234-5678",
   "admissionDate": "2025-01-15",
   "address": {
     "street": "Av. Principal",

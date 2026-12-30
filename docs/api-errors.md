@@ -68,6 +68,18 @@ El alta administrativa no usa este registro público. Ante un resultado incierto
 
 El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**.
 
+### Caso especial: teléfono del paciente
+
+`patients.phone` admite dígitos, espacios, `+`, `-`, `(` y `)`, con 8 a 15 dígitos y hasta 30 caracteres; se guarda como se escribió, sin espacios al inicio ni al final. Un rechazo responde **400** (`Datos inválidos`) con `fieldErrors.phone: "Ingresá un teléfono válido, con código de área"` y no guarda nada.
+
+| Solicitud | `phone` |
+| --- | --- |
+| `POST /api/patients` y `POST /api/auth/register` | Obligatorio. Ausente, vacío o mal formado responde `400`. |
+| `PUT /api/patients/{id}` (`ADMIN` o el propio paciente) | Ausente o vacío conserva el guardado; si viene, se valida. |
+| `POST /api/auth/register/demo` | No recibe datos; el servidor guarda un teléfono ficticio. |
+
+Las respuestas de paciente incluyen `phone` solo si está cargado (las fichas anteriores pueden no tenerlo) y solo para `ADMIN` y el propio paciente. `DENTIST` no lo recibe.
+
 ### Caso especial: turnos superpuestos
 
 `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.

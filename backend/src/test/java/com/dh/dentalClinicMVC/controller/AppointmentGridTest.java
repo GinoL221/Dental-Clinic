@@ -238,6 +238,8 @@ class AppointmentGridTest {
             "Grid",
             "email",
             "patient" + number + "@grid.test",
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             number,
             "admissionDate",

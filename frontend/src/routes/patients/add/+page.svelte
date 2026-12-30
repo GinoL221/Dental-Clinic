@@ -283,6 +283,34 @@
       </div>
 
       <div class="mb-3">
+        <label for="phone" class="form-label"
+          >Teléfono <span aria-hidden="true">*</span></label
+        >
+        <input
+          type="tel"
+          class="form-control auth-input"
+          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "phone"))}
+          id="phone"
+          name="phone"
+          autocomplete="tel"
+          placeholder="11 1234-5678"
+          value={errorForm?.oldData ? errorForm.oldData.phone : ""}
+          aria-invalid={fieldErrorFor(fieldErrors, "phone")
+            ? "true"
+            : undefined}
+          aria-describedby={fieldErrorFor(fieldErrors, "phone")
+            ? "phone-error"
+            : undefined}
+          required
+        />
+        {#if fieldErrorFor(fieldErrors, "phone")}
+          <p id="phone-error" class="field-error">
+            {fieldErrorFor(fieldErrors, "phone")}
+          </p>
+        {/if}
+      </div>
+
+      <div class="mb-3">
         <h2 class="auth-section-heading mt-2 mb-3">Dirección (opcional)</h2>
 
         <div class="row">

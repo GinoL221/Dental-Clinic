@@ -100,18 +100,32 @@ class MySqlPersistenceConstraintsIntegrationTest extends AbstractMySqlIntegratio
     // 1. Duplicate email on POST /auth/register
     Map<String, Object> register1 =
         Map.of(
-            "firstName", "Ana",
-            "lastName", "Unique",
-            "email", "dup.email@mysql.test",
-            "password", "Secret123!",
-            "cardIdentity", 70001);
+            "firstName",
+            "Ana",
+            "lastName",
+            "Unique",
+            "email",
+            "dup.email@mysql.test",
+            "password",
+            "Secret123!",
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            70001);
     Map<String, Object> register2 =
         Map.of(
-            "firstName", "Otra",
-            "lastName", "Persona",
-            "email", "dup.email@mysql.test",
-            "password", "Secret123!",
-            "cardIdentity", 70002);
+            "firstName",
+            "Otra",
+            "lastName",
+            "Persona",
+            "email",
+            "dup.email@mysql.test",
+            "password",
+            "Secret123!",
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            70002);
 
     mockMvc
         .perform(
@@ -137,11 +151,18 @@ class MySqlPersistenceConstraintsIntegrationTest extends AbstractMySqlIntegratio
     createPatient(adminAuth, 70010, "patient.dni1@mysql.test");
     Map<String, Object> duplicatePatient =
         Map.of(
-            "firstName", "Paciente",
-            "lastName", "Duplicado",
-            "email", "patient.dni2@mysql.test",
-            "cardIdentity", 70010,
-            "admissionDate", LocalDate.now().toString());
+            "firstName",
+            "Paciente",
+            "lastName",
+            "Duplicado",
+            "email",
+            "patient.dni2@mysql.test",
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            70010,
+            "admissionDate",
+            LocalDate.now().toString());
     mockMvc
         .perform(
             post("/patients")
@@ -366,6 +387,8 @@ class MySqlPersistenceConstraintsIntegrationTest extends AbstractMySqlIntegratio
             "MySql",
             "email",
             email,
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             cardIdentity,
             "admissionDate",

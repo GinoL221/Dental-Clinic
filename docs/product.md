@@ -95,7 +95,7 @@ Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentControl
 
 ```text
 User (id, firstName, lastName, email único, password solo escritura, role, mustChangePassword)
- ├─ Patient  (cardIdentity único, admissionDate, address 1:1)
+ ├─ Patient  (cardIdentity único, admissionDate, address 1:1, phone opcional en fichas previas)
  └─ Dentist  (registrationNumber único, specialties N:M)
 Address      (street, number, location, province)
 Specialty    (name único, description)
@@ -149,14 +149,15 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 
 | Entrada    | Reglas                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------- |
-| Registro normal | nombre, apellido, email, contraseña ≥ 6, DNI positivo (`RegisterRequest.java:21-48`). |
+| Registro normal | nombre, apellido, email, contraseña ≥ 6, DNI positivo y teléfono (`RegisterRequest.java`). |
 | Registro demo | El servidor genera el paciente completo; no se admite cuerpo ni parámetros. |
-| Paciente   | nombre y apellido ≥ 2, email válido, DNI positivo, fecha de admisión, dirección válida. |
+| Paciente   | nombre y apellido ≥ 2, email válido, DNI positivo, fecha de admisión, dirección válida. Teléfono obligatorio al crear; al editar, vacío conserva el guardado. |
+| Teléfono   | dígitos, espacios, `+ - ( )`, de 8 a 15 dígitos y hasta 30 caracteres (`PhoneValidator.java`). |
 | Odontólogo | nombre y apellido ≥ 2, email válido, matrícula positiva.                                |
 | Dirección  | calle, localidad y provincia no vacías; número positivo.                                |
 | Turno      | odontólogo y paciente obligatorios, fecha, hora y descripción ≤ 500 caracteres.         |
 
-Fuentes: `PatientRequestDTO.java:15-32`, `DentistRequestDTO.java:14-29`, `AddressRequestDTO.java:12-25`, `AppointmentRequestDTO.java:13-28`.
+Fuentes: `PatientRequestDTO.java`, `PhoneValidator.java`, `DentistRequestDTO.java:14-29`, `AddressRequestDTO.java:12-25`, `AppointmentRequestDTO.java:13-28`.
 
 ## 7. Mapa de pantallas
 
@@ -166,7 +167,7 @@ El idioma de toda la interfaz es **español**.
 | ------------------------- | ------------------ | -------------------------------------------------------------------------- |
 | `/`                       | Todos              | Landing: presentación, características, accesos de demo.                   |
 | `/login`                  | Visitante          | Ingreso con email y contraseña.                                            |
-| `/users/register`         | Visitante          | Alta de paciente con dirección y confirmación de contraseña.               |
+| `/users/register`         | Visitante          | Alta de paciente con teléfono, dirección y confirmación de contraseña.               |
 | `/users/change-password`  | Autenticado        | Cambio de contraseña actual o temporal obligatoria (`mustChangePassword`). |
 | `/users/logout`           | Autenticado        | Acción POST que borra las cookies y vuelve a `/`.                          |
 | `/reception`              | `RECEPTIONIST`     | Inicio acotado; la agenda aún no está disponible. |

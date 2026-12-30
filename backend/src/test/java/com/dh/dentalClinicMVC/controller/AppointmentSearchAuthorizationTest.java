@@ -179,6 +179,7 @@ class AppointmentSearchAuthorizationTest {
   private long createPatientAsAdmin(int cardIdentity, String email) throws Exception {
     Map<String, Object> request = new HashMap<>();
     request.put("cardIdentity", cardIdentity);
+    request.put("phone", "11 1234-5678");
     request.put("firstName", "Search");
     request.put("lastName", "Patient");
     request.put("email", email);

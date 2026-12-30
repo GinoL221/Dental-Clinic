@@ -1,5 +1,7 @@
 package com.dh.dentalClinicMVC.dto;
 
+import com.dh.dentalClinicMVC.validation.OnCreate;
+import com.dh.dentalClinicMVC.validation.Phone;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -39,4 +41,10 @@ public class PatientRequestDTO {
   // preserves the existing one on update when omitted.
   @Size(max = 72, message = "La contraseña no puede superar los 72 caracteres")
   private String password;
+
+  // Required on create only: on update a missing or blank value keeps the stored one.
+  @NotBlank(message = Phone.MESSAGE, groups = OnCreate.class)
+  @Phone
+  @ToString.Exclude
+  private String phone;
 }

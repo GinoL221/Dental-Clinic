@@ -76,6 +76,9 @@ public class AuthenticationService {
     this.userPasswordPolicy = userPasswordPolicy;
   }
 
+  // Clearly fictitious: the visitor never provides data.
+  private static final String DEMO_REGISTRATION_PHONE = "+54 11 0000-0000";
+
   private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
 
   // Registra un nuevo usuario en el sistema
@@ -145,6 +148,7 @@ public class AuthenticationService {
                 .email("demo-" + UUID.randomUUID() + "@demo.invalid")
                 .password(password)
                 .cardIdentity(unusedFictitiousCardIdentity())
+                .phone(DEMO_REGISTRATION_PHONE)
                 .address(
                     RegisterAddressRequest.builder()
                         .street("Calle Ficticia")
@@ -195,6 +199,7 @@ public class AuthenticationService {
 
     // Setear campos específicos de Patient
     patient.setCardIdentity(request.getCardIdentity());
+    patient.setPhone(request.getPhone() == null ? null : request.getPhone().strip());
     patient.setAdmissionDate(
         request.getAdmissionDate() != null ? request.getAdmissionDate() : LocalDate.now());
 

@@ -245,7 +245,7 @@ class JwtRevocationLifecycleTest {
                 .content(
                     "{\"firstName\":\"Revoke\",\"lastName\":\"User\",\"email\":\""
                         + email
-                        + "\",\"cardIdentity\":92001004,\"admissionDate\":\""
+                        + "\",\"phone\":\"1112345678\",\"cardIdentity\":92001004,\"admissionDate\":\""
                         + LocalDate.now()
                         + "\",\"password\":\"AdminReset456!\"}"))
         .andExpect(status().isOk());

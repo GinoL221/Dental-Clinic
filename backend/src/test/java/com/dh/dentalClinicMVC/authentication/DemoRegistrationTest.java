@@ -22,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,7 +34,7 @@ class DemoRegistrationTest {
 
   private static final String PUBLIC_REGISTRATION =
       "{\"firstName\":\"Visitante\",\"lastName\":\"Publico\",\"email\":\"visitor@test.com\","
-          + "\"password\":\"secret123\",\"cardIdentity\":4242,"
+          + "\"password\":\"secret123\",\"phone\":\"1112345678\",\"cardIdentity\":4242,"
           + "\"address\":{\"street\":\"Calle\",\"number\":1,\"location\":\"Loc\",\"province\":\"Prov\"}}";
 
   private static void expectConfig(MockMvc mockMvc, boolean demo, boolean reset) throws Exception {
@@ -72,6 +73,7 @@ class DemoRegistrationTest {
     @Autowired private IUserRepository users;
     @Autowired private IPatientRepository patients;
     @Autowired private IAddressRepository addresses;
+    @Autowired private JdbcTemplate jdbc;
 
     @Test
     void configExposesPolicyAndNoScheduledReset() throws Exception {
@@ -106,6 +108,11 @@ class DemoRegistrationTest {
       assertThat(patient.getAddress().getNumber()).isPositive();
       assertThat(patient.getAddress().getLocation()).isNotBlank();
       assertThat(patient.getAddress().getProvince()).isNotBlank();
+      // D3: a clearly fictitious phone, never taken from the visitor.
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT phone FROM patients WHERE id = ?", String.class, patient.getId()))
+          .isEqualTo("+54 11 0000-0000");
 
       mockMvc
           .perform(
@@ -155,7 +162,7 @@ class DemoRegistrationTest {
               post("/patients")
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
-                      "{\"cardIdentity\":7001,\"firstName\":\"Alta\",\"lastName\":\"Admin\","
+                      "{\"phone\":\"1112345678\",\"cardIdentity\":7001,\"firstName\":\"Alta\",\"lastName\":\"Admin\","
                           + "\"email\":\"admin-created@test.com\",\"admissionDate\":\"2026-01-05\"}"))
           .andExpect(status().isCreated());
     }

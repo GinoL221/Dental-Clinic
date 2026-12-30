@@ -92,6 +92,7 @@ class SelfUpdatePasswordPolicyTest {
     body.put("lastName", "Self");
     body.put("email", email);
     body.put("cardIdentity", cardIdentity);
+    body.put("phone", "11 1234-5678");
     body.put("admissionDate", LocalDate.now().toString());
     return body;
   }

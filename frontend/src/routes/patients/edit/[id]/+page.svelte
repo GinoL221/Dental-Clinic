@@ -15,6 +15,8 @@
 
   $: patient = (form && form.oldData) || data.patient;
   $: fieldErrors = form?.fieldErrors;
+  // Required only once stored: patients registered earlier may still have none.
+  $: phoneRequired = Boolean(data.patient.phone);
   $: isPatientRole = data.user?.role === "PATIENT";
   $: cancelHref = isPatientRole ? "/" : "/patients";
 </script>
@@ -188,6 +190,33 @@
       {#if fieldErrorFor(fieldErrors, "email")}
         <p id="email-error" class="field-error">
           {fieldErrorFor(fieldErrors, "email")}
+        </p>
+      {/if}
+    </div>
+
+    <div class="mb-3">
+      <label for="phone" class="form-label"
+        >Teléfono {#if phoneRequired}<span aria-hidden="true">*</span
+          >{/if}</label
+      >
+      <input
+        type="tel"
+        class="form-control auth-input"
+        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "phone"))}
+        id="phone"
+        name="phone"
+        autocomplete="tel"
+        placeholder="11 1234-5678"
+        value={patient.phone || ""}
+        aria-invalid={fieldErrorFor(fieldErrors, "phone") ? "true" : undefined}
+        aria-describedby={fieldErrorFor(fieldErrors, "phone")
+          ? "phone-error"
+          : undefined}
+        required={phoneRequired}
+      />
+      {#if fieldErrorFor(fieldErrors, "phone")}
+        <p id="phone-error" class="field-error">
+          {fieldErrorFor(fieldErrors, "phone")}
         </p>
       {/if}
     </div>

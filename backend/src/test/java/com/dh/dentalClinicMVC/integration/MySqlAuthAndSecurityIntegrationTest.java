@@ -25,11 +25,18 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
   void registerLoginAndSessionMeWorkViaBearerHeader() throws Exception {
     Map<String, Object> registerBody =
         Map.of(
-            "firstName", "Lucia",
-            "lastName", "Gomez",
-            "email", "lucia.auth@mysql.test",
-            "password", "Password123!",
-            "cardIdentity", 81001);
+            "firstName",
+            "Lucia",
+            "lastName",
+            "Gomez",
+            "email",
+            "lucia.auth@mysql.test",
+            "password",
+            "Password123!",
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            81001);
 
     String registerResponse =
         mockMvc
@@ -90,11 +97,18 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
     // 1. Admin creates Patient -> V3 must_change_password = true in MySQL
     Map<String, Object> patientPayload =
         Map.of(
-            "firstName", "Carlos",
-            "lastName", "Temp",
-            "email", "carlos.mcp@mysql.test",
-            "cardIdentity", 82001,
-            "admissionDate", LocalDate.now().toString());
+            "firstName",
+            "Carlos",
+            "lastName",
+            "Temp",
+            "email",
+            "carlos.mcp@mysql.test",
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            82001,
+            "admissionDate",
+            LocalDate.now().toString());
     JsonNode createdPatient =
         objectMapper.readTree(
             mockMvc
@@ -210,6 +224,8 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
             "Bruno",
             "email",
             patientB.email(),
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             83002,
             "admissionDate",
@@ -243,6 +259,8 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
             "MySql",
             "email",
             patientA.email(),
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             83001,
             "admissionDate",
@@ -538,11 +556,18 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
       String adminAuth, int cardIdentity, String email, String firstName) throws Exception {
     Map<String, Object> body =
         Map.of(
-            "firstName", firstName,
-            "lastName", "MySql",
-            "email", email,
-            "cardIdentity", cardIdentity,
-            "admissionDate", LocalDate.now().toString());
+            "firstName",
+            firstName,
+            "lastName",
+            "MySql",
+            "email",
+            email,
+            "phone",
+            "11 1234-5678",
+            "cardIdentity",
+            cardIdentity,
+            "admissionDate",
+            LocalDate.now().toString());
     JsonNode node =
         objectMapper.readTree(
             mockMvc

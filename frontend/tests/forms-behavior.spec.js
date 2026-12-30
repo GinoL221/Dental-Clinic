@@ -156,6 +156,7 @@ test.describe("Contraseña temporal única al crear paciente y odontólogo (Mock
     await page.fill("#firstName", "Lucía");
     await page.fill("#lastName", "Fernández");
     await page.fill("#email", "lucia@example.com");
+    await page.fill("#phone", "11 1234-5678");
     await page.click('.auth-form button[type="submit"]');
 
     await expect(page).toHaveURL(/\/patients\/add$/);
@@ -190,5 +191,50 @@ test.describe("Contraseña temporal única al crear paciente y odontólogo (Mock
     const codeEl = page.locator("#temporary-password-value");
     await expect(codeEl).toBeVisible();
     await expect(codeEl).toHaveText("TempPass!12345");
+  });
+});
+
+test.describe("Teléfono del paciente (Mock E2E)", () => {
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${BACKEND_URL}/api/__test/reset`);
+  });
+
+  test("alta pública y de administración piden un teléfono tel obligatorio", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    for (const path of ["/users/register", "/patients/add"]) {
+      if (path === "/patients/add") {
+        await loginAs(page, "admin@dentalclinic.com", "Admin123!");
+        await expect(page).toHaveURL(/\/dashboard$/);
+      }
+      await page.goto(path);
+      const phone = page.getByLabel("Teléfono");
+      await expect(phone).toHaveAttribute("type", "tel");
+      await expect(phone).toHaveAttribute("autocomplete", "tel");
+      await expect(phone).toHaveAttribute("required", "");
+      const box = await phone.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  test("la edición exige el teléfono solo cuando ya hay uno cargado", async ({
+    page,
+  }) => {
+    await loginAs(page, "admin@dentalclinic.com", "Admin123!");
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goto("/patients/edit/1");
+    await expect(page.locator("#phone")).toHaveValue("11 5555-0001");
+    await expect(page.locator("#phone")).toHaveAttribute("required", "");
+
+    await page.goto("/patients/edit/3");
+    await expect(page.locator("#phone")).toHaveValue("");
+    await expect(page.locator("#phone")).not.toHaveAttribute("required");
   });
 });

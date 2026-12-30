@@ -1,3 +1,5 @@
+import { isValidPhone, PHONE_ERROR } from "./phone.js";
+
 /** @typedef {Record<string, string>} RegisterValues */
 /** @typedef {Record<string, string>} FieldErrors */
 
@@ -6,6 +8,7 @@ const REQUIRED_FIELDS = [
   "lastName",
   "email",
   "cardIdentity",
+  "phone",
   "street",
   "number",
   "location",
@@ -49,6 +52,10 @@ export function validateRegisterField(name, value, values) {
 
   if (name === "cardIdentity" && !NUMERIC_ONLY_PATTERN.test(trimmed)) {
     return MESSAGES.cardIdentityNumeric;
+  }
+
+  if (name === "phone" && !isValidPhone(trimmed)) {
+    return PHONE_ERROR;
   }
 
   if (name === "confirmPassword" && value !== values.password) {

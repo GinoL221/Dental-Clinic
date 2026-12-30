@@ -8,6 +8,7 @@ import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.exception.StalePrincipalException;
 import com.dh.dentalClinicMVC.security.AuthorizationUtils;
 import com.dh.dentalClinicMVC.service.IPatientService;
+import com.dh.dentalClinicMVC.validation.OnCreate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -49,7 +51,8 @@ public class PatientController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping
   @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<PatientResponseDTO> save(@Valid @RequestBody PatientRequestDTO requestDTO) {
+  public ResponseEntity<PatientResponseDTO> save(
+      @Validated(OnCreate.class) @RequestBody PatientRequestDTO requestDTO) {
     PatientResponseDTO saved = patientService.save(requestDTO);
     return ResponseEntity.status(HttpStatus.CREATED).body(saved);
   }
@@ -164,15 +167,26 @@ public class PatientController {
     if (dto == null) {
       throw new ResourceNotFoundException("Paciente no encontrado con ID: " + id);
     }
-    return ResponseEntity.ok(dto);
+    return ResponseEntity.ok(withoutPhoneForDentist(dto, auth));
   }
 
   // Endpoint que nos permite devolver todos los pacientes (sin datos sensibles)
   @Operation(summary = "Lista todos los pacientes")
   @GetMapping
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
-  public List<PatientResponseDTO> findAll() {
-    return patientService.findAllAsDTO();
+  public List<PatientResponseDTO> findAll(Authentication auth) {
+    return patientService.findAllAsDTO().stream()
+        .map(dto -> withoutPhoneForDentist(dto, auth))
+        .toList();
+  }
+
+  // Dentists read the whole directory until DEC-11 narrows it; the phone is not needed there.
+  private static PatientResponseDTO withoutPhoneForDentist(
+      PatientResponseDTO dto, Authentication auth) {
+    if (AuthorizationUtils.hasAnyRole(auth, "ROLE_DENTIST")) {
+      dto.setPhone(null);
+    }
+    return dto;
   }
 
   // Endpoint para verificar si un email ya está registrado
