@@ -48,7 +48,7 @@ Lo que se puede editar depende del turno. Conservar la reserva significa no camb
 
 Una diferencia vigente: un turno programado de hoy cuya hora ya pasó todavía admite cambiar el odontólogo o el paciente conservando esa hora. ADM-01 lo limitará.
 
-**DEC-02 · Grilla.** Aprobada el 2026-12-29. Consulta, alta y cambio usan la misma grilla de media hora para todos los perfiles. Los turnos históricos no se redondean y siguen bloqueando los inicios con los que se superponen. Es provisoria hasta resolver DEC-09.
+**DEC-02 · Grilla.** Aprobada el 2026-12-29. Consulta, alta y cambio usan la misma grilla de media hora para todos los perfiles. Los turnos históricos no se redondean y siguen bloqueando los inicios con los que se superponen. Es provisoria hasta implementar DEC-09.
 
 ### TUR-03 · Evitar superposiciones
 
@@ -153,13 +153,47 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |
 | REC-01 | Cada recepcionista opera con su propia cuenta. Administración conserva las funciones de recepción. | Recepción no administra permisos, profesionales, jornadas, tratamientos ni cierres generales. |
-| REC-02 | Consulta la agenda del día, busca y registra pacientes y gestiona sus reservas a pedido: alta, reprogramación y cancelación. | No borra pacientes ni turnos, no fuerza horarios ocupados y no inicia, completa ni corrige atenciones. |
+| REC-02 | Consulta la agenda (REC-07), busca y registra pacientes y gestiona sus reservas a pedido: alta, reprogramación y cancelación. | No borra pacientes ni turnos, no fuerza horarios ocupados y no inicia, completa ni corrige atenciones. |
 | REC-03 | Coordina con los pacientes los cambios por ausencias. | Se mantiene la exigencia de aceptación del paciente para una reasignación (ADM-02). Coordinar no habilita por sí solo las excepciones administrativas. |
 | REC-04 | Recepción o administración marca «Llegó» en el turno. Se registra la hora de llegada y quién la registró. El odontólogo ve desde cuándo espera el paciente. | La llegada es informativa: no cambia el estado del turno, no inicia una atención ni es requisito para iniciarla. |
 | REC-05 | Dentro de la última hora, solo administración cambia o cancela el turno. También confirma las reasignaciones aceptadas por el paciente. | Si un paciente llama a las 09:20 por su turno de las 10:00, recepción lo deriva. Aprobado el 2026-12-30. |
 | REC-06 | Recepción o administración puede deshacer una llegada mientras el turno siga programado. | Se conserva quién la marcó y quién la quitó. La llegada se marca solo en turnos programados del día y el paciente no la ve. Aprobado el 2026-12-30. |
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
+
+### Etapa 2 — aprobada, pendiente de implementación
+
+Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede permisos nuevos hasta implementarse.
+
+| ID | Regla | Ejemplo o límite |
+| --- | --- | --- |
+| REC-07 · Agenda | Recepción ve la agenda de hoy y de días futuros, y los próximos turnos de un paciente identificado. | No accede al historial de atenciones. |
+| REC-08 · Búsqueda | Busca por DNI exacto o por nombre y apellido. Las coincidencias por nombre muestran el DNI parcialmente oculto, sin correo ni turnos. | Dos «Juan Pérez» se distinguen por los últimos dígitos. No se leen datos en voz alta para que elija quien llama. |
+| REC-09 · Identidad | Antes de revelar turnos u operar sobre un paciente registrado, quien llama aporta nombre, DNI y correo registrado. | Si algo no coincide no se dan pistas. Es un control básico, no una prueba fuerte de identidad. |
+| REC-10 · Alta | Si no hay ficha ni conflicto de correo, recepción puede registrar al paciente. Correo y teléfono son obligatorios. | Un DNI con otro correo, o un correo de otra ficha, se deriva a administración. Nunca se crea una segunda ficha para resolverlo. |
+| REC-11 · Teléfono | Los pacientes existentes pueden quedar sin teléfono hasta que lo carguen ellos o administración. | Recepción ve a quiénes les falta. Hoy el sistema no guarda teléfonos. |
+| REC-12 · Correcciones | Recepción no modifica pacientes existentes. | Las correcciones se derivan a administración. |
+| REC-13 · Terceros | Solo opera a pedido del titular. | A un familiar se le informa disponibilidad general, sin confirmar si existe una reserva, y se lo deriva a administración. |
+| REC-14 · Reservas | Puede reservar o mover un turno a un horario libre a menos de 60 minutos, con aviso previo. Al reprogramar se mantiene el odontólogo. | A las 09:30 puede mover un turno de las 12:00 a las 10:00. Después solo administración cambia o cancela ese turno (REC-05). |
+| REC-15 · Sin preferencia | Si el paciente no sabe con quién atenderse, se ofrece una evaluación general con los profesionales que administración habilitó. Si pide una especialidad, se busca entre quienes la tienen. | Recepción no deduce una especialidad a partir de un síntoma. |
+| REC-16 · Horarios ofrecidos | Se muestran los tres primeros horarios con su profesional, dentro de la franja pedida. | Si dos profesionales coinciden, elige el paciente. Nada queda retenido hasta confirmar. |
+| REC-17 · Urgencias | Recepción aclara que la clínica no tiene guardia y orienta a un servicio de urgencias. | No evalúa la gravedad ni promete atención inmediata. |
+
+### Demoras e inasistencias — aprobadas, pendientes de implementación
+
+Referencia: definición de producto del 2026-12-30. Los avisos se calculan desde la hora prevista del turno. **Ningún aviso cambia el estado, libera el horario ni mueve otras reservas.**
+
+| ID | Regla | Ejemplo para un turno de las 10:00 |
+| --- | --- | --- |
+| ASI-01 · Verificar llegada | Si sigue programado y sin llegada, a los 15 minutos se avisa a recepción. | A las 10:15 aparece «Verificar llegada». |
+| ASI-02 · No asistió | Después del aviso y de comprobar la ausencia, recepción o administración marca `NO_SHOW`. Se registran autor y hora. | No es una cancelación. Si figura «Llegó», primero se aclara la contradicción. |
+| ASI-03 · Llegada tarde | Si llega antes de esa marca, se registra la llegada y se consulta al titular. | Si no puede atenderlo sin desplazar reservas, administración coordina otro turno. No se acorta la prestación. |
+| ASI-04 · Llegada posterior | Si llega después de la marca, se registra igual y se consulta al titular. | Llega a las 10:25: si el odontólogo puede atenderlo, administración habilita la atención. Si no, coordina otro turno. |
+| ASI-05 · Rectificación | Solo administración corrige una inasistencia mal registrada, con motivo, autor y hora. | La marca errónea queda en el historial y no cuenta como falta. |
+| ASI-06 · Demora de la clínica | Si el paciente llegó y la atención no empezó a los 15 minutos de la hora prevista, se avisa a recepción. | Llegó a las 09:50: el aviso es a las 10:15, no a las 10:05. |
+| ASI-07 · Reiteración | Se conserva el historial sin sanciones ni bloqueos automáticos. | Administración evalúa cada caso. |
+
+`NO_SHOW` será un estado final con una única salida: la habilitación o rectificación de administración de ASI-04 y ASI-05. Es una excepción acotada a ADM-03. «Llegó», «en espera» y «demora» son indicadores, no estados.
 
 ## Imágenes de perfil
 
@@ -171,15 +205,64 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 | IMG-02 | Odontólogo | Cada profesional tiene un retrato individual visible en el directorio y al reservar. En demo se identifican los retratos como ficticios; fuera de demo se usan fotos autorizadas. |
 | IMG-03 | Recepción y administración | Cada función tiene una ilustración distinta, acompañada del nombre de la persona y su rol. Dos recepcionistas pueden compartir ilustración, no cuenta ni autoría de operaciones. |
 
+## Prestaciones e indicaciones — decisiones aprobadas, pendientes de implementación
+
+Referencia: definición de producto del 2026-12-30. El [catálogo de ejemplo](clinic-model.md#catálogo-de-ejemplo) muestra cómo se aplican.
+
+**El motivo es lo que cuenta el paciente; la prestación es lo que se reserva.** «Me duele una muela» es un motivo. La prestación reservada es una evaluación general de 30 minutos.
+
+| ID | Regla | Ejemplo o límite |
+| --- | --- | --- |
+| DEC-09 · Duración | Inicios cada 15 minutos y duraciones de 30, 45, 60 o 90. Administración configura las prestaciones y qué profesionales las realizan, según su especialidad. | Si la jornada termina a las 12:00, una prestación de 45 minutos empieza a más tardar a las 11:15. Cambiar el catálogo no altera reservas confirmadas. |
+| DEC-09a · Opciones | Si una prestación admite varias duraciones, el odontólogo indica cuál corresponde. | Recepción y el paciente no estiman ni acortan tiempos. |
+| DEC-09b · Motivo | Es opcional y breve. En demo se mantiene DEM-04. | No se exige contar síntomas para reservar. |
+| DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Hasta entonces sigue vigente la grilla de media hora de DEC-02. |
+| IND-01 · Próximo turno indicado | El odontólogo indica paciente, prestación, duración y profesional. No contiene diagnósticos ni recetas. | Una indicación no ocupa ningún horario hasta que se reserva. |
+| IND-02 · Reserva | Reservan el paciente titular, recepción o administración, sin cambiar lo indicado. | Cada indicación corresponde a una sesión y admite una sola reserva activa. |
+| IND-03 · Cancelación o falta | La indicación vuelve a estar pendiente si sigue vigente. | El turno original conserva la cancelación o la inasistencia. |
+| IND-04 · Fecha límite | Es opcional y limita el día de la atención. | Con límite el 31 de marzo no se puede reservar para abril, aunque se pida en marzo. |
+| IND-05 · Retiro | Solo el odontólogo retira una indicación. Si ya tiene un turno, ese turno sigue vigente. | Queda señalado para que recepción o administración hable con el paciente. No se cancela solo. |
+
+## Historial de operaciones — aprobado, pendiente de implementación
+
+Referencia: definición de producto del 2026-12-30.
+
+| ID | Regla | Ejemplo o límite |
+| --- | --- | --- |
+| AUD-01 · Alcance | Registra turnos, llegadas, atenciones, inasistencias e indicaciones. | Los cambios de jornadas y consultorios no tienen historial propio en la primera versión. |
+| AUD-02 · Autoría | Guarda por separado quién hizo el cambio y quién lo pidió, con rol, canal, fecha, acción y valores anterior y nuevo. | «Recepción reprogramó de 10:00 a 11:30 a pedido del paciente, por teléfono». No se guarda la conversación. |
+| AUD-03 · Motivo | Los cambios habituales llevan una categoría. Las correcciones y excepciones de administración exigen una explicación. | «A pedido del paciente» no necesita nota. |
+| AUD-04 · Acceso | Administración ve todo; recepción, los cambios de agenda y llegadas; el odontólogo, los eventos de sus turnos. | El paciente no ve notas internas. |
+| AUD-05 · Integridad | Nadie edita ni borra eventos desde la aplicación. Una corrección agrega otro evento. | El reset de demo sigue siendo una operación separada (DEC-07a). |
+
+## Avisos al paciente — aprobados, pendientes de implementación
+
+Referencia: definición de producto del 2026-12-30.
+
+**DEC-10 · Canal.** Los avisos aparecen en la cuenta del paciente. El correo se simula: administración puede ver cómo quedaría, pero no se envía a ninguna casilla.
+
+| Situación | Aviso |
+| --- | --- |
+| Reserva, cambio de horario o profesional, cancelación o indicación nueva | Uno por operación. Un cambio muestra el horario anterior y el nuevo. |
+| Cambio de consultorio | Ninguno. |
+| Recordatorio | 24 horas antes. Quien reserva con menos margen recibe solo la confirmación. |
+| Ausencia del odontólogo | Se informa que la clínica se va a comunicar, sin explicar el motivo. Recepción llama y ve a quién le falta contactar. |
+
+Una falla del aviso no invalida el turno. No se repiten avisos ni se recuerda un horario anterior. El contenido se limita a fecha, hora, profesional y contacto de la clínica, sin prestación ni motivo.
+
 ## Clínica de referencia — decisiones aprobadas, pendientes de implementación
 
-Referencia: revisión del [modelo de clínica](clinic-model.md) del 2026-12-28. Las cantidades del escenario no son límites del sistema.
+Referencia: revisión del [modelo de clínica](clinic-model.md) del 2026-12-28; CLI-04 a CLI-07, del 2026-12-30. Las cantidades del escenario no son límites del sistema.
 
 | ID | Regla | Ejemplo verificable |
 | --- | --- | --- |
 | CLI-01 | Una sede con cuatro consultorios y ocho odontólogos de ejemplo. Para nuevas agendas, apertura de lunes a viernes de 08:00 a 20:00 y sábados de 08:00 a 13:00, hora de Buenos Aires. | El sábado a las 12:30 caben 30 minutos, no 45. La apertura no amplía automáticamente jornadas existentes (DEC-04a). |
 | CLI-02 | Cada franja tiene un consultorio exclusivo durante todo el intervalo. El turno conserva el consultorio asignado al confirmar. | No pueden coincidir dos profesionales en el mismo espacio aunque no haya reservas. Se permite que una franja empiece cuando termina otra. |
 | CLI-03 | Un paciente nuevo solo puede reservar por su cuenta prestaciones habilitadas para reserva directa. | Publicar una prestación no concede permiso para reservarla si requiere autorización o gestión interna. |
+| CLI-04 | Cada profesional tiene franjas semanales flexibles, incluso dos en un mismo día. | Puede trabajar lunes de 08:00 a 12:00 y de 15:00 a 19:00, en consultorios distintos. |
+| CLI-05 | Al guardar una franja, el sistema propone un consultorio libre durante todo el intervalo. Administración puede cambiarlo. | Si no hay ninguno se informa y se conserva la jornada anterior. |
+| CLI-06 | Los consultorios son equivalentes por ahora. | La prestación depende del profesional habilitado, no del espacio. |
+| CLI-07 | Un consultorio en mantenimiento no recibe reservas nuevas. Se propone trasladar las existentes sin cambiar profesional ni horario, y administración confirma. | Lo que no se pueda trasladar queda señalado para contactar al paciente. No se cancela automáticamente. |
 
 ## Decisiones de producto pendientes
 
@@ -189,9 +272,8 @@ Cada fila expresa una recomendación, no una capacidad actual. Resolverla antes 
 | --- | --- | --- |
 | DEC-07b · Retención | ¿Cuánto tiempo se conserva el historial fuera de demo? | Definir una política independiente del permiso de cancelar. |
 | DEC-08a · Límites | ¿Con qué anticipación se puede consultar sin sesión? | Evaluar un horizonte de 60 días y límites de frecuencia. |
-| DEC-09 · Tratamientos | ¿Quién los ofrece y cuánto duran? | Administración asigna tratamientos compatibles con la especialidad. Separar inicios cada 15 minutos de duraciones de 30, 45, 60 o 90 minutos. Una reserva de 45 minutos debe comenzar a más tardar a las 11:15 si la jornada termina a las 12. Aprobar inicios cada 15 minutos reemplazaría la grilla de DEC-02. Cambiar el catálogo no altera reservas confirmadas. |
-| DEC-10 · Avisos | ¿Cuándo y por qué canal se informa? | Simular confirmación, cambio, cancelación y recordatorio 24 horas antes. No duplicar avisos ni recordar el horario anterior. Una falla de entrega no invalida el turno. Sin información clínica ni envíos reales en demo o pruebas. |
 | DEC-11b · Búsqueda | ¿Con qué dato se identifica a un paciente nuevo para el profesional? | Definir el identificador exacto y los campos mínimos de respuesta. |
+| REC-13a · Menores y autorizados | ¿Quién reserva por un menor o en nombre de otra persona? | Definir cómo se registra, verifica y revoca ese vínculo. Hasta entonces se aplica REC-13 y la reserva directa de prestaciones infantiles no se habilita. |
 
 ## Cómo verificar y mantener estas reglas
 

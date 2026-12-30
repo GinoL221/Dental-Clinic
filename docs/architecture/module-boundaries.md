@@ -37,8 +37,8 @@ Aplicar la misma política en alta y edición, aunque la solicitud no pase por l
 | --- | --- |
 | Recepción | Registrar la llegada, no iniciar la atención. Las excepciones de última hora quedan en administración (REC-05); la llegada todavía no está implementada. |
 | Jornadas y bloqueos | Informar impacto y coordinar cambios con reservas concurrentes. No cancelar automáticamente. |
-| Tratamientos | De aprobarse DEC-09, distinguir la oferta actual de la duración ya confirmada. |
-| Avisos | De aprobarse DEC-10, separar la entrega externa de la confirmación de la reserva. |
+| Tratamientos | DEC-09 aprobada, sin implementar: distinguir la oferta actual de la duración ya confirmada. |
+| Avisos | DEC-10 aprobada, sin implementar: separar el aviso de la confirmación de la reserva. Correo simulado, sin entrega externa. |
 | Trazabilidad | Distinguir autor y motivo de una operación de los logs técnicos; no almacenar secretos ni replicar información sensible. |
 
 Para evaluar un cambio, identificar primero el actor, la regla, el dueño de la transacción y el dato que debe permanecer intacto ante rechazo. Ver [consistencia](data-consistency.md) y [seguridad](../security/security-model.md).
