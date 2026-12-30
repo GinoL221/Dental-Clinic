@@ -3,7 +3,7 @@
  *
  * EXACT mirror of the backend's authoritative rules in
  * `AppointmentStatus.canTransitionTo`
- * (backend/src/main/java/com/dh/dentalClinicMVC/entity/AppointmentStatus.java:9-19):
+ * (backend/src/main/java/com/dh/dentalClinicMVC/entity/AppointmentStatus.java):
  *
  *   this == target            -> true  (no-op transition allowed, lines 10-12)
  *   SCHEDULED   -> any status (line 14)
@@ -44,7 +44,7 @@ export function validTransitions(status) {
 
 /**
  * Mirrors the backend's `canTransitionTo` exactly, including the no-op rule
- * (`this == target` → true, AppointmentStatus.java:10-12).
+ * (`this == target` → true, AppointmentStatus.java).
  *
  * @param {string} from
  * @param {string} to

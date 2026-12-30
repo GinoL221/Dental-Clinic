@@ -329,7 +329,8 @@ function buildCliOptions() {
     intervalMs: 500,
     prepareBackend: async () => {
       const result = await prepareBackend({
-        command: "mvn",
+        // The project wrapper pins the Maven version and needs no system install.
+        command: "../backend/mvnw",
         args: ["-f", "../backend/pom.xml", "-DskipTests", "package"],
         cwd: process.cwd(),
         artifactPath: "../backend/target/DentalClinicMVC-0.0.1-SNAPSHOT.jar",

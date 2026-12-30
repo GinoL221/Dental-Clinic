@@ -15,6 +15,7 @@ import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -47,6 +49,7 @@ class AppointmentAvailabilityControllerTest {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private final String date = NextWeekday.fromToday().toString();
 
@@ -70,7 +73,7 @@ class AppointmentAvailabilityControllerTest {
 
   @Test
   void offGridDentistAppointmentBlocksBothNeighbouringStarts() throws Exception {
-    book(dentist, otherPatient, "10:15");
+    insertLegacy(dentist, otherPatient, "10:15");
 
     assertStarts(dentist, date, without("10:00", "10:30"));
     assertStarts(otherDentist, date, FULL_DAY);
@@ -104,7 +107,7 @@ class AppointmentAvailabilityControllerTest {
 
   @Test
   void cancellingRestoresTheBlockedStarts() throws Exception {
-    long id = book(dentist, me, "10:15");
+    long id = insertLegacy(dentist, me, "10:15");
     assertStarts(dentist, date, without("10:00", "10:30"));
 
     mockMvc
@@ -327,6 +330,18 @@ class AppointmentAvailabilityControllerTest {
     return create(
         "/appointments",
         new AppointmentRequestDTO(dentistId, patientId, date, time, "private reason"));
+  }
+
+  /** Off-grid starts can no longer be booked; only rows stored before that rule have them. */
+  private long insertLegacy(long dentistId, long patientId, String time) {
+    jdbcTemplate.update(
+        "INSERT INTO appointments (patient_id, dentist_id, date, time, description, status) "
+            + "VALUES (?, ?, ?, ?, 'legacy', 'SCHEDULED')",
+        patientId,
+        dentistId,
+        LocalDate.parse(date),
+        LocalTime.parse(time));
+    return jdbcTemplate.queryForObject("SELECT MAX(id) FROM appointments", Long.class);
   }
 
   private long createDentist(int number) throws Exception {

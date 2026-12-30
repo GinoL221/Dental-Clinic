@@ -9,6 +9,7 @@ import {
   bookableTime,
   backendUrl,
   readAuthToken,
+  expectNoA11yViolations,
 } from "./fixtures/e2e.js";
 import { LoginPage } from "./pages/login.js";
 import { BookingPage } from "./pages/booking.js";
@@ -75,6 +76,15 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
   await booking.goto();
   await booking.selectPatientContaining("E2E Patient");
   await booking.selectDentistContaining("E2E Dentist");
+  // Off the half-hour grid: the form refuses to submit it.
+  await booking.fillSlot({
+    date,
+    time: `${time.slice(0, 3)}15`,
+    description,
+  });
+  await booking.submit();
+  await expect(adminPage.locator("#appointmentTime:invalid")).toHaveCount(1);
+  await expect(adminPage).toHaveURL(/\/appointments\/add$/);
   await booking.fillSlot({ date, time, description });
   await booking.submit();
   await expect(adminPage).toHaveURL(/\/appointments$/);
@@ -103,6 +113,12 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
 
     // IN_PROGRESS -> COMPLETED (terminal)
     await adminPage.goto(`/appointments/edit/${row.id}`);
+    await expect(adminPage.locator("#patientSelect")).toBeDisabled();
+    await expect(adminPage.locator("#dentistId")).toBeDisabled();
+    await expect(adminPage.locator("#appointmentTime")).toHaveAttribute(
+      "readonly",
+    );
+    await expectNoA11yViolations(adminPage);
     await adminPage.selectOption("#statusSelect", "COMPLETED");
     await adminPage.click('.auth-form button[type="submit"]');
     await expect(adminPage).toHaveURL(/\/appointments$/);
@@ -114,12 +130,15 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
     expect(apiRes.ok()).toBe(true);
     expect((await apiRes.json()).status).toBe("COMPLETED");
 
-    // Terminal state renders read-only badge and no #statusSelect
+    // Terminal state renders a read-only summary instead of the form
     await adminPage.goto(`/appointments/edit/${row.id}`);
     await expect(adminPage.locator("#statusSelect")).toHaveCount(0);
     await expect(
-      adminPage.locator(".auth-help-text", { hasText: "estado final" }),
+      adminPage.getByText("Este turno ya no se puede modificar"),
     ).toBeVisible();
+    await expect(adminPage.locator(".auth-form")).toHaveCount(0);
+    await expect(adminPage.getByText(description)).toBeVisible();
+    await expectNoA11yViolations(adminPage);
   } finally {
     await adminPage.request.delete(
       `${backendUrl()}/api/appointments/${row.id}`,

@@ -37,6 +37,18 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
+### Edición de turnos
+
+| Solicitud | Resultado |
+| --- | --- |
+| `POST /api/appointments` o `PUT /api/appointments/{id}` con un inicio nuevo que no sea `:00` o `:30` | `400`. |
+| `PUT` que cambia odontólogo o paciente conservando un inicio histórico fuera de la grilla | `400`. |
+| `PUT` sobre un turno completado o cancelado, aunque no cambie nada | `409`. |
+| `PUT` que cambia fecha, hora, odontólogo o paciente de un turno en curso | `409`. |
+| `PUT` que solo cambia el motivo de un turno programado con fecha pasada o en fin de semana | `200`. |
+
+Ningún rechazo modifica el turno.
+
 ### Registro y motivos de turno en demo
 
 `GET /api/auth/demo-config` es público. Devuelve `demoMode`, `demoResetEnabled` y `appointmentReasons`. En modo normal ambos indicadores son falsos y la lista está vacía. El reset exige el programador activo, no solo el indicador de demo.

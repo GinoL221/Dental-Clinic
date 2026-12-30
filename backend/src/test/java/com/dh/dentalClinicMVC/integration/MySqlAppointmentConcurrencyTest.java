@@ -35,8 +35,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Real competing transactions against disposable MySQL 8.4. Overlapping but non-identical starts
- * are not covered by the exact-slot unique key, so only application locking can reject them.
+ * Real competing transactions against disposable MySQL 8.4. The exact-slot unique key does not
+ * cover patients, and losing to it instead of to the application locks raises a different
+ * exception.
  */
 class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
 
@@ -56,7 +57,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     long second = patient(2);
 
     for (int round = 0; round < ROUNDS; round++) {
-      assertOneWinner(() -> save(dentist, first, "10:00"), () -> save(dentist, second, "10:15"));
+      assertOneWinner(() -> save(dentist, first, "10:00"), () -> save(dentist, second, "10:00"));
       assertEquals(1, activeAppointments());
       jdbcTemplate.update("DELETE FROM appointments");
     }
@@ -69,7 +70,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     long patient = patient(1);
 
     for (int round = 0; round < ROUNDS; round++) {
-      assertOneWinner(() -> save(first, patient, "10:00"), () -> save(second, patient, "10:15"));
+      assertOneWinner(() -> save(first, patient, "10:00"), () -> save(second, patient, "10:00"));
       assertEquals(1, activeAppointments());
       jdbcTemplate.update("DELETE FROM appointments");
     }
@@ -84,7 +85,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     for (int round = 0; round < ROUNDS; round++) {
       long moving = save(dentist, first, "15:00").getId();
       assertOneWinner(
-          () -> update(moving, dentist, first, "10:00"), () -> save(dentist, second, "10:15"));
+          () -> update(moving, dentist, first, "10:00"), () -> save(dentist, second, "10:00"));
       assertEquals(
           1,
           jdbcTemplate.queryForObject(
@@ -99,7 +100,12 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     long patient = patient(1);
     long id = save(dentist, patient, "10:00").getId();
 
-    whileCancelling(id, () -> update(id, dentist, patient, "11:00"));
+    whileCancelling(
+        id,
+        () ->
+            assertThrows(
+                InvalidStatusTransitionException.class,
+                () -> update(id, dentist, patient, "11:00")));
 
     assertEquals("CANCELLED", statusOf(id));
   }

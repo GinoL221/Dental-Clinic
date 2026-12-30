@@ -1037,6 +1037,7 @@
             name="appointmentTime"
             min="08:00"
             max="17:30"
+            step="1800"
             bind:value={selectedTime}
             aria-invalid={fieldErrorFor(fieldErrors, "time")
               ? "true"

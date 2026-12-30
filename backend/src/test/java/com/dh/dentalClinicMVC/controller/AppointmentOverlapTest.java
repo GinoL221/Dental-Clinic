@@ -44,9 +44,9 @@ class AppointmentOverlapTest {
     long dentist = createDentist(41001);
     long first = createPatient(51001);
     long second = createPatient(51002);
-    create(dentist, first, "10:15").andExpect(status().isCreated());
+    insertLegacy(dentist, first, "10:15");
 
-    for (String overlapping : new String[] {"09:46", "10:00", "10:30", "10:44"}) {
+    for (String overlapping : new String[] {"10:00", "10:30"}) {
       create(dentist, second, overlapping)
           .andExpect(status().isConflict())
           .andExpect(jsonPath("$.message").value(DENTIST_BUSY));
@@ -60,12 +60,12 @@ class AppointmentOverlapTest {
     long dentist = createDentist(41011);
     long otherDentist = createDentist(41012);
     long patient = createPatient(51011);
-    create(dentist, patient, "10:15").andExpect(status().isCreated());
+    insertLegacy(dentist, patient, "10:15");
 
     create(otherDentist, patient, "10:00")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value(PATIENT_BUSY));
-    create(otherDentist, patient, "10:45").andExpect(status().isCreated());
+    create(otherDentist, patient, "11:00").andExpect(status().isCreated());
   }
 
   @Test
@@ -73,11 +73,11 @@ class AppointmentOverlapTest {
     long dentist = createDentist(41021);
     long patient = createPatient(51021);
     long otherPatient = createPatient(51022);
-    long moving = id(create(dentist, patient, "10:00"));
-    create(dentist, otherPatient, "11:00").andExpect(status().isCreated());
+    long moving = insertLegacy(dentist, patient, "10:15");
+    insertLegacy(dentist, otherPatient, "11:15");
 
-    update(moving, dentist, patient, "10:15").andExpect(status().isOk());
-    update(moving, dentist, patient, "10:45")
+    update(moving, dentist, patient, "10:30").andExpect(status().isOk());
+    update(moving, dentist, patient, "11:00")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value(DENTIST_BUSY));
   }
@@ -87,19 +87,19 @@ class AppointmentOverlapTest {
     long dentist = createDentist(41031);
     long otherDentist = createDentist(41032);
     long patient = createPatient(51031);
-    create(dentist, patient, "10:00").andExpect(status().isCreated());
+    insertLegacy(dentist, patient, "10:15");
     long moving = id(create(otherDentist, patient, "12:00"));
 
-    update(moving, otherDentist, patient, "10:29")
+    update(moving, otherDentist, patient, "10:30")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value(PATIENT_BUSY));
   }
 
   @Test
-  void cancellationReleasesTheWholeWindowAndCancelledEditsDoNotReserve() throws Exception {
+  void cancellationReleasesTheWholeWindow() throws Exception {
     long dentist = createDentist(41041);
     long patient = createPatient(51041);
-    long cancelled = id(create(dentist, patient, "10:15"));
+    long cancelled = insertLegacy(dentist, patient, "10:15");
     mockMvc
         .perform(
             patch("/appointments/{id}/status", cancelled)
@@ -109,10 +109,6 @@ class AppointmentOverlapTest {
         .andExpect(status().isOk());
 
     create(dentist, patient, "10:00").andExpect(status().isCreated());
-
-    update(cancelled, dentist, patient, "10:15")
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("CANCELLED"));
   }
 
   @Test

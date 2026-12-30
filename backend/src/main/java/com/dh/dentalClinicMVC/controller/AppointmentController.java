@@ -202,7 +202,9 @@ public class AppointmentController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(
       responseCode = "409",
-      description = "Horario superpuesto para el odontólogo o el paciente",
+      description =
+          "Horario superpuesto, turno completado o cancelado, o cambio de reserva de un turno en"
+              + " curso",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,

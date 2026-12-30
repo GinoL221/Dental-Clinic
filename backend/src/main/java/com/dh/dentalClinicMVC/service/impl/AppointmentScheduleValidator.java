@@ -31,15 +31,26 @@ public final class AppointmentScheduleValidator {
     return Duration.between(first, second).abs().compareTo(APPOINTMENT_DURATION) < 0;
   }
 
-  public static void requireStartWithinHours(LocalTime time) {
+  /** A new reservation starts within business hours, on the grid that availability offers. */
+  public static void requireReservableStart(LocalTime time) {
     if (time.isBefore(FIRST_START) || time.isAfter(LAST_START)) {
       throw new IllegalArgumentException(
           "La hora debe estar entre " + FIRST_START + " y " + LAST_START);
+    }
+    if (Duration.between(FIRST_START, time).toSeconds() % APPOINTMENT_DURATION.toSeconds() != 0) {
+      throw new IllegalArgumentException(
+          "Los turnos empiezan en punto o y media, por ejemplo 10:00 o 10:30");
     }
   }
 
   public static boolean isWeekend(LocalDate date) {
     return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+  }
+
+  /** Whether the request repeats the stored date and time, whatever rules they predate. */
+  public static boolean keepsSchedule(String dateStr, String timeStr, Appointment existing) {
+    return existing.getDate().toString().equals(dateStr)
+        && DateTimeFormatter.ofPattern("HH:mm").format(existing.getTime()).equals(timeStr);
   }
 
   public ValidatedSchedule validateSchedule(String dateStr, String timeStr, Appointment existing) {
@@ -73,7 +84,7 @@ public final class AppointmentScheduleValidator {
     boolean keepsSchedule =
         existing != null && existing.getDate().equals(date) && existing.getTime().equals(time);
     if (!keepsSchedule) {
-      requireStartWithinHours(time);
+      requireReservableStart(time);
       if (date.equals(today) && time.isBefore(now.toLocalTime())) {
         throw new IllegalArgumentException("La hora seleccionada ya pasó");
       }

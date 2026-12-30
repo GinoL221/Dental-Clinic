@@ -47,16 +47,16 @@ public class AppointmentScheduleGuard {
   /**
    * Locks both participants and rejects a start that overlaps one of their active appointments.
    *
-   * <p>The business-hours check is repeated here on purpose: schedule validation lets an unchanged
-   * stored date and time through, but reserving that slot again, for instance after changing the
-   * dentist or patient, requires a start within hours.
+   * <p>The start check is repeated here on purpose: schedule validation lets an unchanged stored
+   * date and time through, but reserving that slot again, for instance after changing the dentist
+   * or patient, requires a start within hours and on the grid.
    */
   public void reserve(
       Long dentistId,
       Long patientId,
       AppointmentScheduleValidator.ValidatedSchedule schedule,
       @Nullable Long excludedId) {
-    AppointmentScheduleValidator.requireStartWithinHours(schedule.time());
+    AppointmentScheduleValidator.requireReservableStart(schedule.time());
     LongStream.of(dentistId, patientId).sorted().forEach(appointmentRepository::lockUserById);
 
     if (overlapsAny(

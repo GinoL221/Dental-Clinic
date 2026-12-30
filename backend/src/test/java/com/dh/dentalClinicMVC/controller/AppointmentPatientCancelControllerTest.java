@@ -72,8 +72,8 @@ class AppointmentPatientCancelControllerTest {
 
   @Test
   void patientCancelsOwnFutureScheduledAppointmentAndFreesAvailability() throws Exception {
-    long id = book(dentist, me, "10:15");
-    assertStarts(dentist, futureDate, without("10:00", "10:30"));
+    long id = book(dentist, me, "10:00");
+    assertStarts(dentist, futureDate, without("10:00"));
 
     mockMvc
         .perform(patch("/appointments/{id}/cancel", id).with(as(ME, Role.PATIENT)).with(csrf()))
@@ -87,7 +87,7 @@ class AppointmentPatientCancelControllerTest {
     assertStarts(dentist, futureDate, FULL_DAY);
 
     // Re-booking the freed slot succeeds for another patient.
-    book(dentist, otherPatient, "10:15");
+    book(dentist, otherPatient, "10:00");
   }
 
   @Test
