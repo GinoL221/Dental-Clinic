@@ -8,7 +8,10 @@ import {
   handleLoaderError,
   resolveMutationError,
 } from "../../../../lib/serverErrors.js";
-import { requireSession } from "../../../../lib/sessionGuard.js";
+import {
+  requireClinicRole,
+  requireSession,
+} from "../../../../lib/sessionGuard.js";
 import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /**
@@ -26,7 +29,8 @@ function specialtyErrorFrom(err, uncertainMessage, fallback) {
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals, url }) {
-  const { authToken: token } = requireSession(locals, url);
+  const { user, authToken: token } = requireSession(locals, url);
+  requireClinicRole(user);
 
   const dentistId = parseNumericId(params.id);
   if (!dentistId) {
@@ -47,7 +51,7 @@ export async function load({ params, locals, url }) {
     return {
       dentist,
       specialties: Array.isArray(specialties) ? specialties : [],
-      user: locals.user,
+      user,
       ...(specialtiesFailed
         ? {
             specialtiesWarning:
@@ -70,6 +74,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const dentistId = parseNumericId(params.id);
     if (!dentistId) {
@@ -142,6 +147,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const dentistId = parseNumericId(params.id);
     if (!dentistId) {
@@ -182,6 +188,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const dentistId = parseNumericId(params.id);
     if (!dentistId) {
@@ -218,6 +225,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const dentistId = parseNumericId(params.id);
     if (!dentistId) {

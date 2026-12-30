@@ -183,6 +183,17 @@
               </li>
               <li class="nav-item">
                 <a
+                  class="nav-link"
+                  href="/receptionists"
+                  aria-current={pathname.startsWith("/receptionists")
+                    ? "page"
+                    : undefined}
+                >
+                  Recepción
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
                   class="nav-link nav-book"
                   href="/appointments/add"
                   aria-current={pathname === "/appointments/add"
@@ -192,49 +203,15 @@
                   Programar turno
                 </a>
               </li>
-            {:else}
+            {:else if user.role === "RECEPTIONIST"}
               <li class="nav-item">
                 <a
                   class="nav-link"
-                  href="/dentists"
-                  aria-current={pathname.startsWith("/dentists")
-                    ? "page"
-                    : undefined}>Odontólogos</a
+                  href="/reception"
+                  aria-current={pathname === "/reception" ? "page" : undefined}
                 >
-              </li>
-
-              <li class="nav-item dropdown">
-                <button
-                  type="button"
-                  class="nav-link dropdown-toggle"
-                  class:is-active={pathname.startsWith("/appointments")}
-                  data-bs-toggle="dropdown"
-                  aria-expanded="false"
-                >
-                  Turnos
-                </button>
-                <ul class="dropdown-menu">
-                  <li>
-                    <a
-                      class="dropdown-item"
-                      href="/appointments"
-                      aria-current={pathname === "/appointments"
-                        ? "page"
-                        : undefined}
-                    >
-                      Listar turnos
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      class="dropdown-item"
-                      href="/appointments/add"
-                      aria-current={pathname === "/appointments/add"
-                        ? "page"
-                        : undefined}>Programar turno</a
-                    >
-                  </li>
-                </ul>
+                  Inicio
+                </a>
               </li>
             {/if}
           </ul>
@@ -247,7 +224,8 @@
                 aria-expanded="false"
               >
                 <i class="bi bi-person-circle me-2" aria-hidden="true"></i>
-                Bienvenido/a, {user.firstName}
+                <span class="user-greeting">Bienvenido/a,&nbsp;</span
+                >{user.firstName}
               </button>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li>
@@ -261,6 +239,8 @@
                       Odontólogo
                     {:else if user.role === "PATIENT"}
                       Paciente
+                    {:else if user.role === "RECEPTIONIST"}
+                      Recepción
                     {:else}
                       {user.role}
                     {/if}

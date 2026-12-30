@@ -30,7 +30,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
     it("should redirect to /login if authToken is missing even when user is present", async () => {
       const event = /** @type {any} */ ({
-        locals: { user: { id: 1 }, authToken: null },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: null },
       });
       await expect(load(event)).rejects.toMatchObject({
         status: 303,
@@ -47,7 +47,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         .mockResolvedValueOnce(mockDentists);
 
       const event = /** @type {any} */ ({
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       const result = await load(event);
@@ -55,7 +55,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         patients: mockPatients,
         dentists: mockDentists,
         isPatient: false,
-        user: { id: 1 },
+        user: { role: "ADMIN", id: 1 },
       });
       expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/patients", {
         headers: { Authorization: "Bearer mock-token" },
@@ -237,7 +237,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       const event = /** @type {any} */ ({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       await expect(actions.default(event)).rejects.toMatchObject({
@@ -437,7 +437,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       const event = /** @type {any} */ ({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       vi.mocked(api.apiFetch).mockRejectedValueOnce(
@@ -510,7 +510,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       const event = /** @type {any} */ ({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       const result = await actions.default(event);

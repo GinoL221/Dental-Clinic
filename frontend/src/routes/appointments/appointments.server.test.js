@@ -42,7 +42,7 @@ describe("Appointments Route Server Loader & Actions", () => {
 
       const event = createMockEvent({
         locals: {
-          user: { id: 1, email: "admin@clinic.com" },
+          user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
           authToken: "mock-token",
         },
       });
@@ -52,7 +52,7 @@ describe("Appointments Route Server Loader & Actions", () => {
         appointments: mockAppointments,
         patients: mockPatients,
         dentists: mockDentists,
-        user: { id: 1, email: "admin@clinic.com" },
+        user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
         clinicNowIso: expect.any(String),
       });
       expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/appointments", {
@@ -160,7 +160,10 @@ describe("Appointments Route Server Loader & Actions", () => {
 
     it("should redirect to /login if authToken is missing even when user is present", async () => {
       const event = createMockEvent({
-        locals: { user: { id: 1, email: "admin@clinic.com" }, authToken: null },
+        locals: {
+          user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
+          authToken: null,
+        },
       });
       await expect(load(event)).rejects.toMatchObject({
         status: 303,
@@ -182,7 +185,7 @@ describe("Appointments Route Server Loader & Actions", () => {
       const event = createMockEvent({
         request,
         locals: {
-          user: { id: 1 },
+          user: { role: "ADMIN", id: 1 },
           authToken: "mock-token",
         },
       });

@@ -8,7 +8,10 @@ import {
   handleLoaderError,
   resolveMutationError,
 } from "../../../lib/serverErrors.js";
-import { requireSession } from "../../../lib/sessionGuard.js";
+import {
+  requireClinicRole,
+  requireSession,
+} from "../../../lib/sessionGuard.js";
 import { validateBookingDate } from "../../../lib/utils/landingBooking.js";
 import { parseNumericId } from "../../../lib/validation/routeId.js";
 
@@ -24,6 +27,7 @@ function isBookingReceipt(receipt) {
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
   const { user, authToken: token } = requireSession(locals, url);
+  requireClinicRole(user);
   const isPatient = user.role === "PATIENT";
   const isDentist = user.role === "DENTIST";
 
@@ -117,6 +121,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const token = locals.authToken;
     const isPatient = locals.user.role === "PATIENT";

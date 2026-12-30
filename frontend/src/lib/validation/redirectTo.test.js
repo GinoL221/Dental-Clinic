@@ -77,6 +77,44 @@ describe("redirectTo validation", () => {
     });
   });
 
+  describe("reception role redirects", () => {
+    it("allows RECEPTIONIST only its home and the password screen", () => {
+      for (const target of ["/reception", "/users/change-password"]) {
+        expect(isAllowedRedirectForRole(target, "RECEPTIONIST")).toBe(true);
+      }
+      for (const target of [
+        "/appointments",
+        "/appointments/add",
+        "/patients",
+        "/patients/edit/5",
+        "/dentists",
+        "/dashboard",
+        "/receptionists",
+        "/reception-x",
+      ]) {
+        expect(isAllowedRedirectForRole(target, "RECEPTIONIST")).toBe(false);
+      }
+    });
+
+    it("keeps the reception screens closed to the other roles", () => {
+      for (const role of ["DENTIST", "PATIENT"]) {
+        expect(isAllowedRedirectForRole("/reception", role)).toBe(false);
+        expect(isAllowedRedirectForRole("/receptionists/add", role)).toBe(
+          false,
+        );
+      }
+      expect(isAllowedRedirectForRole("/reception", "ADMIN")).toBe(false);
+      expect(isAllowedRedirectForRole("/receptionists/add", "ADMIN")).toBe(
+        true,
+      );
+    });
+
+    it("does not give an unknown role another role's destinations", () => {
+      expect(isAllowedRedirectForRole("/appointments", "OTHER")).toBe(false);
+      expect(isAllowedRedirectForRole("/appointments", undefined)).toBe(false);
+    });
+  });
+
   describe("buildLoginRedirectUrl", () => {
     it("encodes guarded pathname and search params", () => {
       expect(

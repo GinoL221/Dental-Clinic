@@ -28,6 +28,14 @@ function isChangePasswordTarget(target) {
   );
 }
 
+/** @type {Record<string, string>} */
+const HOME_AFTER_CHANGE = {
+  ADMIN: "/dashboard",
+  DENTIST: "/appointments",
+  PATIENT: "/appointments",
+  RECEPTIONIST: "/reception",
+};
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
   const { user } = requireSession(locals, url);
@@ -138,9 +146,7 @@ export const actions = {
       const target =
         safeRedirect && isAllowedRedirectForRole(safeRedirect, locals.user.role)
           ? safeRedirect
-          : locals.user.role === "ADMIN"
-            ? "/dashboard"
-            : "/appointments";
+          : (HOME_AFTER_CHANGE[locals.user.role] ?? "/");
       throw redirect(303, target);
     } catch (error) {
       const err = /** @type {any} */ (error);

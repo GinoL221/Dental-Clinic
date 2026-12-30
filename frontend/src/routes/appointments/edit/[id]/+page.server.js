@@ -10,7 +10,10 @@ import {
   resolveMutationError,
 } from "../../../../lib/serverErrors.js";
 import { getDemoConfig } from "../../../../lib/server/demoConfig.js";
-import { requireSession } from "../../../../lib/sessionGuard.js";
+import {
+  requireClinicRole,
+  requireSession,
+} from "../../../../lib/sessionGuard.js";
 import {
   usefulErrorMessage,
   getStatusLabel,
@@ -20,7 +23,8 @@ import { parseNumericId } from "../../../../lib/validation/routeId.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals, url }) {
-  const { authToken: token } = requireSession(locals, url);
+  const { user, authToken: token } = requireSession(locals, url);
+  requireClinicRole(user);
 
   const appointmentId = parseNumericId(params.id);
   if (!appointmentId) {
@@ -52,6 +56,7 @@ export const actions = {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");
     }
+    requireClinicRole(locals.user);
 
     const appointmentId = parseNumericId(params.id);
     if (!appointmentId) {

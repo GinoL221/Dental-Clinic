@@ -56,6 +56,9 @@ export const actions = {
       if (role === "ADMIN") {
         throw redirect(303, "/dashboard");
       }
+      if (role === "RECEPTIONIST") {
+        throw redirect(303, "/reception");
+      }
       throw redirect(303, "/");
     } catch (error) {
       const err = /** @type {any} */ (error);

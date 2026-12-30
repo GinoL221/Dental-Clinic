@@ -73,6 +73,19 @@ export function sanitizeRedirectTarget(raw) {
 export function isAllowedRedirectForRole(target, role) {
   const pathname = target.split("?")[0].toLowerCase();
 
+  // Roles outside the clinical flows only reach the screens listed here.
+  if (role !== "ADMIN" && role !== "DENTIST" && role !== "PATIENT") {
+    return (
+      matchesSegmentPrefix(pathname, "/users/change-password") ||
+      (role === "RECEPTIONIST" && matchesSegmentPrefix(pathname, "/reception"))
+    );
+  }
+  if (matchesSegmentPrefix(pathname, "/reception")) {
+    return false;
+  }
+  if (matchesSegmentPrefix(pathname, "/receptionists")) {
+    return role === "ADMIN";
+  }
   if (matchesSegmentPrefix(pathname, "/dashboard")) {
     return role === "ADMIN";
   }
