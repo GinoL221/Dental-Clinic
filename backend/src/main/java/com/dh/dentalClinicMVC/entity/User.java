@@ -4,8 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -61,18 +63,20 @@ public class User implements UserDetails {
   private void validateRoleMatchesUserType() {
     String userType =
         this instanceof Dentist ? "Dentist" : this instanceof Patient ? "Patient" : "User";
-    Role requiredRole =
+    Set<Role> allowedRoles =
         this instanceof Dentist
-            ? Role.DENTIST
-            : this instanceof Patient ? Role.PATIENT : Role.ADMIN;
-    if (role != requiredRole) {
+            ? EnumSet.of(Role.DENTIST)
+            : this instanceof Patient
+                ? EnumSet.of(Role.PATIENT)
+                : EnumSet.of(Role.ADMIN, Role.RECEPTIONIST);
+    if (role == null || !allowedRoles.contains(role)) {
       throw new IllegalStateException(
           String.format(
-              "Inconsistent user kind: entity %s requires user_type '%s' with role %s but role was %s;"
+              "Inconsistent user kind: entity %s requires user_type '%s' with role in %s but role was %s;"
                   + " role and user_type must agree",
               this.getClass().getSimpleName(),
               userType,
-              requiredRole,
+              allowedRoles,
               role == null ? "null" : role.name()));
     }
   }

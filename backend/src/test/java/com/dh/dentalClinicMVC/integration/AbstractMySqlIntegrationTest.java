@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Base class for integration tests running against a single shared disposable MySQL 8.4
- * Testcontainers instance with Flyway V1-V4 and Hibernate schema validation enabled. Skipped
+ * Testcontainers instance with Flyway and Hibernate schema validation enabled. Skipped
  * automatically when Docker is unavailable on a local machine.
  */
 @Testcontainers(disabledWithoutDocker = true)

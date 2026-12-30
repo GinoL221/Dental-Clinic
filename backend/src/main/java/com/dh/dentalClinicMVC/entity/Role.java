@@ -3,5 +3,6 @@ package com.dh.dentalClinicMVC.entity;
 public enum Role {
   ADMIN,
   DENTIST,
-  PATIENT
+  PATIENT,
+  RECEPTIONIST
 }

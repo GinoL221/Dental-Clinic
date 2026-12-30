@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Verifies that JPA entities pass {@code hibernate.ddl-auto=validate} against the schema created by
- * Flyway V1-V4 in MySQL compatibility mode.
+ * Flyway V1-V6 in MySQL compatibility mode.
  */
 @SpringBootTest(
     properties = {
@@ -26,11 +26,11 @@ class FlywayProdSchemaValidationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
-  void flywayV1ToV4PassesHibernateValidate() {
+  void flywayV1ToV6PassesHibernateValidate() {
     Integer applied =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" IN ('1','2','3','4')",
+            "SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" IN ('1','2','3','4','5','6')",
             Integer.class);
-    assertTrue(applied != null && applied == 4, "All Flyway migrations V1-V4 must be applied");
+    assertTrue(applied != null && applied == 6, "All Flyway migrations V1-V6 must be applied");
   }
 }

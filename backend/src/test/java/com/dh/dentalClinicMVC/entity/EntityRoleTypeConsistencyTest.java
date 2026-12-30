@@ -119,6 +119,37 @@ class EntityRoleTypeConsistencyTest {
     assertTrue(containsAll(exceptionMessage(exception)), exceptionMessage(exception));
   }
 
+  @Test
+  void plainUserWithReceptionistRoleIsAccepted() {
+    User receptionist = userRepository.save(validPlainUser(Role.RECEPTIONIST));
+    entityManager.flush();
+
+    Map<String, String> raw = readRaw(receptionist.getId());
+    assertEquals("RECEPTIONIST", raw.get("role"));
+    assertEquals("User", raw.get("user_type"));
+  }
+
+  @Test
+  void plainUserWithDentistRoleIsRejected() {
+    expectGuardViolation(
+        () -> userRepository.save(validPlainUser(Role.DENTIST)),
+        "a plain User must not carry role DENTIST");
+  }
+
+  @Test
+  void patientWithReceptionistRoleIsRejected() {
+    expectGuardViolation(
+        () -> patientRepository.save(validPatient(Role.RECEPTIONIST)),
+        "a Patient must not carry role RECEPTIONIST");
+  }
+
+  @Test
+  void dentistWithReceptionistRoleIsRejected() {
+    expectGuardViolation(
+        () -> dentistRepository.save(validDentist(Role.RECEPTIONIST)),
+        "a Dentist must not carry role RECEPTIONIST");
+  }
+
   /** The guard must also fire on updates, not only at insert time. */
   @Test
   void roleMutationAfterPersistIsRejectedOnUpdate() {
