@@ -136,10 +136,8 @@ public class AppointmentValidationTest {
     LocalDate today = clinicNow.toLocalDate();
     String date = today.toString();
     LocalTime now = clinicNow.toLocalTime();
-    LocalTime pastTime =
-        now.getHour() >= 1
-            ? now.minusHours(1).withSecond(0).withNano(0)
-            : now.withSecond(0).withNano(0);
+    // En punto: fuera de la grilla de media hora el rechazo sería otro.
+    LocalTime pastTime = LocalTime.of(Math.max(now.getHour() - 1, 0), 0);
     String time = pastTime.toString();
 
     AppointmentRequestDTO appointmentRequest =
