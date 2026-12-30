@@ -111,6 +111,10 @@ describe("Receptionist add", () => {
     ["a lost connection", () => Promise.reject(new TypeError("fetch failed"))],
     ["a 500", () => Promise.reject(httpError(500))],
     ["a receipt without password", () => Promise.resolve({ id: 9 })],
+    [
+      "a malformed password",
+      () => Promise.resolve({ id: 9, temporaryPassword: {} }),
+    ],
     ["an empty 2xx", () => Promise.resolve(null)],
   ])("does not claim nothing was saved after %s", async (_name, reply) => {
     vi.mocked(api.apiFetch).mockImplementation(reply);
@@ -118,6 +122,7 @@ describe("Receptionist add", () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/No pudimos confirmar si la cuenta se creó/);
     expect(result.error).toMatch(/Revisá la lista de recepción/);
+    expect(result.error).toMatch(/generá una contraseña nueva desde ahí/);
     expect(result.oldData).toEqual(FIELDS);
   });
 });

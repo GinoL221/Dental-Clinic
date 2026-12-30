@@ -187,9 +187,7 @@ public class DentistServiceImpl implements IDentistService {
     // Role: si viene en request usarla, si no conservar la existente o asignar DENTIST por defecto.
     // Defensa en profundidad: los roles de personal (ADMIN, RECEPTIONIST) nunca se aceptan por
     // esta vía, incluso si un futuro caller se saltea el strip que hace el controller.
-    if (dentist.getRole() != null
-        && dentist.getRole() != Role.ADMIN
-        && dentist.getRole() != Role.RECEPTIONIST) {
+    if (dentist.getRole() != null && !dentist.getRole().isStaff()) {
       existing.setRole(dentist.getRole());
     } else if (existing.getRole() == null) {
       existing.setRole(Role.DENTIST);

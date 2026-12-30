@@ -4,7 +4,7 @@ import { resolveMutationError } from "#lib/serverErrors.js";
 import { requireSession } from "#lib/sessionGuard.js";
 
 const UNCONFIRMED_MESSAGE =
-  "No pudimos confirmar si la cuenta se creó. Revisá la lista de recepción antes de reintentar; si ya figura, la clave temporal no se puede volver a mostrar.";
+  "No pudimos confirmar si la cuenta se creó. Revisá la lista de recepción antes de reintentar; si ya figura, generá una contraseña nueva desde ahí.";
 
 /** @param {{ role?: string }} user */
 function requireAdmin(user) {
@@ -48,13 +48,14 @@ export const actions = {
       });
 
       // A 2xx without the password cannot be shown as a finished creation.
-      if (!created?.temporaryPassword) {
+      const password = created?.temporaryPassword;
+      if (typeof password !== "string" || !password) {
         return { success: false, error: UNCONFIRMED_MESSAGE, oldData: fields };
       }
 
       return {
         created: true,
-        temporaryPassword: String(created.temporaryPassword),
+        temporaryPassword: password,
         createdEmail: created.email ?? fields.email,
         createdName: [
           created.firstName ?? fields.firstName,

@@ -112,6 +112,7 @@ class ReceptionistAccessTest {
         endpoint("GET", "/dashboard/snapshot", null),
         endpoint("GET", "/receptionists", null),
         endpoint("POST", "/receptionists", RECEPTIONIST),
+        endpoint("POST", "/receptionists/{id}/temporary-password", null),
         endpoint("GET", "/auth/check-email?email=ana@test.com", null),
         endpoint("HEAD", "/auth/check-email?email=ana@test.com", null),
         // No controller lives under /admin; the URL rule itself must deny.

@@ -279,6 +279,20 @@
   min-width: var(--h-control);
 }
 
+/* Row action with a visible text label: a pill that grows with its text */
+.table-container
+  .table
+  > tbody
+  > tr
+  > td[data-label="Acciones"]
+  .btn.btn-row-text {
+  border-radius: var(--r-pill);
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  padding: var(--s-2) var(--s-4);
+}
+
 /* ================================================================
    Appointment status chips — rectangular 8px stamps, AA-verified
    (distinct from 999px pill buttons; consumed via formatters.js)
@@ -411,6 +425,15 @@
 
   .table-container .table > tbody > tr > td[data-label="Acciones"] .btn {
     font-size: 1.05rem;
+  }
+
+  .table-container
+    .table
+    > tbody
+    > tr
+    > td[data-label="Acciones"]
+    .btn-row-text {
+    font-size: var(--fs-2);
   }
 
   .table-container .table > tbody > tr > td .cell-truncate {

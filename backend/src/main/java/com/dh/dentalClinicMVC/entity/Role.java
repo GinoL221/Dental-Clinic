@@ -4,5 +4,10 @@ public enum Role {
   ADMIN,
   DENTIST,
   PATIENT,
-  RECEPTIONIST
+  RECEPTIONIST;
+
+  /** Clinic staff: roles that updating a patient or a dentist can never assign. */
+  public boolean isStaff() {
+    return this == ADMIN || this == RECEPTIONIST;
+  }
 }

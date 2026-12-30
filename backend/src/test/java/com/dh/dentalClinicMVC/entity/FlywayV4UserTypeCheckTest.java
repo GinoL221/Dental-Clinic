@@ -11,8 +11,9 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Runs the Flyway migrations against H2 in MySQL compatibility mode and proves the V4 CHECK
- * constraint rejects a role that contradicts users.user_type while accepting consistent data.
+ * Runs the Flyway migrations against H2 in MySQL compatibility mode and proves the role/user_type
+ * CHECK constraint (added in V4, last defined in V6) rejects a role that contradicts
+ * users.user_type while accepting consistent data.
  *
  * <p>Uses a dedicated in-memory database and {@code ddl-auto=none} so Hibernate never touches the
  * Flyway-managed schema: what is under test is exactly the SQL that runs in prod.

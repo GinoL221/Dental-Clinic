@@ -285,6 +285,178 @@ class ReceptionistControllerTest {
             .matches(".*(S3cret!|h4sh).*"));
   }
 
+  @Test
+  void resetReplacesThePasswordClosesSessionsAndForcesAChange(CapturedOutput output)
+      throws Exception {
+    String admin = admin();
+    User rita = user("Rita", "Sol", "rita@test.com", Role.RECEPTIONIST);
+    String oldSession = login("Secret123!", false);
+
+    String response =
+        reset(admin, rita.getId())
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    Map<String, Object> body = JsonPath.read(response, "$");
+    assertEquals(
+        Set.of("id", "firstName", "lastName", "email", "temporaryPassword"), body.keySet());
+    assertEquals("rita@test.com", body.get("email"));
+    String temporary = (String) body.get("temporaryPassword");
+
+    mockMvc
+        .perform(get("/auth/me").header("Authorization", oldSession))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(
+            post("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"rita@test.com\",\"password\":\"Secret123!\"}"))
+        .andExpect(status().isUnauthorized());
+    String renewed = login(temporary, true);
+    me(renewed).andExpect(jsonPath("$.mustChangePassword").value(true));
+
+    // Positive control: the capture does see application logging.
+    assertTrue(output.getAll().contains("Temporary password regenerated"));
+    assertFalse(output.getAll().contains(temporary));
+  }
+
+  @Test
+  void eachResetInvalidatesThePreviousPassword() throws Exception {
+    String admin = admin();
+    User rita = user("Rita", "Sol", "rita@test.com", Role.RECEPTIONIST);
+
+    String first = temporaryPassword(reset(admin, rita.getId()));
+    String second = temporaryPassword(reset(admin, rita.getId()));
+
+    String stored = userRepository.findById(rita.getId()).orElseThrow().getPassword();
+    assertFalse(passwordEncoder.matches(first, stored));
+    assertTrue(passwordEncoder.matches(second, stored));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ADMIN", "DENTIST", "PATIENT"})
+  void resetOfAnyOtherKindOfAccountIsNotFoundAndLeavesItUntouched(Role role) throws Exception {
+    String admin = admin();
+    User target =
+        switch (role) {
+          case DENTIST -> dentist();
+          case PATIENT -> patient();
+          default -> user("Otra", "Admin", "other-admin@test.com", role);
+        };
+    String password = target.getPassword();
+    int tokenVersion = target.getTokenVersion();
+
+    reset(admin, target.getId())
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.temporaryPassword").doesNotExist());
+
+    User stored = userRepository.findById(target.getId()).orElseThrow();
+    assertEquals(password, stored.getPassword());
+    assertEquals(tokenVersion, stored.getTokenVersion());
+    assertFalse(stored.isMustChangePassword());
+  }
+
+  @Test
+  void resetOfTheCallingAdminIsNotFound() throws Exception {
+    String admin = admin();
+    Long id = userRepository.findByEmail("admin@test.com").orElseThrow().getId();
+
+    reset(admin, id).andExpect(status().isNotFound());
+
+    mockMvc
+        .perform(get("/receptionists").header("Authorization", admin))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void resetOfAnUnknownIdIsNotFound() throws Exception {
+    reset(admin(), 999_999L).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void anonymousCannotReset() throws Exception {
+    User rita = user("Rita", "Sol", "rita@test.com", Role.RECEPTIONIST);
+    String password = rita.getPassword();
+
+    mockMvc
+        .perform(post("/receptionists/{id}/temporary-password", rita.getId()))
+        .andExpect(status().isUnauthorized());
+
+    assertEquals(password, userRepository.findById(rita.getId()).orElseThrow().getPassword());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = Role.class,
+      names = {"DENTIST", "PATIENT", "RECEPTIONIST"})
+  void otherRolesCannotReset(Role role) throws Exception {
+    User rita = user("Rita", "Sol", "rita@test.com", Role.RECEPTIONIST);
+    String password = rita.getPassword();
+    User caller =
+        switch (role) {
+          case DENTIST -> dentist();
+          case PATIENT -> patient();
+          default -> rita;
+        };
+
+    reset(bearer(caller), rita.getId()).andExpect(status().isForbidden());
+
+    assertEquals(password, userRepository.findById(rita.getId()).orElseThrow().getPassword());
+  }
+
+  @Test
+  void namesAndEmailAtTheColumnLengthAreAccepted() throws Exception {
+    String name = "a".repeat(255);
+    String email = emailOfLength(255);
+
+    create(
+            admin(),
+            "{\"firstName\":\"%s\",\"lastName\":\"%s\",\"email\":\"%s\"}"
+                .formatted(name, name, email))
+        .andExpect(status().isCreated());
+
+    assertTrue(userRepository.findByEmail(email).isPresent());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"firstName", "lastName", "email"})
+  void valuesLongerThanTheColumnAreAFieldError(String field) throws Exception {
+    String admin = admin();
+    long before = userRepository.count();
+    String firstName = field.equals("firstName") ? "a".repeat(256) : "Rita";
+    String lastName = field.equals("lastName") ? "a".repeat(256) : "Sol";
+    String email = field.equals("email") ? emailOfLength(256) : "rita@test.com";
+
+    create(
+            admin,
+            "{\"firstName\":\"%s\",\"lastName\":\"%s\",\"email\":\"%s\"}"
+                .formatted(firstName, lastName, email))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors." + field).exists());
+
+    assertEquals(before, userRepository.count());
+  }
+
+  /** A syntactically valid address: 64-character local part and dot-separated domain labels. */
+  private static String emailOfLength(int length) {
+    String label = "d".repeat(50);
+    String head = "a".repeat(64) + "@" + (label + ".").repeat(3);
+    return head + "e".repeat(length - head.length() - 4) + ".com";
+  }
+
+  private ResultActions reset(String bearer, Long id) throws Exception {
+    return mockMvc.perform(
+        post("/receptionists/{id}/temporary-password", id).header("Authorization", bearer));
+  }
+
+  private String temporaryPassword(ResultActions result) throws Exception {
+    return JsonPath.read(
+        result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+        "$.temporaryPassword");
+  }
+
   private ResultActions create(String bearer, String body) throws Exception {
     return mockMvc.perform(
         post("/receptionists")

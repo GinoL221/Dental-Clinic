@@ -524,6 +524,25 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    const resetMatch = url.pathname.match(
+      /^\/api\/receptionists\/(\d+)\/temporary-password$/,
+    );
+    if (resetMatch && req.method === "POST") {
+      const account = receptionistsState.find(
+        (item) => item.id === Number(resetMatch[1]),
+      );
+      if (user?.role !== "ADMIN" || !account) {
+        res.writeHead(user?.role === "ADMIN" ? 404 : 403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      res.writeHead(200);
+      res.end(
+        JSON.stringify({ ...account, temporaryPassword: "ResetPass!67890" }),
+      );
+      return;
+    }
+
     if (url.pathname === "/api/receptionists") {
       if (user?.role !== "ADMIN") {
         res.writeHead(403);

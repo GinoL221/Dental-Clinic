@@ -193,9 +193,7 @@ public class PatientServiceImpl implements IPatientService {
     // Role: si viene en request usarla, si no conservar la existente o asignar PATIENT por defecto.
     // Defensa en profundidad: los roles de personal (ADMIN, RECEPTIONIST) nunca se aceptan por
     // esta vía, incluso si un futuro caller se saltea el strip que hace el controller.
-    if (patient.getRole() != null
-        && patient.getRole() != Role.ADMIN
-        && patient.getRole() != Role.RECEPTIONIST) {
+    if (patient.getRole() != null && !patient.getRole().isStaff()) {
       existing.setRole(patient.getRole());
     } else if (existing.getRole() == null) {
       existing.setRole(Role.PATIENT);
