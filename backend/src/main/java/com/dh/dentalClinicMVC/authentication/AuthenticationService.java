@@ -288,7 +288,8 @@ public class AuthenticationService {
   }
 
   @Transactional
-  public void changePassword(String email, ChangePasswordRequest request) {
+  public void changePassword(User principal, ChangePasswordRequest request) {
+    String email = principal.getEmail();
     if (demoModePolicy.isProtectedDemoAccount(email)) {
       throw new ResourceInUseException("No se puede cambiar la contraseña de una cuenta demo");
     }
@@ -299,22 +300,33 @@ public class AuthenticationService {
     if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
       throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual");
     }
-    user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-    user.setMustChangePassword(false);
-    user.setTokenVersion(user.getTokenVersion() + 1);
-    userRepository.save(user);
+    if (!principal.getId().equals(user.getId())
+        || user.getTokenVersion() != principal.getTokenVersion()
+        || userRepository.changePasswordIfCurrent(
+                principal.getId(),
+                principal.getTokenVersion(),
+                passwordEncoder.encode(request.getNewPassword()))
+            != 1) {
+      throw new ResourceInUseException(
+          "La sesión cambió durante la operación; iniciá sesión nuevamente");
+    }
     log.info("Password changed successfully for user {}", email);
   }
 
   @Transactional
-  public void logout(String email) {
+  public void logout(User principal) {
+    String email = principal.getEmail();
     User user = userRepository.findByEmail(email).orElseThrow(StalePrincipalException::new);
     if (demoModePolicy.isProtectedDemoAccount(email)) {
       log.info("Skipping server-side token revocation on logout for shared demo account {}", email);
       return;
     }
-    user.setTokenVersion(user.getTokenVersion() + 1);
-    userRepository.save(user);
+    if (!principal.getId().equals(user.getId())
+        || user.getTokenVersion() != principal.getTokenVersion()
+        || userRepository.revokeSession(principal.getId(), principal.getTokenVersion()) != 1) {
+      throw new ResourceInUseException(
+          "La sesión cambió durante la operación; iniciá sesión nuevamente");
+    }
     log.info("Session tokens revoked on logout for user {}", email);
   }
 

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.User;
+import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.impl.UserPasswordPolicy;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +27,97 @@ class MySqlReceptionistPasswordResetTest extends AbstractMySqlIntegrationTest {
   private static final String OLD_PASSWORD = "Secret123!";
 
   @MockitoSpyBean private UserPasswordPolicy spiedPolicy;
+  @MockitoSpyBean private IUserRepository spiedUsers;
+
+  @Test
+  void resetWinsAgainstAnAlreadyAuthenticatedLogout() throws Exception {
+    resetWinsAgainstStaleMutation(false);
+  }
+
+  @Test
+  void resetWinsAgainstAnAlreadyAuthenticatedPasswordChange() throws Exception {
+    resetWinsAgainstStaleMutation(true);
+  }
+
+  private void resetWinsAgainstStaleMutation(boolean changePassword) throws Exception {
+    String admin = seedAdminAndGetBearerToken("admin.stale@mysql.test");
+    User rita = seedReceptionist();
+    String session = "Bearer " + jwtService.generateToken(rita);
+    java.util.concurrent.atomic.AtomicReference<MockHttpServletResponse> resetResponse =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    doAnswer(
+            invocation -> {
+              Object result = spiedUsers.findById(rita.getId());
+              boolean serviceRead =
+                  java.util.Arrays.stream(Thread.currentThread().getStackTrace())
+                      .anyMatch(
+                          frame ->
+                              frame.getClassName().endsWith(".AuthenticationService")
+                                  && (frame.getMethodName().equals("logout")
+                                      || frame.getMethodName().equals("changePassword")));
+              if (serviceRead) {
+                resetResponse.set(
+                    CompletableFuture.supplyAsync(() -> reset(admin, rita.getId()))
+                        .get(10, TimeUnit.SECONDS));
+              }
+              return result;
+            })
+        .when(spiedUsers)
+        .findByEmail(rita.getEmail());
+
+    int status =
+        changePassword
+            ? change(session)
+            : mockMvc
+                .perform(post("/auth/logout").header("Authorization", session))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+    assertEquals(200, resetResponse.get().getStatus());
+    assertEquals(409, status);
+    String temporary =
+        objectMapper
+            .readTree(resetResponse.get().getContentAsString())
+            .get("temporaryPassword")
+            .asString();
+    User saved = stored(rita);
+    assertTrue(passwordEncoder.matches(temporary, saved.getPassword()));
+    assertFalse(passwordEncoder.matches(OLD_PASSWORD, saved.getPassword()));
+    assertFalse(passwordEncoder.matches("Changed123!", saved.getPassword()));
+    assertTrue(saved.isMustChangePassword());
+    assertEquals(1, saved.getTokenVersion());
+    assertEquals(
+        401,
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/auth/me")
+                    .header("Authorization", session))
+            .andReturn()
+            .getResponse()
+            .getStatus());
+    String login =
+        mockMvc
+            .perform(
+                post("/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"email\":\"%s\",\"password\":\"%s\"}"
+                            .formatted(rita.getEmail(), temporary)))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String fresh = objectMapper.readTree(login).get("token").asString();
+    assertEquals(
+        200,
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/auth/me")
+                    .header("Authorization", "Bearer " + fresh))
+            .andReturn()
+            .getResponse()
+            .getStatus());
+    assertTrue(objectMapper.readTree(login).get("mustChangePassword").asBoolean());
+  }
 
   @Test
   void ofTwoOverlappingResetsOneReturnsTheWorkingPasswordAndTheOtherIsTold() throws Exception {

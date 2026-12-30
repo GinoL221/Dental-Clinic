@@ -16,6 +16,26 @@ public interface IUserRepository extends JpaRepository<User, Long> {
 
   List<User> findByRoleOrderByLastNameAscFirstNameAscIdAsc(Role role);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          "UPDATE users SET token_version = token_version + 1"
+              + " WHERE id = :id AND token_version = :tokenVersion",
+      nativeQuery = true)
+  int revokeSession(@Param("id") Long id, @Param("tokenVersion") int tokenVersion);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          "UPDATE users SET password = :password, must_change_password = FALSE,"
+              + " token_version = token_version + 1"
+              + " WHERE id = :id AND token_version = :tokenVersion",
+      nativeQuery = true)
+  int changePasswordIfCurrent(
+      @Param("id") Long id,
+      @Param("tokenVersion") int tokenVersion,
+      @Param("password") String encodedPassword);
+
   /**
    * Stores a new temporary password only if no other write bumped the token version since the
    * caller read the account. Returns the number of rows changed: 0 means it was overtaken.

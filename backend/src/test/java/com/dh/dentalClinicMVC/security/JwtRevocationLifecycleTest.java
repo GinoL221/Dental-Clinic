@@ -9,8 +9,10 @@ import com.dh.dentalClinicMVC.configuration.JwtService;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
+import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
+import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -20,6 +22,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +45,7 @@ class JwtRevocationLifecycleTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private IPatientRepository patientRepository;
   @Autowired private IDentistRepository dentistRepository;
+  @Autowired private IUserRepository userRepository;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private JwtService jwtService;
   @Autowired private ObjectMapper objectMapper;
@@ -58,6 +63,63 @@ class JwtRevocationLifecycleTest {
     patient.setCardIdentity(cardIdentity);
     patient.setAdmissionDate(LocalDate.now());
     return patientRepository.save(patient);
+  }
+
+  @ParameterizedTest
+  @EnumSource(Role.class)
+  void everyRoleCanChangePasswordAndLogout(Role role) throws Exception {
+    String email = "lifecycle." + role.name().toLowerCase() + "@test.com";
+    User user;
+    if (role == Role.PATIENT) {
+      user = seedPatient(email, "BeforeChange123!", 92001100);
+    } else if (role == Role.DENTIST) {
+      Dentist dentist = new Dentist();
+      dentist.setFirstName("Lifecycle");
+      dentist.setLastName("User");
+      dentist.setEmail(email);
+      dentist.setPassword(passwordEncoder.encode("BeforeChange123!"));
+      dentist.setRole(role);
+      dentist.setRegistrationNumber(92002100);
+      user = dentistRepository.save(dentist);
+    } else {
+      user = new User();
+      user.setFirstName("Lifecycle");
+      user.setLastName("User");
+      user.setEmail(email);
+      user.setPassword(passwordEncoder.encode("BeforeChange123!"));
+      user.setRole(role);
+      user = userRepository.save(user);
+    }
+    String oldJwt = jwtService.generateToken(user);
+    mockMvc
+        .perform(
+            post("/auth/change-password")
+                .header("Authorization", "Bearer " + oldJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"currentPassword\":\"BeforeChange123!\",\"newPassword\":\"AfterChange456!\"}"))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(get("/auth/me").header("Authorization", "Bearer " + oldJwt))
+        .andExpect(status().isUnauthorized());
+    String login =
+        mockMvc
+            .perform(
+                post("/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"email\":\"%s\",\"password\":\"AfterChange456!\"}".formatted(email)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String fresh = objectMapper.readTree(login).get("token").asString();
+    mockMvc
+        .perform(post("/auth/logout").header("Authorization", "Bearer " + fresh))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(get("/auth/me").header("Authorization", "Bearer " + fresh))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
