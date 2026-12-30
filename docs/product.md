@@ -2,6 +2,12 @@
 
 Documento vivo de producto. Define el **propósito del proyecto**, la experiencia de evaluación objetivo y las **capacidades implementadas hoy** verificadas contra el código (referencias `archivo:línea` entre paréntesis). Lo que todavía no existe o está pendiente figura como límite explícito o en [Brechas conocidas](#brechas-conocidas), nunca como funcionalidad terminada.
 
+Para revisar quién puede actuar, qué ocurre ante un conflicto y qué cambios todavía requieren aprobación, consultá las [reglas de negocio](business-rules.md).
+
+El [modelo de clínica](clinic-model.md) describe el escenario objetivo, la capacidad física y las fuentes consultadas. No representa el inventario actual de la demo.
+
+Referencias técnicas: [arquitectura](architecture/overview.md), [responsabilidades del backend](architecture/module-boundaries.md), [consistencia de datos](architecture/data-consistency.md) y [modelo de seguridad](security/security-model.md).
+
 ## 1. Propósito, usuarios y posicionamiento
 
 ### Propósito del producto
@@ -28,7 +34,7 @@ Su objetivo es demostrar criterio de ingeniería y diseño mediante un producto 
 Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entre su superficie y su implementación:
 
 - **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
-- **Modo demo aislado (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
+- **Demo con datos compartidos (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
 - **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V5`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de 30 minutos por odontólogo y paciente.
 - **Resiliencia BFF y calidad verificable:** timeouts acotados (`apiFetch`), degradación recuperable `503` sin destruir cookies válidas ante caídas del backend (`hooks.server.js` + `sessionGuard.js`), suites automatizadas en backend (JUnit 5 + MockMvc + Error Prone/NullAway + Checkstyle + JaCoCo), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
@@ -78,7 +84,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 
 Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`.
 
-**Rutas públicas de la API:** `POST /api/auth/register` y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`.
+**Rutas públicas de la API:** `GET /api/auth/demo-config`, `POST /api/auth/register` (normal), `POST /api/auth/register/demo` (solo demo, sin datos de entrada) y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/register/demo`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`.
 
 **Guards del frontend** (`hooks.server.js` y `sessionGuard.js`): `/dashboard`, `/patients`, `/dentists`, `/appointments` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me`. Si el backend rechaza el token (`401`/`403`) o devuelve un perfil inválido, se borran las cookies y se redirige con `303` a `/login?redirectTo=...` (con `redirectTo` sanitizado y filtrado por rol en `redirectTo.js`). Si en cambio el backend no responde (`5xx`, timeout o caída de red), se **preservan las cookies** y se falla cerrado con `503` recuperable (pantalla de error con botón «Reintentar» en loaders protegidos y JSON `503` con headers de seguridad en mutaciones protegidas). Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave. `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js`).
 
@@ -139,7 +145,8 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 
 | Entrada    | Reglas                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------- |
-| Registro   | nombre, apellido, email, contraseña ≥ 6, DNI positivo (`RegisterRequest.java:21-48`).   |
+| Registro normal | nombre, apellido, email, contraseña ≥ 6, DNI positivo (`RegisterRequest.java:21-48`). |
+| Registro demo | El servidor genera el paciente completo; no se admite cuerpo ni parámetros. |
 | Paciente   | nombre y apellido ≥ 2, email válido, DNI positivo, fecha de admisión, dirección válida. |
 | Odontólogo | nombre y apellido ≥ 2, email válido, matrícula positiva.                                |
 | Dirección  | calle, localidad y provincia no vacías; número positivo.                                |
@@ -189,9 +196,12 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 | G6  | La API usa `camelCase` al recibir turnos (`patientId`) y `snake_case` al responder (`patient_id`).                                                                                                                                            | **Resuelta** (Fase 4) | `AppointmentDTO` expone únicamente `patientId` y `dentistId` en `camelCase`.                                               |
 | G7  | Enlace de edición solo con ícono, sin nombre accesible, en próximos turnos del dashboard.                                                                                                                                                     | **Resuelta** (Fase 3) | Añadido `aria-label="Editar turno de {appointment.patientName}"`, logrando 0 warnings en `svelte-check`.                   |
 
-## Decisiones pendientes de producto
+## Decisiones de producto
 
-- ¿Debe poder consultar `PATIENT` el detalle de un turno propio por id?
-- ¿Debe existir un perfil propio («Mi cuenta») para `DENTIST`?
-- ¿Las especialidades se gestionan desde la interfaz y se usan para elegir odontólogo al reservar?
-- ¿Horario y días laborables configurables por odontólogo, o se mantiene la franja fija?
+- [Paciente: decisiones aprobadas, todavía no implementadas](business-rules.md#paciente--decisiones-aprobadas-pendientes-de-implementación): consulta pública con selección sin reserva, detalle propio, reprogramación con el mismo profesional y plazo de una hora para cancelar o reprogramar por autoservicio. Se admitirá reservar dentro de la última hora con aviso previo.
+- [Odontólogo: decisiones aprobadas, todavía no implementadas](business-rules.md#odontólogo--decisiones-aprobadas-pendientes-de-implementación): jornada propia, ausencias con intervención administrativa, correcciones justificadas y directorio acotado.
+- [Administración y reglas compartidas](business-rules.md#administración-y-reglas-compartidas--aprobadas-pendientes-de-implementación): excepciones de última hora, reasignación aceptada, historial sin borrado habitual, cierres y límites de atención. Aprobadas, no implementadas.
+- [Demo](business-rules.md#demo--implementación-local-de-e1): cuenta ficticia completa y motivos de ejemplo sin texto libre. Implementación local de E1, sin despliegue confirmado. El registro normal conserva sus requisitos.
+- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — aprobado, no implementado. Un cuarto rol con cuentas individuales gestionará pacientes, reservas y llegadas. Administración conservará esas funciones. Registrar la llegada permite ver la espera, pero no inicia ni condiciona la atención.
+- [Imágenes de perfil](business-rules.md#imágenes-de-perfil) — aprobado, no implementado. Galería opcional para pacientes, retratos individuales para odontólogos e ilustraciones por función para recepción y administración. Sin carga de archivos en la primera versión.
+- Ver también las [decisiones de producto pendientes](business-rules.md#decisiones-de-producto-pendientes).

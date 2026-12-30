@@ -49,6 +49,8 @@ class OpenApiDocsSmokeTest {
     assertThat(paths)
         .containsKeys(
             "/auth/login",
+            "/auth/demo-config",
+            "/auth/register/demo",
             "/patients",
             "/dentists",
             "/appointments",

@@ -1,7 +1,8 @@
 <script>
   import { enhance } from "$app/forms";
+  import { restoreLegacyReason } from "./legacyReason.js";
+  import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
-  import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import {
     APPOINTMENT_HOURS_HELP,
     fieldErrorFor,
@@ -16,7 +17,19 @@
   export let form;
 
   let isSubmitting = false;
-  const handleEnhance = createSubmitEnhance((v) => (isSubmitting = v));
+  /** @type {import("$app/forms").SubmitFunction} */
+  function handleEnhance() {
+    isSubmitting = true;
+    return async ({ update }) => {
+      try {
+        // Failed edits return plain action data. A native reset would clear
+        // the selected reason on client-side navigation. Still reload the row.
+        await update({ reset: false });
+      } finally {
+        isSubmitting = false;
+      }
+    };
+  }
 
   $: appointment = (form && form.oldData) || data.appointment;
   $: fieldErrors = form?.fieldErrors;
@@ -255,20 +268,36 @@
     <!-- Descripción -->
     <div class="mb-3">
       <label for="description" class="form-label">Descripción / Motivo</label>
-      <textarea
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
-        id="description"
-        name="description"
-        rows="3"
-        placeholder="Ingresá el motivo de la consulta"
-        value={appointment.description || ""}
-        aria-invalid={fieldErrorFor(fieldErrors, "description")
-          ? "true"
-          : undefined}
-        aria-describedby={fieldErrorFor(fieldErrors, "description")
-          ? "description-error"
-          : undefined}></textarea>
+      {#if data.demo?.demoMode}
+        <AppointmentReasonSelect
+          class="form-select auth-input"
+          reasons={data.demo.appointmentReasons}
+          value={restoreLegacyReason(
+            appointment.description || "",
+            data.appointment?.description,
+          )}
+          current={data.appointment?.description || ""}
+          invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
+          describedby={fieldErrorFor(fieldErrors, "description")
+            ? "description-error"
+            : undefined}
+        />
+      {:else}
+        <textarea
+          class="form-control auth-input"
+          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
+          id="description"
+          name="description"
+          rows="3"
+          placeholder="Ingresá el motivo de la consulta"
+          value={appointment.description || ""}
+          aria-invalid={fieldErrorFor(fieldErrors, "description")
+            ? "true"
+            : undefined}
+          aria-describedby={fieldErrorFor(fieldErrors, "description")
+            ? "description-error"
+            : undefined}></textarea>
+      {/if}
       {#if fieldErrorFor(fieldErrors, "description")}
         <p id="description-error" class="field-error">
           {fieldErrorFor(fieldErrors, "description")}

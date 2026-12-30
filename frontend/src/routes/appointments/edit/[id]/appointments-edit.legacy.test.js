@@ -12,7 +12,7 @@ import Page from "./+page.svelte";
  * @param {Record<string, any>} [overrides]
  * @param {any} [form]
  */
-function renderEdit(overrides = {}, form = null) {
+function renderEdit(overrides = {}, form = null, demoMode = false) {
   const appointment = {
     id: 1,
     patientId: 10,
@@ -24,6 +24,7 @@ function renderEdit(overrides = {}, form = null) {
     ...overrides,
   };
   const data = {
+    demo: { demoMode, appointmentReasons: ["Limpieza dental"] },
     user: { id: 1, role: "ADMIN" },
     appointment,
     patients: [
@@ -49,6 +50,22 @@ function renderEdit(overrides = {}, form = null) {
     description: screen.getByLabelText(/^Descripción/),
   };
 }
+
+describe("Demo reason after a failed save", () => {
+  it.each([
+    ["uno\r\ndos", "uno\ndos"],
+    ["Limpieza dental", "Limpieza dental"],
+    ["", ""],
+  ])("resubmits the selected value for %j", (submitted, expected) => {
+    const { description, formElement } = renderEdit(
+      { description: "uno\ndos" },
+      { oldData: { description: submitted } },
+      true,
+    );
+    expect(description).toHaveValue(expected);
+    expect(new FormData(formElement).get("description")).toBe(expected);
+  });
+});
 
 describe("Appointment edit: legacy out-of-hours schedule", () => {
   it.each(["18:00", "07:00"])(

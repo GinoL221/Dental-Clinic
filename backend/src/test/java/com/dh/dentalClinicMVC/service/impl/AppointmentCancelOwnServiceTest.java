@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
+import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
@@ -245,7 +246,8 @@ class AppointmentCancelOwnServiceTest {
         mock(AppointmentSearchQuery.class),
         new AppointmentScheduleValidator(clock),
         guard,
-        clock);
+        clock,
+        DemoModePolicy.disabled());
   }
 
   private static Appointment appointment(

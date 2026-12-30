@@ -1,0 +1,194 @@
+# Reglas de negocio de Dental Clinic
+
+El paciente gestiona sus reservas, el odontólogo atiende su agenda y administración coordina la clínica. **Consultar un horario libre no lo reserva.** El turno se confirma cuando el sistema valida y guarda la operación.
+
+Referencia de la revisión: `main@76785b4`. Este documento distingue lo que el sistema hace de lo que se quiere cambiar. No acredita la configuración de una instancia desplegada.
+
+| Estado | Cómo interpretarlo |
+| --- | --- |
+| Vigente | Comportamiento identificado en la implementación de referencia. No implica que se quiera conservar para siempre. |
+| Propuesta | Alternativa para discutir. No habilita cambios de código ni nuevos permisos. |
+| Aprobada, pendiente de implementación | Decisión explícita de producto que todavía no está disponible. Registrar fecha y referencia al aprobarla. |
+
+Las reglas actuales se leen junto con la [matriz de permisos y el modelo de producto](product.md) y el [contrato de errores](api-errors.md). Las decisiones aprobadas y las preguntas abiertas se registran por separado al final.
+
+## Quién puede hacer qué — vigente
+
+| ID | Actor | Responsabilidad y límite |
+| --- | --- | --- |
+| ROL-01 | Visitante | Puede elegir un día, registrarse como paciente o ingresar. El día puede conservarse durante el acceso. Necesita autenticarse para consultar profesionales y horarios libres. |
+| ROL-02 | Paciente | Puede reservar para sí, listar sus turnos y cancelar los que cumplan TUR-05. No puede editar la reserva, consultar el detalle por ID ni operar sobre turnos ajenos. El sistema toma su identidad de la sesión, no del paciente indicado en el formulario. |
+| ROL-03 | Odontólogo | Consulta, crea y edita turnos de su agenda. Puede cambiar su estado, pero no reasignarlos a otro profesional. Puede consultar el directorio de pacientes, no administrarlo. |
+| ROL-04 | Administración | Gestiona pacientes, odontólogos, especialidades, asignaciones y turnos de toda la clínica. Puede reasignar, cambiar estados, borrar turnos y consultar el dashboard. No puede ignorar los conflictos de horario ni el límite de atenciones en curso. |
+| ROL-05 | Paciente y odontólogo | Pueden editar su propio perfil. El paciente no cambia email, DNI ni admisión; el odontólogo no cambia email ni matrícula. La contraseña se cambia por separado. |
+| ROL-06 | Administración | Email, DNI de paciente y matrícula profesional deben ser únicos en sus respectivos ámbitos. Si el alta administrativa no incluye contraseña, se entrega una temporal por única vez y se exige cambiarla al ingresar. No se puede borrar un paciente u odontólogo con turnos asociados. |
+
+**Cancelar no es borrar.** Una cancelación conserva el turno en el historial y libera el horario. El borrado administrativo elimina el registro. No se debe confundir esa facultad actual con una política futura de conservación del historial.
+
+## De la consulta a la atención — vigente
+
+### TUR-01 · Consultar disponibilidad
+
+La clínica usa `America/Argentina/Buenos_Aires`. Se ofrecen inicios de lunes a viernes cada 30 minutos entre las 08:00 y las 17:30 inclusive, sin incluir inicios pasados. Cada turno dura 30 minutos.
+
+Se descuentan los turnos no cancelados del profesional y, cuando se conoce, del paciente. Para el paciente autenticado siempre se considera su propia agenda. El personal puede indicar un paciente; sin él, un horario libre para el profesional todavía podría resultar incompatible al reservar. La consulta no muestra quién ocupa los demás horarios.
+
+### TUR-02 · Crear o modificar una reserva
+
+El sistema vuelve a validar al guardar. No acepta fechas pasadas, fines de semana ni nuevos inicios anteriores a la hora actual de la clínica. **Hoy la validación admite minutos intermedios** dentro de los límites, aunque la consulta no los ofrezca. Es una diferencia vigente, no una regla futura acordada.
+
+Al editar únicamente el motivo de una reserva de hoy o futura en día hábil, se puede conservar su horario histórico sin ajustarlo a los límites actuales. Esto no autoriza trasladar ese horario excepcional a otra reserva.
+
+### TUR-03 · Evitar superposiciones
+
+Ni el profesional ni el paciente pueden tener dos turnos no cancelados que se superpongan. El turno que se edita no compite consigo mismo. Si dos solicitudes incompatibles intentan ocupar el mismo intervalo libre, como máximo una se confirma; la otra debe recibir un conflicto (`409`).
+
+| Reserva existente | Solicitud | Resultado si no hay otros impedimentos |
+| --- | --- | --- |
+| 10:15–10:45 | Mismo odontólogo, otro paciente, 10:00 | Conflicto: se superponen 15 minutos. |
+| 10:15–10:45 | Otro odontólogo, mismo paciente, 10:30 | Conflicto: el paciente sigue ocupado. |
+| 10:15–10:45 | Mismo odontólogo, 11:00 | Permitida. |
+| 10:00–10:30 | Mismo odontólogo, 10:30 | Permitida: terminar e iniciar a la misma hora no es superposición. |
+
+### TUR-04 · Cambiar el estado de atención
+
+Administración y el odontólogo titular pueden solicitar estos cambios. El paciente tiene únicamente la cancelación específica de TUR-05.
+
+| Estado de origen | Destinos admitidos por la transición de estado |
+| --- | --- |
+| Programado (`SCHEDULED`) | Programado, en curso, completado o cancelado |
+| En curso (`IN_PROGRESS`) | Completado o cancelado |
+| Completado (`COMPLETED`) | Ninguno |
+| Cancelado (`CANCELLED`) | Ninguno |
+
+Solo puede haber **un turno en curso por odontólogo**, aun entre fechas distintas. Iniciar un segundo devuelve `409` y no termina el primero. Que un estado sea terminal impide otra transición; por sí solo no demuestra que la edición general impida mover la reserva. Ver DEC-03.
+
+### TUR-05 · Cancelar un turno propio
+
+El paciente debe ser titular, el turno debe estar programado y su inicio debe ser **estrictamente posterior** al instante actual. Para un turno de las 10:00, a las 09:59 se admite cancelar; a las 10:00 ya no. La restricción temporal específica del paciente no se extiende por analogía al personal.
+
+Un turno ajeno se rechaza sin revelar su estado (`403`); uno inexistente devuelve `404`; estado o momento incompatibles devuelven `409`. Ante rechazo no se cancela ni se libera el horario. Una cancelación confirmada libera ese intervalo, sujeto a las demás reservas.
+
+### TUR-06 · Distinguir rechazo de resultado incierto
+
+Si el paciente pierde la respuesta al reservar, recibe un error de servidor o no obtiene un comprobante válido, no sabe si la reserva se guardó. La pantalla impide confirmar de nuevo y ofrece revisar «Mis turnos». No reintenta sola. Esa protección no persiste al cerrar o recargar la pantalla; no equivale a deduplicar operaciones en el servidor.
+
+## Demostración compartida — vigente
+
+- **DEM-01 · Alcance.** El modo demo es opcional. Los visitantes comparten datos; no hay aislamiento por visitante. No es un servicio de atención médica. El restablecimiento periódico requiere activación adicional: no se debe prometer una frecuencia sin verificar la configuración efectiva.
+- **DEM-02 · Cuentas compartidas.** En demo, las tres cuentas protegidas no se pueden borrar ni cambiar de contraseña. Cerrar sesión no revoca las sesiones de los demás visitantes que usan esa cuenta. Esto no vuelve inmutables los turnos de esas cuentas.
+- **DEM-03 · Registro.** En modo normal se mantiene el formulario. En demo, el alta pública no pide datos y el servidor genera el paciente. El aviso de datos compartidos precede a los formularios.
+
+## Paciente — decisiones aprobadas, pendientes de implementación
+
+Referencia: revisión de producto del 2026-12-28, perfil paciente. Estas decisiones no modifican aún ROL-01, ROL-02 ni TUR-05.
+
+- **DEC-08 · Consulta pública.** El visitante podrá consultar especialidades, profesionales y horarios libres. La selección se conserva durante el ingreso o registro, sin retener el horario. Al volver se revalida también la agenda del paciente. Si el horario se ocupó, se ofrecen alternativas sin confirmar una reserva.
+- **TUR-08 · Mis turnos.** Además del historial, el paciente podrá consultar el detalle de cada turno propio: profesional, fecha, hora, estado y, cuando corresponda, tratamiento y duración. No verá notas internas ni información de otros pacientes.
+- **TUR-09 · Plazo de autoservicio.** Para cancelar o reprogramar, el turno propio debe estar programado y faltar **al menos 60 minutos** para su inicio al confirmar, según el reloj de Buenos Aires. Para las 10:00, a las 09:00:00 se admite; a las 09:00:01 se rechaza aunque el formulario se haya abierto antes. El rechazo no modifica el turno y se indica que contacte a la clínica. Esta regla no define los permisos del personal.
+- **TUR-10 · Reserva de última hora.** Se podrá reservar o elegir como destino de una reprogramación un horario futuro libre a menos de 60 minutos. Antes de confirmar, advertir que luego no podrá cancelarlo ni reprogramarlo por su cuenta. Ejemplo: a las 09:30 se puede mover un turno de las 12:00 a las 10:00, pero no a la inversa. El plazo de TUR-09 se comprueba sobre el turno de origen.
+
+### TUR-07 · Reprogramar sin perder la reserva
+
+**DEC-07 · Alcance.** El paciente titular podrá cambiar fecha y hora con el mismo odontólogo, según TUR-09 y TUR-10. Antes de confirmar vería la reserva anterior y la nueva. No se cancelaría el turno para crear otro.
+
+| Situación | Resultado esperado |
+| --- | --- |
+| El nuevo horario sigue libre | Se actualiza el mismo turno y queda registro del cambio. Solo entonces se libera el horario anterior. |
+| Otro paciente ocupó el destino | Se rechaza el cambio con `409`. La operación no altera la reserva original. |
+| Otra sesión ya canceló o cambió el turno | Se informa el conflicto y se vuelve a consultar el estado vigente. No se restaura una versión anterior por encima del cambio ajeno. |
+| Se perdió la respuesta | Se comprueba el resultado de la misma operación antes de intentar otra. No se promete que el turno quedó igual. |
+| El turno es ajeno, está en curso, completado o cancelado | No se modifica. La pertenencia se verifica antes de comunicar detalles del turno. |
+
+## Odontólogo — decisiones aprobadas, pendientes de implementación
+
+Referencia: revisión de producto del 2026-12-28, perfil odontólogo. Los permisos vigentes se describen en ROL-03, ROL-04 y TUR-04.
+
+| ID | Regla aprobada | Ejemplo verificable |
+| --- | --- | --- |
+| DEC-04 | Cada profesional edita solo su jornada semanal. Administración puede editar cualquiera. | Un profesional no puede cambiar el lunes de otro, aunque conozca su identificador. |
+| DEC-05 | Si una reducción habitual deja reservas fuera de la jornada, no se guarda hasta resolverlas. | Si hay un turno a las 16:00, adelantar el cierre a las 15:00 deja vigente el horario anterior. |
+| DEC-06 | Ante una ausencia, el titular puede cerrar su agenda a nuevas reservas y avisar a administración para que coordine las afectadas. No se divulga el motivo al paciente. | Con ocho turnos mañana, el bloqueo conserva los ocho, los señala para administración e impide nuevas reservas en ese período. No cancela ni reasigna. |
+| DEC-03 | El odontólogo titular registra el inicio y el fin de la atención. Administración solo corrige excepciones con motivo y autor registrados. | Una corrección administrativa sin justificación se rechaza sin alterar el estado. Se mantiene el máximo de una atención en curso por odontólogo. |
+| DEC-11 | El odontólogo consulta pacientes vinculados por turnos propios. Para una primera reserva puede buscar por un dato exacto con una respuesta mínima de identificación. | Un paciente sin vínculo no aparece en el listado. Identificarlo para reservar no concede acceso a su perfil completo ni a turnos ajenos. |
+
+## Administración y reglas compartidas — aprobadas, pendientes de implementación
+
+Referencia: revisión de producto del 2026-12-28, perfiles y casos cruzados. Estas decisiones cambian los permisos actuales de ROL-03 y ROL-04 y las transiciones de TUR-04.
+
+| ID | Decisión | Ejemplo o límite |
+| --- | --- | --- |
+| ADM-01 | A pedido del paciente, administración puede cancelar o reprogramar un turno programado antes del inicio, incluso en la última hora. Registrar autor y motivo. | Para las 10:00, a las 09:30 el paciente ya no puede hacerlo solo, pero administración sí. No puede imponer un destino ocupado ni aplicar esta excepción a las 10:00. |
+| ADM-02 | Ante una ausencia, administración solo puede reasignar a un profesional compatible y disponible después de registrar la aceptación del paciente. | Si el paciente no responde, la reserva original sigue pendiente de resolución. Si el destino se ocupa, no se pierde el turno original por ese intento. |
+| DEC-07a | Retirar el borrado administrativo habitual. Cancelar las altas erróneas con motivo y conservar el historial. | El reset de demo es una operación separada. Conservar el historial operativo no define un plazo de retención indefinido. |
+| DEC-06a | Solo administración confirma cierres generales por feriados o imprevistos. Antes de confirmar revisa qué reservas afecta. | El cierre impide nuevas reservas, pero las existentes quedan pendientes de coordinación, sin cancelaciones ni reasignaciones automáticas. |
+| DEC-03a | El titular puede iniciar una atención el día del turno en Buenos Aires, incluso antes de la hora prevista. El recorrido habitual para completarla es programado → en curso → completado. | No puede iniciar hoy la atención de mañana ni completar directamente desde programado. La regla de un solo turno en curso sigue vigente. |
+| ADM-03 | Administración puede registrar o rectificar un inicio o fin omitido sin reabrir turnos terminales. Registrar autor, motivo, estado anterior y nuevo. | Un turno completado o cancelado no vuelve a programado ni a en curso mediante una corrección. |
+| DEC-11a | El directorio del profesional incluye a quien tenga al menos un turno programado, en curso o completado con él. | Si solo hay cancelaciones no aparece. Si hay una cancelación y una atención completada con ese profesional, sí aparece. |
+| DEC-04a | Los profesionales nuevos comienzan sin disponibilidad. Los que ya existen conservan su jornada al migrar. | Un alta nueva no ofrece turnos hasta configurar franjas. Una migración no debe interpretar la jornada anterior como una agenda vacía. |
+
+## Demo — implementación local de E1
+
+Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complementa DEM-01 a DEM-03; no altera las protecciones de las cuentas compartidas.
+
+- **DEC-01 · Registro ficticio.** En demo, el registro público solo admite pacientes generados por el servidor. No acepta datos personales enviados por el visitante. Se mantienen las altas administrativas y el registro normal.
+- **DEC-01a · Acceso de prueba.** Iniciar sesión automáticamente. Mostrar una sola vez el correo y la contraseña ficticios con opción de copiarlos y continuar hacia la selección previa. Al cerrar sesión se puede volver a ingresar con esos datos hasta que el restablecimiento elimine la cuenta. No anunciar un reset periódico si está desactivado.
+- **DEM-04 · Motivo del turno.** En demo, permitir elegir un motivo ficticio o dejarlo vacío. No aceptar texto libre al crear o editar un turno, tampoco si el pedido llega directamente al backend. Al editar otro campo se puede conservar sin cambios un texto histórico ajeno al catálogo. Si se reemplaza, solo se admite un ejemplo o el motivo vacío. La restricción no se extiende al modo normal.
+
+## Recepción y llegada del paciente
+
+**Aprobado el 2026-12-28, pendiente de implementación.** Referencia: revisión de producto sobre recepción operativa. La matriz vigente todavía tiene tres roles. Recepción será el cuarto, no una cuenta administrativa compartida.
+
+| ID | Responsabilidad | Límite |
+| --- | --- | --- |
+| REC-01 | Cada recepcionista opera con su propia cuenta. Administración conserva las funciones de recepción. | Recepción no administra permisos, profesionales, jornadas, tratamientos ni cierres generales. |
+| REC-02 | Consulta la agenda del día, busca y registra pacientes y gestiona sus reservas a pedido: alta, reprogramación y cancelación. | No borra pacientes ni turnos, no fuerza horarios ocupados y no inicia, completa ni corrige atenciones. |
+| REC-03 | Coordina con los pacientes los cambios por ausencias. | Se mantiene la exigencia de aceptación del paciente para una reasignación (ADM-02). Coordinar no habilita por sí solo las excepciones administrativas. |
+| REC-04 | Recepción o administración marca «Llegó» en el turno. Se registra la hora de llegada y quién la registró. El odontólogo ve desde cuándo espera el paciente. | La llegada es informativa: no cambia el estado del turno, no inicia una atención ni es requisito para iniciarla. |
+
+**Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
+
+## Imágenes de perfil
+
+**Aprobado el 2026-12-28, pendiente de implementación.** Referencia: revisión de producto sobre identificación visual. La primera versión usa imágenes incluidas en el proyecto, sin carga de archivos personales. La imagen no acredita identidad ni concede permisos.
+
+| ID | Perfil | Comportamiento esperado |
+| --- | --- | --- |
+| IMG-01 | Paciente | Puede elegir una ilustración de la galería al registrarse o editar el perfil. Sin selección se muestran iniciales. La creación automática de una cuenta de demo no requiere elegir imagen. |
+| IMG-02 | Odontólogo | Cada profesional tiene un retrato individual visible en el directorio y al reservar. En demo se identifican los retratos como ficticios; fuera de demo se usan fotos autorizadas. |
+| IMG-03 | Recepción y administración | Cada función tiene una ilustración distinta, acompañada del nombre de la persona y su rol. Dos recepcionistas pueden compartir ilustración, no cuenta ni autoría de operaciones. |
+
+## Clínica de referencia — decisiones aprobadas, pendientes de implementación
+
+Referencia: revisión del [modelo de clínica](clinic-model.md) del 2026-12-28. Las cantidades del escenario no son límites del sistema.
+
+| ID | Regla | Ejemplo verificable |
+| --- | --- | --- |
+| CLI-01 | Una sede con cuatro consultorios y ocho odontólogos de ejemplo. Para nuevas agendas, apertura de lunes a viernes de 08:00 a 20:00 y sábados de 08:00 a 13:00, hora de Buenos Aires. | El sábado a las 12:30 caben 30 minutos, no 45. La apertura no amplía automáticamente jornadas existentes (DEC-04a). |
+| CLI-02 | Cada franja tiene un consultorio exclusivo durante todo el intervalo. El turno conserva el consultorio asignado al confirmar. | No pueden coincidir dos profesionales en el mismo espacio aunque no haya reservas. Se permite que una franja empiece cuando termina otra. |
+| CLI-03 | Un paciente nuevo solo puede reservar por su cuenta prestaciones habilitadas para reserva directa. | Publicar una prestación no concede permiso para reservarla si requiere autorización o gestión interna. |
+
+## Decisiones de producto pendientes
+
+Cada fila expresa una recomendación, no una capacidad actual. Resolverla antes de implementar la entrega correspondiente.
+
+| ID | Pregunta | Propuesta y ejemplo verificable |
+| --- | --- | --- |
+| REC-05 · Excepciones | ¿Puede recepción resolver pedidos dentro de la última hora o confirmar una reasignación aceptada? | Hasta definir la delegación, distinguir la coordinación de REC-03 de las facultades de administración en ADM-01 y ADM-02. |
+| DEC-02 · Grilla | ¿Qué inicios se aceptan? | Alinear consulta, alta y cambio a `:00` y `:30`. Conservar el turno histórico de las 10:15 sin redondearlo y mantener las colisiones de TUR-03. |
+| DEC-07b · Retención | ¿Cuánto tiempo se conserva el historial fuera de demo? | Definir una política independiente del permiso de cancelar. |
+| DEC-08a · Límites | ¿Con qué anticipación se puede consultar sin sesión? | Evaluar un horizonte de 60 días y límites de frecuencia. |
+| DEC-09 · Tratamientos | ¿Quién los ofrece y cuánto duran? | Administración asigna tratamientos compatibles con la especialidad. Separar inicios cada 15 minutos de duraciones de 30, 45, 60 o 90 minutos. Una reserva de 45 minutos debe comenzar a más tardar a las 11:15 si la jornada termina a las 12. Cambiar el catálogo no altera reservas confirmadas. |
+| DEC-10 · Avisos | ¿Cuándo y por qué canal se informa? | Simular confirmación, cambio, cancelación y recordatorio 24 horas antes. No duplicar avisos ni recordar el horario anterior. Una falla de entrega no invalida el turno. Sin información clínica ni envíos reales en demo o pruebas. |
+| DEC-11b · Búsqueda | ¿Con qué dato se identifica a un paciente nuevo para el profesional? | Definir el identificador exacto y los campos mínimos de respuesta. |
+
+## Cómo verificar y mantener estas reglas
+
+| Tema | Evidencia para contrastar |
+| --- | --- |
+| Roles y propiedad | `AppointmentController`, `PatientController`, `DentistController`, `SpecialtyController` y [permisos del producto](product.md#3-roles-y-matriz-de-permisos). |
+| Horarios, estados y concurrencia | `ClinicClock`, `AppointmentScheduleValidator`, `AppointmentScheduleGuard`, `AppointmentServiceImpl`, `AppointmentStatus` y `MySqlAppointmentConcurrencyTest`. |
+| Cancelación y respuestas inciertas | `AppointmentPatientCancelControllerTest`, `AppointmentCancelOwnServiceTest`, [pantalla de reserva](../frontend/src/routes/appointments/add/+page.svelte) y [errores API](api-errors.md). |
+| Demo y registro | `DemoModePolicy`, `DemoResetService`, `DemoResetScheduler`, `RegisterRequest`, [formulario](../frontend/src/routes/users/register/+page.svelte) y [acción de registro](../frontend/src/routes/users/register/+page.server.js). |
+
+Al cambiar una política, conservá su identificador, registrá qué se decidió y vinculá el ejemplo con una prueba del comportamiento observable. Actualizá el estado a vigente recién después de verificar la implementación. Si el código contradice una decisión aprobada, registrá la diferencia en lugar de redefinir la regla en silencio.

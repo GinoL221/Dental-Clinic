@@ -1,6 +1,7 @@
 package com.dh.dentalClinicMVC.service.impl;
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
+import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
@@ -47,6 +48,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
   private final AppointmentScheduleValidator scheduleValidator;
   private final AppointmentScheduleGuard scheduleGuard;
   private final ClinicClock clinicClock;
+  private final DemoModePolicy demoModePolicy;
 
   public AppointmentServiceImpl(
       IAppointmentRepository appointmentRepository,
@@ -55,7 +57,8 @@ public class AppointmentServiceImpl implements IAppointmentService {
       AppointmentSearchQuery query,
       AppointmentScheduleValidator scheduleValidator,
       AppointmentScheduleGuard scheduleGuard,
-      ClinicClock clinicClock) {
+      ClinicClock clinicClock,
+      DemoModePolicy demoModePolicy) {
     this.appointmentRepository = appointmentRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
@@ -63,12 +66,15 @@ public class AppointmentServiceImpl implements IAppointmentService {
     this.scheduleValidator = scheduleValidator;
     this.scheduleGuard = scheduleGuard;
     this.clinicClock = clinicClock;
+    this.demoModePolicy = demoModePolicy;
   }
 
   @Override
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AppointmentDTO save(AppointmentDTO appointmentDTO) {
+    demoModePolicy.requireAllowedAppointmentReason(appointmentDTO.getDescription(), null);
+
     Patient patient =
         patientRepository
             .findById(appointmentDTO.getPatientId())
@@ -136,6 +142,9 @@ public class AppointmentServiceImpl implements IAppointmentService {
         scheduleGuard
             .lockAppointment(appointmentDTO.getId())
             .orElseThrow(() -> new ResourceNotFoundException("El ID no puede ser nulo"));
+
+    demoModePolicy.requireAllowedAppointmentReason(
+        appointmentDTO.getDescription(), existing.getDescription());
 
     Patient patient =
         patientRepository

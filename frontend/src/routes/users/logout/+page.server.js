@@ -8,7 +8,7 @@ export function load() {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-  default: async ({ cookies, locals }) => {
+  default: async ({ cookies, locals, url }) => {
     const token = locals.authToken || cookies.get("authToken");
     if (token) {
       try {
@@ -20,9 +20,11 @@ export const actions = {
         // Always clear browser cookies even if token already expired or backend is unreachable.
       }
     }
-    cookies.delete("authToken", { path: "/" });
-    cookies.delete("userRole", { path: "/" });
-    cookies.delete("userEmail", { path: "/" });
+    // Match login: WebKit ignores Secure deletion cookies on HTTP loopback.
+    const options = { path: "/", secure: url.protocol === "https:" };
+    cookies.delete("authToken", options);
+    cookies.delete("userRole", options);
+    cookies.delete("userEmail", options);
     throw redirect(303, "/");
   },
 };

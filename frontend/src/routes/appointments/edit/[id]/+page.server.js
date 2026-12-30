@@ -1,3 +1,4 @@
+import { restoreLegacyReason } from "./legacyReason.js";
 import { error, redirect } from "@sveltejs/kit";
 import {
   apiFetch,
@@ -8,6 +9,7 @@ import {
   handleLoaderError,
   resolveMutationError,
 } from "../../../../lib/serverErrors.js";
+import { getDemoConfig } from "../../../../lib/server/demoConfig.js";
 import { requireSession } from "../../../../lib/sessionGuard.js";
 import {
   usefulErrorMessage,
@@ -110,6 +112,21 @@ export const actions = {
             },
           };
         }
+      }
+
+      // Forms send CRLF line endings. A demo reason must match the stored text
+      // exactly to count as unchanged, so send the stored value back.
+      if (
+        /[\r\n]/.test(description) &&
+        (await getDemoConfig(locals))?.demoMode
+      ) {
+        const stored = (
+          current ??
+          (await apiFetch(`/api/appointments/${appointmentId}`, {
+            headers: getAuthHeaders(token),
+          }))
+        )?.description;
+        appointmentData.description = restoreLegacyReason(description, stored);
       }
 
       await apiFetch(`/api/appointments/${appointmentId}`, {

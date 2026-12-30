@@ -1,6 +1,8 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch } from "../../../lib/api.js";
 import { getBffAuthHeaders } from "../../../lib/bffHeaders.js";
+import { getDemoConfig } from "../../../lib/server/demoConfig.js";
+import { registerDemoPatient } from "../../../lib/server/demoRegistration.js";
 import { resolveMutationError } from "../../../lib/serverErrors.js";
 import { sanitizeRedirectTarget } from "../../../lib/validation/redirectTo.js";
 
@@ -14,12 +16,30 @@ export async function load({ locals }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-  default: async ({ request, url, getClientAddress }) => {
+  default: async (event) => {
+    const { request, url, getClientAddress, locals } = event;
     const data = await request.formData();
     const rawRedirect = String(
       data.get("redirectTo") || url?.searchParams?.get("redirectTo") || "",
     );
     const safeRedirect = sanitizeRedirectTarget(rawRedirect);
+    const demo = await getDemoConfig(locals);
+
+    // The mode decides, not the submitted fields: in demo mode they are ignored.
+    if (demo?.demoMode) {
+      return registerDemoPatient({ event, redirectTo: safeRedirect });
+    }
+    if (demo && data.get("demo")) {
+      return {
+        success: false,
+        errors: {
+          general: {
+            msg: "El modo demo ya no está disponible. Recargá la página.",
+          },
+        },
+      };
+    }
+
     const firstName = data.get("firstName");
     const lastName = data.get("lastName");
     const email = data.get("email");
@@ -44,6 +64,18 @@ export const actions = {
       location: location || "",
       province: province || "",
     };
+
+    if (!demo) {
+      return {
+        success: false,
+        errors: {
+          general: {
+            msg: "No pudimos comprobar la configuración del sitio y no enviamos tus datos. Intentá nuevamente en unos segundos.",
+          },
+        },
+        oldData,
+      };
+    }
 
     if (confirmPassword !== password) {
       return {

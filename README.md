@@ -70,7 +70,9 @@ El CORS del backend (`CorsConfig.java`) es configurable vía la variable de ento
 
 | Método | Endpoint                    | Descripción                                                                                               |
 | ------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/auth/register`        | Registrar paciente (solo rol `PATIENT`)                                                                   |
+| POST   | `/api/auth/register`        | Registrar paciente en modo normal (solo rol `PATIENT`)                                                      |
+| GET    | `/api/auth/demo-config`     | Consultar modo de demostración, reset efectivo y opciones de motivo                                         |
+| POST   | `/api/auth/register/demo`   | Crear un paciente ficticio en demo, sin cuerpo ni parámetros; devuelve sesión y credenciales una sola vez |
 | POST   | `/api/auth/login`           | Login — devuelve `{ token, role, ... }` en JSON; el servidor SvelteKit guarda el JWT en cookie `httpOnly` |
 | GET    | `/api/auth/me`              | Devuelve el perfil de la sesión autenticada (`SessionProfileResponse`)                                    |
 | POST   | `/api/auth/change-password` | Cambia la contraseña del usuario autenticado e incrementa `tokenVersion`                                  |
@@ -135,7 +137,7 @@ Para detalles de payloads y respuestas, ver Swagger UI en dev (`/api/swagger-ui/
 ## Seguridad
 
 - En los endpoints cubiertos de pacientes, dentistas (incluyendo búsqueda por ID y por matrícula) y citas, el backend aplica controles de rol y pertenencia basados en el principal autenticado (no en campos del body); esta cobertura no implica que todos los posibles casos de IDOR o escalación de privilegios estén cerrados.
-- `AuthRateLimitFilter` aplica rate limiting por IP (o por IP de cliente autenticada vía `X-BFF-Auth`/`X-Client-IP`) sobre rutas normalizadas de `/auth/login`, `/auth/register`, `/auth/change-password` y `/auth/check-email`.
+- `AuthRateLimitFilter` aplica rate limiting por IP (o por IP de cliente autenticada vía `X-BFF-Auth`/`X-Client-IP`) sobre rutas normalizadas de `/auth/login`, `/auth/register`, `/auth/register/demo`, `/auth/change-password` y `/auth/check-email`.
 - Renderizado seguro en Svelte (escape por defecto sin `{@html}` sobre datos de usuario) y cabeceras de seguridad HTTP aplicadas desde `hooks.server.js` (incluyendo CSP, `X-Frame-Options` y `X-Content-Type-Options`).
 - JWT fuera de `localStorage` — viaja en cookie `httpOnly` emitida por el servidor SvelteKit tras `POST /api/auth/login`, nunca serializado en `event.locals.user`/PageData, y solo reenviado server-side vía `event.locals.authToken` tras `GET /api/auth/me` en `hooks.server.js` (que además impone el flujo `mustChangePassword` y sanitiza `redirectTo`).
 - El `DataInitializer` solo está disponible en el perfil local `dev`; no se ejecuta con `prod`. En producción (`SPRING_PROFILES_ACTIVE=prod`), la carga inicial de datos de demostración es opt-in mediante `DemoModeInitializer` cuando `APP_DEMO_ENABLED=true` (deshabilitada por defecto, con las cuentas demo protegidas por `DemoModePolicy` y reset diario opt-in mediante `DemoResetService`/`DemoResetScheduler` cuando `APP_DEMO_RESET_ENABLED=true`); la provisión de cuentas administrativas reales está fuera de este flujo.

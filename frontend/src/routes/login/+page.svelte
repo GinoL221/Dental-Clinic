@@ -129,7 +129,7 @@
         ¿Olvidaste tu contraseña? Contactá a la administración de la clínica.
       </p>
 
-      {#if data?.demoMode}
+      {#if data?.demo?.demoMode}
         <details class="auth-demo-details mt-3">
           <summary>Ver cuentas de demo</summary>
           <ul class="auth-demo-list">

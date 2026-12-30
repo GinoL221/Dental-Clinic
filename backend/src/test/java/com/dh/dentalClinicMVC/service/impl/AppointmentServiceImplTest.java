@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
+import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
@@ -52,7 +53,8 @@ class AppointmentServiceImplTest {
             query,
             scheduleValidator,
             scheduleGuard,
-            clinicClock);
+            clinicClock,
+            DemoModePolicy.disabled());
   }
 
   private static Appointment buildAppointment(Long id, Long patientId, Long dentistId) {

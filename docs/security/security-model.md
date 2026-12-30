@@ -1,0 +1,51 @@
+# Modelo de seguridad de Dental Clinic
+
+[Arquitectura](../architecture/overview.md) · [Matriz vigente](../product.md#3-roles-y-matriz-de-permisos) · [Decisiones de negocio](../business-rules.md)
+
+**Alcance:** revisión estática de `76785b4`. No certifica la configuración del VPS ni habilita el uso de datos clínicos reales. La demo es compartida: una cuenta de prueba no identifica de forma inequívoca a un visitante.
+
+## Fronteras de confianza actuales
+
+1. **Navegador → BFF.** El JWT viaja en una cookie `httpOnly`. [hooks.server.js](../../frontend/src/hooks.server.js) resuelve la sesión con el backend y usa `locals.user`. Las cookies auxiliares y los campos del formulario no prueban identidad. El retorno tras login debe pasar por [redirectTo](../../frontend/src/lib/validation/redirectTo.js).
+2. **BFF → API.** Spring autentica el token del encabezado, no la cookie del navegador. [JwtService](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/JwtService.java) comprueba identidad, vencimiento y versión del token. [ApplicationConfig](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/ApplicationConfig.java) configura BCrypt. El cambio de contraseña temporal es obligatorio.
+3. **API → recurso.** [SecurityConfiguration](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/SecurityConfiguration.java) define reglas HTTP y habilita seguridad de métodos. El rol habilita una operación general; la relación con el recurso determina su alcance. Por ejemplo, el paciente no elige la identidad para la que reserva.
+4. **Errores.** Una sesión inválida y una interrupción del backend son distintas. Ante indisponibilidad transitoria se conservan las cookies válidas y las operaciones protegidas fallan de forma recuperable. Los loaders protegidos usan [requireSession](../../frontend/src/lib/sessionGuard.js). Ver [ErrorResponse](../api-errors.md).
+
+La API es stateless y tiene desactivado CSRF en Spring. Esa decisión depende de no autenticar la API con credenciales adjuntadas automáticamente por el navegador. No constituye una garantía para las acciones del BFF: verificar por separado el control de origen y los atributos de cookies en el entorno correspondiente.
+
+## Acceso actual y cambios aprobados
+
+| Actor | Hoy | Cambio aprobado, no implementado |
+| --- | --- | --- |
+| Visitante | Registro e ingreso; sin consulta anónima de horarios. | Selección pública sin reserva ni datos de terceros (DEC-08). |
+| Paciente | Listado y cancelación propios; sin edición general. | Detalle y reprogramación propios con plazo (TUR-07 a TUR-10). |
+| Odontólogo | Agenda propia y directorio general de pacientes. | Directorio vinculado y búsqueda mínima (DEC-11). |
+| Administración | Gestión general, incluido cambio de estado y borrado de turnos. | Correcciones justificadas y conservación del historial (ADM-03, DEC-07a). |
+| Recepción | No existe como rol. | Cuenta individual y llegada informativa (REC-01 a REC-04). REC-05 no concede excepciones. |
+
+Agregar recepción exige revisar tanto [Role](../../backend/src/main/java/com/dh/dentalClinicMVC/entity/Role.java) como la validación de tipo en [User](../../backend/src/main/java/com/dh/dentalClinicMVC/entity/User.java), la restricción de V4, DTOs, rutas y consumidores del BFF. No modificar V4 ya aplicada. Probar accesos permitidos y denegados sin ampliar permisos de otros roles.
+
+## Criterios de exposición para nuevas funciones
+
+| Información | Límite recomendado |
+| --- | --- |
+| Oferta pública | Solo identidad profesional publicable, especialidades y horarios libres. No exponer reservas ocupadas ni motivos de ausencia. |
+| Operación y datos personales | Devolver los campos necesarios para cada acción. No convertir una búsqueda de recepción en acceso irrestricto al perfil. |
+| Documentación clínica | Fuera del alcance actual. Un rol operativo o administrativo no autoriza por sí solo su lectura. |
+| Secretos y credenciales | Mantenerlos fuera del repositorio, URLs, logs y errores. No devolver hashes ni registrar tokens. |
+| Auditoría futura | Distinguir autor, acción, recurso y resultado del contenido privado. No copiar el cuerpo completo de la solicitud. |
+
+## Demo: controles vigentes y aceptación de E1
+
+[DemoModePolicy](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoModePolicy.java) protege las cuentas compartidas frente al borrado y cambio de contraseña. El cierre de una sesión compartida no revoca las demás. El [reset](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) requiere el perfil aplicable y habilitar tanto demo como reset. También elimina las cuentas creadas durante la demostración. En E1 el [layout](../../frontend/src/routes/+layout.server.js) consulta `GET /api/auth/demo-config`. Solo anuncia el reset con el programador activo y cron habilitado. Eso no garantiza el éxito de una ejecución. Si la configuración no responde, el registro público se detiene sin enviar datos al backend.
+
+El alta ficticia devuelve credenciales una sola vez con `Cache-Control: no-store`. El BFF guarda el JWT en una cookie httpOnly y no lo devuelve en los datos de la página. Si se pierde la respuesta, no hay recuperación de contraseña. Sin reset, las cuentas se acumulan. El aviso no impide introducir datos reales al editar perfiles.
+
+Controles de regresión:
+
+- Que el backend determine el modo efectivo y que la interfaz no prometa atención médica ni un reset que no pueda confirmar.
+- Que la generación ficticia solo esté habilitada en demo, produzca pacientes y no acepte elevar privilegios. Conservar límites de solicitudes, unicidad y atomicidad.
+- Que la API controle el motivo en alta y edición, incluso sin interfaz. Un rechazo no debe modificar la reserva.
+- Que el registro normal conserve sus requisitos, que se mantengan las protecciones de las cuentas compartidas y que la respuesta no exponga datos de otros usuarios.
+
+Las pruebas locales no certifican la configuración desplegada ni sustituyen una auditoría de seguridad.

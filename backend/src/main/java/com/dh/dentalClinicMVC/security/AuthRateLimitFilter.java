@@ -29,8 +29,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Fixed-window per-client-IP and per-endpoint rate limiter for authentication endpoints ({@code
- * POST /auth/login}, {@code POST /auth/register}, {@code POST /auth/change-password}, and {@code
- * GET/HEAD /auth/check-email}) backed by Caffeine.
+ * POST /auth/login}, {@code POST /auth/register}, {@code POST /auth/register/demo}, {@code POST
+ * /auth/change-password}, and {@code GET/HEAD /auth/check-email}) backed by Caffeine.
  *
  * <p>Buckets are keyed by {@code clientKey + ":" + bucketScope}, where {@code POST /auth/login} and
  * {@code POST /auth/register} share the {@code "auth"} scope, {@code POST /auth/change-password}
@@ -48,7 +48,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
   private static final Logger log = LoggerFactory.getLogger(AuthRateLimitFilter.class);
   private static final String CHANGE_PASSWORD_PATH = "/auth/change-password";
   private static final Set<String> PROTECTED_POST_PATHS =
-      Set.of("/auth/login", "/auth/register", CHANGE_PASSWORD_PATH);
+      Set.of("/auth/login", "/auth/register", "/auth/register/demo", CHANGE_PASSWORD_PATH);
   private static final String PROTECTED_GET_PATH = "/auth/check-email";
   private static final String BFF_AUTH_HEADER = "X-BFF-Auth";
   private static final String BFF_CLIENT_IP_HEADER = "X-Client-IP";
