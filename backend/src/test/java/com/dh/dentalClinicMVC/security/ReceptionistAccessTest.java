@@ -52,6 +52,8 @@ class ReceptionistAccessTest {
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
           + "\"registrationNumber\":123}";
   private static final String SPECIALTY = "{\"name\":\"Ortodoncia\"}";
+  private static final String RECEPTIONIST =
+      "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\"}";
 
   /** Endpoints open to any authenticated user or to anonymous visitors. */
   private static final Set<String> OPEN_ENDPOINTS =
@@ -108,6 +110,8 @@ class ReceptionistAccessTest {
         endpoint("DELETE", "/specialties/dentists/{dentistId}/specialties/{specialtyId}", null),
         endpoint("GET", "/specialties/dentists/{dentistId}/specialties", null),
         endpoint("GET", "/dashboard/snapshot", null),
+        endpoint("GET", "/receptionists", null),
+        endpoint("POST", "/receptionists", RECEPTIONIST),
         endpoint("GET", "/auth/check-email?email=ana@test.com", null),
         endpoint("HEAD", "/auth/check-email?email=ana@test.com", null),
         // No controller lives under /admin; the URL rule itself must deny.
