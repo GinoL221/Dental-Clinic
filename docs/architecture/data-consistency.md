@@ -32,7 +32,7 @@ La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page
 
 ## Migraciones y recuperación
 
-Preservar las [migraciones existentes](../../backend/src/main/resources/db/migration). Probar en MySQL 8.4 descartable tanto instalación limpia como actualización desde V5 con reservas históricas. Un esquema generado por Hibernate no demuestra que Flyway pueda actualizar datos existentes. Revertir código no revierte por sí solo una migración.
+Preservar las [migraciones existentes](../../backend/src/main/resources/db/migration). Probar en MySQL 8.4 descartable tanto instalación limpia como actualización desde V5 con reservas históricas. Un esquema generado por Hibernate no demuestra que Flyway pueda actualizar datos existentes. Revertir código no revierte por sí solo una migración. V6 amplía el ENUM y el CHECK para `RECEPTIONIST`; el código anterior no debe recibir esas filas. Antes de volver atrás, planificar respaldo y tratamiento explícito de esas cuentas, y validar la compatibilidad del esquema y los datos. MySQL ejecuta este DDL sin transacción: un fallo puede dejar pasos parciales; inspeccionar las constraints y completar o deshacer los pasos antes de `flyway repair`, nunca tratar repair como rollback.
 
 El [reset de demo](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) borra una lista explícita de tablas y vuelve a sembrar datos dentro de una transacción. Por cada tabla nueva, revisar claves foráneas, orden de limpieza, semilla y fixtures. Verificar recuperación ante fallo y comportamiento frente a reservas simultáneas; no asumir que evitar dos resets simultáneos excluye otras escrituras.
 

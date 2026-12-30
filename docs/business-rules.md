@@ -148,7 +148,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 ## Recepción y llegada del paciente
 
-**Aprobado el 2026-12-28, pendiente de implementación.** Referencia: revisión de producto sobre recepción operativa. La matriz vigente todavía tiene tres roles. Recepción será el cuarto, no una cuenta administrativa compartida.
+**Etapa 1 implementada localmente:** `RECEPTIONIST` tiene cuenta individual, inicio restringido y credenciales administradas por `ADMIN` (REC-01). El acceso a pacientes y reservas (etapa 2) y las llegadas y cuenta demo (etapa 3) siguen pendientes; no hay despliegue confirmado. Las demás reglas de esta tabla expresan decisiones futuras, no permisos vigentes.
 
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |

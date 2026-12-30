@@ -100,7 +100,7 @@ Las escrituras simultáneas se serializan con bloqueos de fila, porque la constr
 
 ### Conflictos de sesión concurrentes
 
-`POST /api/auth/logout` y `POST /api/auth/change-password` responden **409** (`Recurso en uso`) si la versión de la sesión autenticada fue modificada antes de completar la escritura. No se aplica la operación vencida; el usuario debe iniciar sesión nuevamente. Una sesión ya revocada al llegar a la API responde **401**. Las excepciones de cuentas demo compartidas se mantienen.
+`POST /api/auth/logout` y `POST /api/auth/change-password` responden **409** (`Recurso en uso`) si la versión de la sesión autenticada fue modificada antes de completar la escritura. No se aplica la operación vencida; el usuario debe iniciar sesión nuevamente. Una sesión ya revocada al llegar a la API responde **401**. Si el reset ocurre después de autenticar pero antes de que el servicio lea la cuenta, el cambio de contraseña también puede responder **400** por contraseña actual incorrecta, antes de comprobar la versión. El **409** corresponde al conflicto detectado después de esa validación; ninguna operación vencida debe sobrescribir el reset. Las excepciones de cuentas demo compartidas se mantienen.
 
 ### Caso especial: cambio de contraseña en la auto-actualización
 
