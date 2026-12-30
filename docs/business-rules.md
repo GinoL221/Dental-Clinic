@@ -156,6 +156,8 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 | REC-02 | Consulta la agenda del día, busca y registra pacientes y gestiona sus reservas a pedido: alta, reprogramación y cancelación. | No borra pacientes ni turnos, no fuerza horarios ocupados y no inicia, completa ni corrige atenciones. |
 | REC-03 | Coordina con los pacientes los cambios por ausencias. | Se mantiene la exigencia de aceptación del paciente para una reasignación (ADM-02). Coordinar no habilita por sí solo las excepciones administrativas. |
 | REC-04 | Recepción o administración marca «Llegó» en el turno. Se registra la hora de llegada y quién la registró. El odontólogo ve desde cuándo espera el paciente. | La llegada es informativa: no cambia el estado del turno, no inicia una atención ni es requisito para iniciarla. |
+| REC-05 | Dentro de la última hora, solo administración cambia o cancela el turno. También confirma las reasignaciones aceptadas por el paciente. | Si un paciente llama a las 09:20 por su turno de las 10:00, recepción lo deriva. Aprobado el 2026-12-30. |
+| REC-06 | Recepción o administración puede deshacer una llegada mientras el turno siga programado. | Se conserva quién la marcó y quién la quitó. La llegada se marca solo en turnos programados del día y el paciente no la ve. Aprobado el 2026-12-30. |
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
 
@@ -185,7 +187,6 @@ Cada fila expresa una recomendación, no una capacidad actual. Resolverla antes 
 
 | ID | Pregunta | Propuesta y ejemplo verificable |
 | --- | --- | --- |
-| REC-05 · Excepciones | ¿Puede recepción resolver pedidos dentro de la última hora o confirmar una reasignación aceptada? | Hasta definir la delegación, distinguir la coordinación de REC-03 de las facultades de administración en ADM-01 y ADM-02. |
 | DEC-07b · Retención | ¿Cuánto tiempo se conserva el historial fuera de demo? | Definir una política independiente del permiso de cancelar. |
 | DEC-08a · Límites | ¿Con qué anticipación se puede consultar sin sesión? | Evaluar un horizonte de 60 días y límites de frecuencia. |
 | DEC-09 · Tratamientos | ¿Quién los ofrece y cuánto duran? | Administración asigna tratamientos compatibles con la especialidad. Separar inicios cada 15 minutos de duraciones de 30, 45, 60 o 90 minutos. Una reserva de 45 minutos debe comenzar a más tardar a las 11:15 si la jornada termina a las 12. Aprobar inicios cada 15 minutos reemplazaría la grilla de DEC-02. Cambiar el catálogo no altera reservas confirmadas. |
