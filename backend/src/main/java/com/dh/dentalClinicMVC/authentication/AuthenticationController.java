@@ -1,5 +1,6 @@
 package com.dh.dentalClinicMVC.authentication;
 
+import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.exception.ErrorResponse;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -145,8 +146,7 @@ public class AuthenticationController {
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> changePassword(
       @Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
-    String username = resolveAuthenticatedUsername(authentication);
-    authenticationService.changePassword(username, request);
+    authenticationService.changePassword(resolveAuthenticatedUser(authentication), request);
     return ResponseEntity.noContent().build();
   }
 
@@ -154,25 +154,17 @@ public class AuthenticationController {
   @PostMapping("/logout")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> logout(Authentication authentication) {
-    String username = resolveAuthenticatedUsername(authentication);
-    authenticationService.logout(username);
+    authenticationService.logout(resolveAuthenticatedUser(authentication));
     return ResponseEntity.noContent().build();
   }
 
-  private String resolveAuthenticatedUsername(Authentication authentication) {
-    String username =
-        authentication != null
-            ? authentication.getName()
-            : (org.springframework.security.core.context.SecurityContextHolder.getContext()
-                        .getAuthentication()
-                    != null
-                ? org.springframework.security.core.context.SecurityContextHolder.getContext()
-                    .getAuthentication()
-                    .getName()
-                : null);
-    if (username == null) {
+  private User resolveAuthenticatedUser(Authentication authentication) {
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || !(authentication.getPrincipal() instanceof User user)
+        || user.getId() == null) {
       throw new com.dh.dentalClinicMVC.exception.StalePrincipalException();
     }
-    return username;
+    return user;
   }
 }

@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -267,6 +269,7 @@ class AuthenticationControllerTest {
     mockMvc
         .perform(
             post("/auth/change-password")
+                .principal(authenticatePatient(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
         .andExpect(status().isNoContent());
@@ -299,6 +302,7 @@ class AuthenticationControllerTest {
     mockMvc
         .perform(
             post("/auth/change-password")
+                .principal(authenticatePatient(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
         .andExpect(status().isBadRequest());
@@ -319,6 +323,7 @@ class AuthenticationControllerTest {
     mockMvc
         .perform(
             post("/auth/change-password")
+                .principal(authenticatePatient(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
         .andExpect(status().isBadRequest());
@@ -381,6 +386,11 @@ class AuthenticationControllerTest {
                         Map.of("email", email, "password", longPassword))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.token").isNotEmpty());
+  }
+
+  private Authentication authenticatePatient(String email) {
+    var user = userRepository.findByEmail(email).orElseThrow();
+    return UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
   }
 
   private void registerPatient(

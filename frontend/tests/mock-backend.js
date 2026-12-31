@@ -256,6 +256,22 @@ function resetTestState() {
 
 resetTestState();
 
+/** @type {Array<Record<string, any>>} */
+let receptionistsState = [];
+// Starts with the temporary password pending, like a new account.
+let receptionMustChangePassword = true;
+
+function receptionUser() {
+  return {
+    id: 20,
+    firstName: "Rocío",
+    lastName: "Sosa",
+    email: "reception@dentalclinic.com",
+    role: "RECEPTIONIST",
+    mustChangePassword: receptionMustChangePassword,
+  };
+}
+
 /** @param {string | undefined} authHeader */
 function resolveUserByAuthHeader(authHeader) {
   if (authHeader === "Bearer mock-admin-token") {
@@ -275,6 +291,9 @@ function resolveUserByAuthHeader(authHeader) {
       email: dentist2State.email,
       role: "DENTIST",
     };
+  }
+  if (authHeader === "Bearer mock-reception-token") {
+    return receptionUser();
   }
   if (authHeader === "Bearer mock-temp-token") {
     const tempPatient = patientsState[3];
@@ -331,6 +350,18 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    // Kept out of /api/__test/reset so parallel specs cannot undo it.
+    if (
+      req.method === "POST" &&
+      url.pathname === "/api/__test/reset-reception"
+    ) {
+      receptionistsState = [];
+      receptionMustChangePassword = true;
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/__test/last-requests") {
       res.writeHead(200);
       res.end(JSON.stringify({ lastDentistUpdate, lastAppointmentUpdate }));
@@ -340,7 +371,15 @@ const server = http.createServer((req, res) => {
     if (req.method === "POST" && url.pathname === "/api/auth/login") {
       try {
         const payload = JSON.parse(body);
-        if (
+        if (payload.email === "reception@dentalclinic.com") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              token: "mock-reception-token",
+              ...receptionUser(),
+            }),
+          );
+        } else if (
           payload.email === "admin@dentalclinic.com" &&
           payload.password === "Admin123!"
         ) {
@@ -434,6 +473,9 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ message: "Token inválido" }));
         return;
       }
+      if (user.role === "RECEPTIONIST") {
+        receptionMustChangePassword = false;
+      }
       if (user.id === 3) {
         tempMustChangePassword = false;
         try {
@@ -479,6 +521,56 @@ const server = http.createServer((req, res) => {
     if (!user && url.pathname.startsWith("/api/")) {
       res.writeHead(401);
       res.end(JSON.stringify({ message: "Token inválido" }));
+      return;
+    }
+
+    const resetMatch = url.pathname.match(
+      /^\/api\/receptionists\/(\d+)\/temporary-password$/,
+    );
+    if (resetMatch && req.method === "POST") {
+      const account = receptionistsState.find(
+        (item) => item.id === Number(resetMatch[1]),
+      );
+      if (user?.role !== "ADMIN" || !account) {
+        res.writeHead(user?.role === "ADMIN" ? 404 : 403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      res.writeHead(200);
+      res.end(
+        JSON.stringify({ ...account, temporaryPassword: "ResetPass!67890" }),
+      );
+      return;
+    }
+
+    if (url.pathname === "/api/receptionists") {
+      if (user?.role !== "ADMIN") {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      if (req.method === "GET") {
+        res.writeHead(200);
+        res.end(JSON.stringify(receptionistsState));
+        return;
+      }
+      const payload = JSON.parse(body || "{}");
+      if (receptionistsState.some((item) => item.email === payload.email)) {
+        res.writeHead(409);
+        res.end(JSON.stringify({ message: "El email ya está registrado" }));
+        return;
+      }
+      const created = {
+        id: 30 + receptionistsState.length,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        email: payload.email,
+      };
+      receptionistsState.push(created);
+      res.writeHead(201);
+      res.end(
+        JSON.stringify({ ...created, temporaryPassword: "TempPass!12345" }),
+      );
       return;
     }
 

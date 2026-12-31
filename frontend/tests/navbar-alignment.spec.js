@@ -83,6 +83,9 @@ test.describe("Alineación del encabezado con el contenido principal", () => {
           rightDiff: Math.abs(navRect.right - wrapRect.right),
           maxTopDiff,
           maxLinkHeight,
+          linkCount: navLinks.length,
+          contentOverflow:
+            (navInner?.scrollWidth ?? 0) > (navInner?.clientWidth ?? 0),
           overflow:
             document.documentElement.scrollWidth > window.innerWidth + 1,
         };
@@ -90,6 +93,9 @@ test.describe("Alineación del encabezado con el contenido principal", () => {
 
       expect(check).not.toBeNull();
       expect(check?.overflow).toBe(false);
+      // Six links plus the user menu.
+      expect(check?.linkCount).toBe(7);
+      expect(check?.contentOverflow).toBe(false);
       expect(check?.leftDiff).toBeLessThanOrEqual(2);
       expect(check?.rightDiff).toBeLessThanOrEqual(2);
       expect(check?.maxTopDiff).toBeLessThanOrEqual(4);

@@ -81,11 +81,13 @@ class DemoModeSeedAndProtectionTest {
   }
 
   @Test
-  @WithMockAppUser(username = "admin@dentalclinic.com", role = Role.ADMIN)
   void demoModeBlocksPasswordChangeForProtectedDemoAdmin() throws Exception {
+    var admin = userRepository.findByEmail("admin@dentalclinic.com").orElseThrow();
+    String token = jwtService.generateToken(admin);
     mockMvc
         .perform(
             post("/auth/change-password")
+                .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"admin123\",\"newPassword\":\"NewPass123!\"}"))
         .andExpect(status().isConflict())
@@ -111,7 +113,6 @@ class DemoModeSeedAndProtectionTest {
   }
 
   @Test
-  @WithMockAppUser(username = "non-demo-patient@example.com", role = Role.PATIENT)
   void demoModeAllowsPasswordChangeForNonDemoUsers() throws Exception {
     Patient nonDemo = new Patient();
     nonDemo.setFirstName("Visitor");
@@ -122,10 +123,12 @@ class DemoModeSeedAndProtectionTest {
     nonDemo.setCardIdentity(99887766);
     nonDemo.setAdmissionDate(LocalDate.now());
     patientRepository.save(nonDemo);
+    String token = jwtService.generateToken(nonDemo);
 
     mockMvc
         .perform(
             post("/auth/change-password")
+                .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"secret123\",\"newPassword\":\"Updated123!\"}"))
         .andExpect(status().isNoContent());

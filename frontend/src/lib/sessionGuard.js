@@ -4,6 +4,21 @@ import { buildLoginRedirectUrl } from "./validation/redirectTo.js";
 export const BACKEND_UNAVAILABLE_MESSAGE =
   "El servicio no está disponible temporalmente. Tu sesión se conserva; intentá nuevamente en unos segundos.";
 
+const CLINIC_ROLES = ["ADMIN", "DENTIST", "PATIENT"];
+
+/**
+ * Closes the clinical pages (appointments, patients, dentists, dashboard) to any
+ * other role before the backend is called. Deny by default: these pages treat
+ * "not a patient nor a dentist" as administration.
+ *
+ * @param {{ role?: string }} user
+ */
+export function requireClinicRole(user) {
+  if (!CLINIC_ROLES.includes(user.role ?? "")) {
+    throw error(403, "No tenés permisos para acceder a este contenido.");
+  }
+}
+
 /**
  * Enforces an authenticated session inside guarded leaf `+page.server.js`
  * loaders. Checks `locals.backendUnavailable` before missing-session redirects

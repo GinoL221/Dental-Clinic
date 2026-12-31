@@ -11,8 +11,9 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Runs Flyway V1-V4 against H2 in MySQL compatibility mode and proves the V4 CHECK constraint
- * rejects a role that contradicts users.user_type while accepting consistent data.
+ * Runs the Flyway migrations against H2 in MySQL compatibility mode and proves the role/user_type
+ * CHECK constraint (added in V4, last defined in V6) rejects a role that contradicts
+ * users.user_type while accepting consistent data.
  *
  * <p>Uses a dedicated in-memory database and {@code ddl-auto=none} so Hibernate never touches the
  * Flyway-managed schema: what is under test is exactly the SQL that runs in prod.
@@ -61,5 +62,25 @@ class FlywayV4UserTypeCheckTest {
             jdbcTemplate.update(
                 "UPDATE users SET role = 'DENTIST' WHERE email = 'v4-patient@example.com'"),
         "V4 CHECK must reject role inconsistent with user_type");
+  }
+
+  @Test
+  void v6CheckConstraintAcceptsReceptionistOnlyAsPlainUser() {
+    assertDoesNotThrow(() -> insert("User", "RECEPTIONIST", "v6-reception@example.com"));
+    assertThrows(
+        DataAccessException.class,
+        () -> insert("Patient", "RECEPTIONIST", "v6-patient@example.com"));
+    assertThrows(
+        DataAccessException.class,
+        () -> insert("Dentist", "RECEPTIONIST", "v6-dentist@example.com"));
+    assertThrows(DataAccessException.class, () -> insert("User", "DENTIST", "v6-user@example.com"));
+  }
+
+  private void insert(String userType, String role, String email) {
+    jdbcTemplate.update(
+        "INSERT INTO users (user_type, email, role, must_change_password) VALUES (?, ?, ?, FALSE)",
+        userType,
+        email,
+        role);
   }
 }

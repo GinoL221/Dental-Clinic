@@ -15,6 +15,7 @@ La columna central identifica código de `76785b4`. La última columna propone r
 | Pacientes y profesionales | [PatientController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/PatientController.java), [DentistController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/DentistController.java) | Mantener perfiles y exponer solo los campos que necesita cada recorrido. Una búsqueda no otorga acceso completo. |
 | Turnos | [AppointmentServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentServiceImpl.java) | Coordinar reserva, cambio, cancelación y atención. Conservar la identidad del turno al reprogramar. |
 | Disponibilidad | [AppointmentScheduleValidator](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java), [AppointmentScheduleGuard](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleGuard.java) y cálculo en el servicio de turnos | Compartir reglas de intervalos entre consulta y escritura. La consulta no adquiere una reserva. |
+| Recepción (etapa 1) | [ReceptionistController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/ReceptionistController.java) y [ReceptionistServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/ReceptionistServiceImpl.java) | Solo administración lista y crea cuentas y regenera contraseñas temporales; recepción aún no opera datos clínicos. |
 | Administración | [DashboardController](../../backend/src/main/java/com/dh/dentalClinicMVC/controller/DashboardController.java) y operaciones autorizadas por rol | Presentar resultados y coordinar excepciones sin escribir por fuera de los casos de uso. |
 
 ## Cómo aplicar estos límites
@@ -34,10 +35,10 @@ Aplicar la misma política en alta y edición, aunque la solicitud no pase por l
 
 | Área futura | Responsabilidad y restricción |
 | --- | --- |
-| Recepción | Registrar la llegada, no iniciar la atención. La delegación de excepciones sigue abierta (REC-05). |
+| Recepción | Registrar la llegada, no iniciar la atención. Las excepciones de última hora quedan en administración (REC-05); la llegada todavía no está implementada. |
 | Jornadas y bloqueos | Informar impacto y coordinar cambios con reservas concurrentes. No cancelar automáticamente. |
-| Tratamientos | De aprobarse DEC-09, distinguir la oferta actual de la duración ya confirmada. |
-| Avisos | De aprobarse DEC-10, separar la entrega externa de la confirmación de la reserva. |
+| Tratamientos | DEC-09 aprobada, sin implementar: distinguir la oferta actual de la duración ya confirmada. |
+| Avisos | DEC-10 aprobada, sin implementar: separar el aviso de la confirmación de la reserva. Correo simulado, sin entrega externa. |
 | Trazabilidad | Distinguir autor y motivo de una operación de los logs técnicos; no almacenar secretos ni replicar información sensible. |
 
 Para evaluar un cambio, identificar primero el actor, la regla, el dueño de la transacción y el dato que debe permanecer intacto ante rechazo. Ver [consistencia](data-consistency.md) y [seguridad](../security/security-model.md).

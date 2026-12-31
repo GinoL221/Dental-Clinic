@@ -21,9 +21,9 @@ La API es stateless y tiene desactivado CSRF en Spring. Esa decisión depende de
 | Paciente | Listado y cancelación propios; sin edición general. | Detalle y reprogramación propios con plazo (TUR-07 a TUR-10). |
 | Odontólogo | Agenda propia y directorio general de pacientes. | Directorio vinculado y búsqueda mínima (DEC-11). |
 | Administración | Gestión general, incluido cambio de estado y borrado de turnos. | Correcciones justificadas y conservación del historial (ADM-03, DEC-07a). |
-| Recepción | No existe como rol. | Cuenta individual y llegada informativa (REC-01 a REC-04). REC-05 no concede excepciones. |
+| Recepción | Cuenta individual; solo sesión, cambio de contraseña, salida e inicio propio. Administración crea, lista y regenera la clave temporal. | Pacientes y reservas en etapa 2; llegada informativa y cuenta demo en etapa 3. REC-05 no concede excepciones. |
 
-Agregar recepción exige revisar tanto [Role](../../backend/src/main/java/com/dh/dentalClinicMVC/entity/Role.java) como la validación de tipo en [User](../../backend/src/main/java/com/dh/dentalClinicMVC/entity/User.java), la restricción de V4, DTOs, rutas y consumidores del BFF. No modificar V4 ya aplicada. Probar accesos permitidos y denegados sin ampliar permisos de otros roles.
+[V6](../../backend/src/main/resources/db/migration/V6__add_receptionist_role.sql) amplía la restricción de V4 sin modificarla. El registro público no crea recepción. Al regenerar la clave, la anterior y las sesiones previas dejan de servir; la nueva es temporal y se muestra una sola vez. Una respuesta perdida no confirma el resultado: consultar el listado y generar otra si es necesario, sin registrar claves ni tokens y entregando la clave por un canal seguro.
 
 ## Criterios de exposición para nuevas funciones
 
@@ -37,7 +37,7 @@ Agregar recepción exige revisar tanto [Role](../../backend/src/main/java/com/dh
 
 ## Demo: controles vigentes y aceptación de E1
 
-[DemoModePolicy](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoModePolicy.java) protege las cuentas compartidas frente al borrado y cambio de contraseña. El cierre de una sesión compartida no revoca las demás. El [reset](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) requiere el perfil aplicable y habilitar tanto demo como reset. También elimina las cuentas creadas durante la demostración. En E1 el [layout](../../frontend/src/routes/+layout.server.js) consulta `GET /api/auth/demo-config`. Solo anuncia el reset con el programador activo y cron habilitado. Eso no garantiza el éxito de una ejecución. Si la configuración no responde, el registro público se detiene sin enviar datos al backend.
+[DemoModePolicy](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoModePolicy.java) protege las cuentas compartidas frente al borrado y cambio de contraseña. El cierre de una sesión compartida no revoca las demás. El [reset](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) requiere el perfil aplicable y habilitar tanto demo como reset. También elimina las cuentas creadas durante la demostración, incluidas las de recepción: borra todas las filas de `users` y vuelve a sembrar. No existe una cuenta demo de recepción en esta etapa. En E1 el [layout](../../frontend/src/routes/+layout.server.js) consulta `GET /api/auth/demo-config`. Solo anuncia el reset con el programador activo y cron habilitado. Eso no garantiza el éxito de una ejecución. Si la configuración no responde, el registro público se detiene sin enviar datos al backend.
 
 El alta ficticia devuelve credenciales una sola vez con `Cache-Control: no-store`. El BFF guarda el JWT en una cookie httpOnly y no lo devuelve en los datos de la página. Si se pierde la respuesta, no hay recuperación de contraseña. Sin reset, las cuentas se acumulan. El aviso no impide introducir datos reales al editar perfiles.
 

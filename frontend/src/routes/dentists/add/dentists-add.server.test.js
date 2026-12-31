@@ -30,7 +30,7 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
     it("should redirect to /login if authToken is missing even when user is present", async () => {
       const event = createMockEvent({
-        locals: { user: { id: 1 }, authToken: null },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: null },
       });
       await expect(load(event)).rejects.toMatchObject({
         status: 303,
@@ -72,7 +72,7 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
       const event = createMockEvent({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       await expect(actions.default(event)).rejects.toMatchObject({
@@ -116,7 +116,7 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
       const event = createMockEvent({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       const result = await actions.default(event);
@@ -141,7 +141,7 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
       const event = createMockEvent({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       vi.mocked(api.apiFetch).mockRejectedValueOnce(
@@ -204,7 +204,7 @@ describe("Dentist Add Route Server Actions & Loader", () => {
 
       const event = createMockEvent({
         request,
-        locals: { user: { id: 1 }, authToken: "mock-token" },
+        locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
       });
 
       const result = await actions.default(event);

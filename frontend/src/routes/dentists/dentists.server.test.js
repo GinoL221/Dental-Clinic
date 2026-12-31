@@ -41,7 +41,7 @@ describe("Dentists Route Server Loader & Actions", () => {
 
       const event = createMockEvent({
         locals: {
-          user: { id: 1, email: "admin@clinic.com" },
+          user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
           authToken: "mock-token",
         },
       });
@@ -49,7 +49,7 @@ describe("Dentists Route Server Loader & Actions", () => {
       const result = await load(event);
       expect(result).toEqual({
         dentists: mockDentists,
-        user: { id: 1, email: "admin@clinic.com" },
+        user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
       });
       expect(api.apiFetch).toHaveBeenCalledWith("/api/dentists", {
         headers: { Authorization: "Bearer mock-token" },
@@ -58,7 +58,10 @@ describe("Dentists Route Server Loader & Actions", () => {
 
     it("should redirect to /login if authToken is missing even when user is present", async () => {
       const event = createMockEvent({
-        locals: { user: { id: 1, email: "admin@clinic.com" }, authToken: null },
+        locals: {
+          user: { role: "ADMIN", id: 1, email: "admin@clinic.com" },
+          authToken: null,
+        },
       });
       await expect(load(event)).rejects.toMatchObject({
         status: 303,
@@ -80,7 +83,7 @@ describe("Dentists Route Server Loader & Actions", () => {
       const event = createMockEvent({
         request,
         locals: {
-          user: { id: 1 },
+          user: { role: "ADMIN", id: 1 },
           authToken: "mock-token",
         },
       });

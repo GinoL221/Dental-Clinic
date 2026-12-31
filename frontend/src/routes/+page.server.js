@@ -15,6 +15,10 @@ export async function load({ locals }) {
     return {};
   }
 
+  if (locals.user.role === "RECEPTIONIST") {
+    throw redirect(303, "/reception");
+  }
+
   const token = locals.authToken;
   const clinicNowIso = new Date().toISOString();
 

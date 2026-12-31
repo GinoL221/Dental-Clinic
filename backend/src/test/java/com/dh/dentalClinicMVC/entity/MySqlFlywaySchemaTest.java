@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 
 /**
- * Verifies Flyway migrations V1-V4, Hibernate schema validation (ddl-auto=validate), and the real
+ * Verifies Flyway migrations V1-V6, Hibernate schema validation (ddl-auto=validate), and the real
  * MySQL 8 CHECK constraint (V4) against a disposable MySQL 8 container. Skipped automatically when
  * Docker is unavailable on a local machine.
  */
@@ -19,10 +19,10 @@ class MySqlFlywaySchemaTest extends AbstractMySqlIntegrationTest {
   void flywayMigrationsPassHibernateValidateAndEnforceV4CheckConstraintOnRealMySql() {
     Integer applied =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM flyway_schema_history WHERE version IN ('1','2','3','4')",
+            "SELECT COUNT(*) FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6')",
             Integer.class);
     assertTrue(
-        applied != null && applied == 4, "All Flyway migrations V1-V4 must be applied on MySQL 8");
+        applied != null && applied == 6, "All Flyway migrations V1-V6 must be applied on MySQL 8");
 
     // Consistent user_type/role combination must succeed
     assertDoesNotThrow(

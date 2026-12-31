@@ -25,7 +25,13 @@ public class UserPasswordPolicy {
   }
 
   public record PasswordResolution(
-      String rawPassword, String encodedPassword, boolean mustChangePassword) {}
+      String rawPassword, String encodedPassword, boolean mustChangePassword) {
+
+    @Override
+    public String toString() {
+      return "PasswordResolution[mustChangePassword=" + mustChangePassword + "]";
+    }
+  }
 
   public String generateSecureTemporaryPassword() {
     List<Character> chars = new ArrayList<>(DEFAULT_TEMP_PASSWORD_LENGTH);

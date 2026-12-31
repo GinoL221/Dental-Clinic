@@ -98,6 +98,10 @@ Las escrituras simultáneas se serializan con bloqueos de fila, porque la constr
 | `404`  | El turno no existe. |
 | `409`  | El turno no está en estado `SCHEDULED` (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) o su inicio no es estrictamente futuro (incluye igualdad exacta con `ClinicClock.now()`). |
 
+### Conflictos de sesión concurrentes
+
+`POST /api/auth/logout` y `POST /api/auth/change-password` responden **409** (`Recurso en uso`) si la versión de la sesión autenticada fue modificada antes de completar la escritura. No se aplica la operación vencida; el usuario debe iniciar sesión nuevamente. Una sesión ya revocada al llegar a la API responde **401**. Si el reset ocurre después de autenticar pero antes de que el servicio lea la cuenta, el cambio de contraseña también puede responder **400** por contraseña actual incorrecta, antes de comprobar la versión. El **409** corresponde al conflicto detectado después de esa validación; ninguna operación vencida debe sobrescribir el reset. Las excepciones de cuentas demo compartidas se mantienen.
+
 ### Caso especial: cambio de contraseña en la auto-actualización
 
 `PUT /api/patients/{id}` o `PUT /api/dentists/{id}` invocados por el propio paciente u odontólogo (rol no ADMIN): si el cuerpo incluye una `password` no vacía, el endpoint responde **400** con `error: "Cambio de contraseña no permitido"` y `message: "Password changes must go through /auth/change-password"`, sin persistir ningún campo del registro (la rotación de contraseña va por `POST /api/auth/change-password`; handler `PasswordChangeNotAllowedException` en `GlobalExceptionHandler`). Un `password` nulo o vacío sigue aceptándose y las actualizaciones ADMIN no están afectadas.

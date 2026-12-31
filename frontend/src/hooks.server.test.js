@@ -497,3 +497,45 @@ describe("Server Hooks", () => {
     );
   });
 });
+
+describe("hooks: reception routes", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  /** @param {string} path @param {boolean} [withToken] */
+  function eventFor(path, withToken = true) {
+    return createMockEvent({
+      url: new URL(`http://localhost${path}`),
+      cookies: {
+        get: vi.fn((name) =>
+          withToken && name === "authToken" ? "valid-token" : undefined,
+        ),
+      },
+    });
+  }
+
+  it.each(["/reception", "/receptionists", "/receptionists/add"])(
+    "guards %s against visitors",
+    async (path) => {
+      await expect(
+        handle({ event: eventFor(path, false), resolve: vi.fn() }),
+      ).rejects.toMatchObject({
+        status: 303,
+        location: `/login?redirectTo=${encodeURIComponent(path)}`,
+      });
+    },
+  );
+
+  it("forces the password change on a receptionist's first visit", async () => {
+    vi.mocked(api.apiFetch).mockResolvedValue({
+      id: 5,
+      role: "RECEPTIONIST",
+      mustChangePassword: true,
+    });
+    await expect(
+      handle({ event: eventFor("/reception"), resolve: vi.fn() }),
+    ).rejects.toMatchObject({
+      status: 303,
+      location: "/users/change-password",
+    });
+  });
+});
