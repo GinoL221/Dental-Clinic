@@ -14,9 +14,12 @@ import org.springframework.stereotype.Component;
 @Component
 public final class AppointmentScheduleValidator {
 
-  public static final Duration APPOINTMENT_DURATION = Duration.ofMinutes(30);
+  /** Distance between two offered starts. */
+  public static final Duration SLOT_STEP = Duration.ofMinutes(30);
+
+  public static final int DEFAULT_DURATION_MINUTES = 30;
   public static final LocalTime FIRST_START = LocalTime.of(8, 0);
-  public static final LocalTime LAST_START = LocalTime.of(17, 30);
+  public static final LocalTime CLOSING_TIME = LocalTime.of(18, 0);
 
   public record ValidatedSchedule(LocalDate date, LocalTime time) {}
 
@@ -26,18 +29,22 @@ public final class AppointmentScheduleValidator {
     this.clinicClock = clinicClock;
   }
 
-  /** Two same-day appointments overlap when their starts are less than one duration apart. */
-  public static boolean overlaps(LocalTime first, LocalTime second) {
-    return Duration.between(first, second).abs().compareTo(APPOINTMENT_DURATION) < 0;
+  /** The last start that still ends by closing time. */
+  public static LocalTime latestStart(int durationMinutes) {
+    return CLOSING_TIME.minusMinutes(durationMinutes);
   }
 
-  /** A new reservation starts within business hours, on the grid that availability offers. */
-  public static void requireReservableStart(LocalTime time) {
-    if (time.isBefore(FIRST_START) || time.isAfter(LAST_START)) {
+  /**
+   * A new reservation starts within business hours, ends by closing time and sits on the grid that
+   * availability offers.
+   */
+  public static void requireReservableStart(LocalTime time, int durationMinutes) {
+    LocalTime latestStart = latestStart(durationMinutes);
+    if (time.isBefore(FIRST_START) || time.isAfter(latestStart)) {
       throw new IllegalArgumentException(
-          "La hora debe estar entre " + FIRST_START + " y " + LAST_START);
+          "La hora debe estar entre " + FIRST_START + " y " + latestStart);
     }
-    if (Duration.between(FIRST_START, time).toSeconds() % APPOINTMENT_DURATION.toSeconds() != 0) {
+    if (Duration.between(FIRST_START, time).toSeconds() % SLOT_STEP.toSeconds() != 0) {
       throw new IllegalArgumentException(
           "Los turnos empiezan en punto o y media, por ejemplo 10:00 o 10:30");
     }
@@ -84,7 +91,8 @@ public final class AppointmentScheduleValidator {
     boolean keepsSchedule =
         existing != null && existing.getDate().equals(date) && existing.getTime().equals(time);
     if (!keepsSchedule) {
-      requireReservableStart(time);
+      requireReservableStart(
+          time, existing != null ? existing.getDurationMinutes() : DEFAULT_DURATION_MINUTES);
       if (date.equals(today) && time.isBefore(now.toLocalTime())) {
         throw new IllegalArgumentException("La hora seleccionada ya pasó");
       }

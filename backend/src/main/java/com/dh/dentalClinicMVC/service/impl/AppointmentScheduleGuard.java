@@ -1,11 +1,11 @@
 package com.dh.dentalClinicMVC.service.impl;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
+import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import jakarta.persistence.EntityManager;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.LongStream;
@@ -45,7 +45,7 @@ public class AppointmentScheduleGuard {
   }
 
   /**
-   * Locks both participants and rejects a start that overlaps one of their active appointments.
+   * Locks both participants and rejects an interval that overlaps one of their active appointments.
    *
    * <p>The start check is repeated here on purpose: schedule validation lets an unchanged stored
    * date and time through, but reserving that slot again, for instance after changing the dentist
@@ -55,18 +55,22 @@ public class AppointmentScheduleGuard {
       Long dentistId,
       Long patientId,
       AppointmentScheduleValidator.ValidatedSchedule schedule,
+      int durationMinutes,
       @Nullable Long excludedId) {
-    AppointmentScheduleValidator.requireReservableStart(schedule.time());
+    AppointmentScheduleValidator.requireReservableStart(schedule.time(), durationMinutes);
     LongStream.of(dentistId, patientId).sorted().forEach(appointmentRepository::lockUserById);
 
+    AppointmentInterval requested = new AppointmentInterval(schedule.time(), durationMinutes);
     if (overlapsAny(
-        schedule.time(),
-        appointmentRepository.findActiveTimesByDentist(dentistId, schedule.date(), excludedId))) {
+        requested,
+        appointmentRepository.findActiveIntervalsByDentist(
+            dentistId, schedule.date(), excludedId))) {
       throw new DuplicateResourceException("El odontólogo ya tiene un turno en esa fecha y hora");
     }
     if (overlapsAny(
-        schedule.time(),
-        appointmentRepository.findActiveTimesByPatient(patientId, schedule.date(), excludedId))) {
+        requested,
+        appointmentRepository.findActiveIntervalsByPatient(
+            patientId, schedule.date(), excludedId))) {
       throw new DuplicateResourceException("El paciente ya tiene un turno en ese horario");
     }
   }
@@ -82,7 +86,8 @@ public class AppointmentScheduleGuard {
     }
   }
 
-  private static boolean overlapsAny(LocalTime start, List<LocalTime> reserved) {
-    return reserved.stream().anyMatch(other -> AppointmentScheduleValidator.overlaps(start, other));
+  private static boolean overlapsAny(
+      AppointmentInterval requested, List<AppointmentInterval> reserved) {
+    return reserved.stream().anyMatch(requested::overlaps);
   }
 }

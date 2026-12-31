@@ -5,6 +5,7 @@ import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
+import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
@@ -114,7 +115,12 @@ public class AppointmentServiceImpl implements IAppointmentService {
     }
 
     if (appointment.getStatus() != AppointmentStatus.CANCELLED) {
-      scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, null);
+      scheduleGuard.reserve(
+          dentist.getId(),
+          patient.getId(),
+          schedule,
+          AppointmentScheduleValidator.DEFAULT_DURATION_MINUTES,
+          null);
     }
     if (appointment.getStatus() == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
       scheduleGuard.ensureSingleInProgress(dentist.getId(), null);
@@ -195,7 +201,12 @@ public class AppointmentServiceImpl implements IAppointmentService {
 
     // Reserve before mutating the managed row: a query would otherwise flush it ahead of the locks.
     if (status != AppointmentStatus.CANCELLED && !keepsReservation) {
-      scheduleGuard.reserve(dentist.getId(), patient.getId(), schedule, existing.getId());
+      scheduleGuard.reserve(
+          dentist.getId(),
+          patient.getId(),
+          schedule,
+          existing.getDurationMinutes(),
+          existing.getId());
     }
     if (status == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
       scheduleGuard.ensureSingleInProgress(dentist.getId(), existing.getId());
@@ -249,23 +260,26 @@ public class AppointmentServiceImpl implements IAppointmentService {
       return List.of();
     }
 
-    Stream<LocalTime> dentistReserved =
-        appointmentRepository.findActiveTimesByDentist(dentistId, date, null).stream();
-    Stream<LocalTime> patientReserved =
+    Stream<AppointmentInterval> dentistReserved =
+        appointmentRepository.findActiveIntervalsByDentist(dentistId, date, null).stream();
+    Stream<AppointmentInterval> patientReserved =
         patientId != null
-            ? appointmentRepository.findActiveTimesByPatient(patientId, date, null).stream()
+            ? appointmentRepository.findActiveIntervalsByPatient(patientId, date, null).stream()
             : Stream.empty();
-    List<LocalTime> reserved = Stream.concat(dentistReserved, patientReserved).toList();
+    List<AppointmentInterval> reserved = Stream.concat(dentistReserved, patientReserved).toList();
 
+    int durationMinutes = AppointmentScheduleValidator.DEFAULT_DURATION_MINUTES;
+    LocalTime latestStart = AppointmentScheduleValidator.latestStart(durationMinutes);
     return Stream.iterate(
             AppointmentScheduleValidator.FIRST_START,
-            start -> !start.isAfter(AppointmentScheduleValidator.LAST_START),
-            start -> start.plus(AppointmentScheduleValidator.APPOINTMENT_DURATION))
+            start -> !start.isAfter(latestStart),
+            start -> start.plus(AppointmentScheduleValidator.SLOT_STEP))
         .filter(start -> !date.atTime(start).isBefore(now))
         .filter(
-            start ->
-                reserved.stream()
-                    .noneMatch(other -> AppointmentScheduleValidator.overlaps(start, other)))
+            start -> {
+              AppointmentInterval candidate = new AppointmentInterval(start, durationMinutes);
+              return reserved.stream().noneMatch(candidate::overlaps);
+            })
         .map(START_FORMAT::format)
         .toList();
   }

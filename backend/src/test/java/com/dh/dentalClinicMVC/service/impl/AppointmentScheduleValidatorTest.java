@@ -1,9 +1,7 @@
 package com.dh.dentalClinicMVC.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.entity.Appointment;
@@ -52,16 +50,6 @@ class AppointmentScheduleValidatorTest {
             () -> validator.validateSchedule(date.toString(), "invalid-time", null));
 
     assertEquals("Hora inválida: invalid-time", exception.getMessage());
-  }
-
-  @Test
-  void overlapsOnlyWhenStartsAreLessThanThirtyMinutesApart() {
-    LocalTime start = LocalTime.of(10, 15);
-
-    assertTrue(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 0)));
-    assertTrue(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 44)));
-    assertFalse(AppointmentScheduleValidator.overlaps(start, LocalTime.of(9, 45)));
-    assertFalse(AppointmentScheduleValidator.overlaps(start, LocalTime.of(10, 45)));
   }
 
   @Test

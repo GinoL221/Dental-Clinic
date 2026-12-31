@@ -1,6 +1,11 @@
 package com.dh.dentalClinicMVC.controller;
 
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -66,6 +71,108 @@ class AppointmentOverlapTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value(PATIENT_BUSY));
     create(otherDentist, patient, "11:00").andExpect(status().isCreated());
+  }
+
+  @Test
+  void aStoredNinetyMinutesBlocksTheDentistUntilItEnds() throws Exception {
+    long dentist = createDentist(41071);
+    long patient = createPatient(51071);
+    long other = createPatient(51072);
+    insertStored(dentist, patient, "10:00", 90);
+    String before = storedRows();
+
+    create(dentist, other, "11:00")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value(DENTIST_BUSY));
+    assertEquals(before, storedRows());
+
+    create(dentist, other, "11:30").andExpect(status().isCreated());
+    create(dentist, other, "09:30").andExpect(status().isCreated());
+  }
+
+  @Test
+  void aStoredNinetyMinutesBlocksThePatientUntilItEnds() throws Exception {
+    long dentist = createDentist(41081);
+    long otherDentist = createDentist(41082);
+    long patient = createPatient(51081);
+    insertStored(dentist, patient, "10:00", 90);
+    String before = storedRows();
+
+    create(otherDentist, patient, "11:00")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value(PATIENT_BUSY));
+    assertEquals(before, storedRows());
+
+    create(otherDentist, patient, "11:30").andExpect(status().isCreated());
+    create(otherDentist, patient, "09:30").andExpect(status().isCreated());
+  }
+
+  @Test
+  void aStoredFortyFiveMinutesBlocksTheNextStartOnly() throws Exception {
+    long dentist = createDentist(41091);
+    long patient = createPatient(51091);
+    long other = createPatient(51092);
+    insertStored(dentist, patient, "10:00", 45);
+
+    create(dentist, other, "10:30")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value(DENTIST_BUSY));
+    create(dentist, other, "11:00").andExpect(status().isCreated());
+  }
+
+  @Test
+  void availabilityOmitsEveryStartInsideAStoredDuration() throws Exception {
+    long dentist = createDentist(41101);
+    long patient = createPatient(51101);
+    long other = createPatient(51102);
+    insertStored(dentist, patient, "10:00", 90);
+
+    mockMvc
+        .perform(
+            get("/appointments/availability")
+                .param("dentistId", String.valueOf(dentist))
+                .param("patientId", String.valueOf(other))
+                .param("date", date))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasItems("09:30", "11:30")))
+        .andExpect(jsonPath("$", not(hasItem("10:00"))))
+        .andExpect(jsonPath("$", not(hasItem("10:30"))))
+        .andExpect(jsonPath("$", not(hasItem("11:00"))));
+  }
+
+  @Test
+  void movingALongAppointmentKeepsItsDurationAndItsOwnClosingLimit() throws Exception {
+    long dentist = createDentist(41111);
+    long patient = createPatient(51111);
+    long moving = insertStored(dentist, patient, "10:00", 90);
+    String before = storedRows();
+
+    update(moving, dentist, patient, "17:00")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 16:30"));
+    assertEquals(before, storedRows());
+
+    update(moving, dentist, patient, "16:30").andExpect(status().isOk());
+    assertEquals(90, storedDuration(moving));
+  }
+
+  @Test
+  void editingOnlyTheReasonKeepsTheStoredDuration() throws Exception {
+    long dentist = createDentist(41121);
+    long patient = createPatient(51121);
+    long edited = insertStored(dentist, patient, "10:00", 90);
+
+    mockMvc
+        .perform(
+            put("/appointments/{id}", edited)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    objectMapper.writeValueAsString(
+                        new AppointmentRequestDTO(dentist, patient, date, "10:00", "new reason"))))
+        .andExpect(status().isOk());
+
+    assertEquals(90, storedDuration(edited));
   }
 
   @Test
@@ -145,6 +252,22 @@ class AppointmentOverlapTest {
         LocalDate.parse(date),
         LocalTime.parse(time));
     return jdbcTemplate.queryForObject("SELECT MAX(id) FROM appointments", Long.class);
+  }
+
+  private long insertStored(long dentist, long patient, String time, int durationMinutes) {
+    long id = insertLegacy(dentist, patient, time);
+    jdbcTemplate.update(
+        "UPDATE appointments SET duration_minutes = ? WHERE id = ?", durationMinutes, id);
+    return id;
+  }
+
+  private int storedDuration(long id) {
+    return jdbcTemplate.queryForObject(
+        "SELECT duration_minutes FROM appointments WHERE id = ?", Integer.class, id);
+  }
+
+  private String storedRows() {
+    return jdbcTemplate.queryForList("SELECT * FROM appointments ORDER BY id").toString();
   }
 
   private ResultActions create(long dentist, long patient, String time) throws Exception {

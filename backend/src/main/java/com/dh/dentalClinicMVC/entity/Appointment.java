@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 @Setter
 @Getter
@@ -39,6 +40,11 @@ public class Appointment {
 
   @Column(name = "time", nullable = false)
   private LocalTime time;
+
+  // The DB default covers rows inserted without the column (H2 schemas, import.sql).
+  @ColumnDefault("30")
+  @Column(name = "duration_minutes", nullable = false)
+  private int durationMinutes = 30;
 
   @Column(name = "description", length = 500)
   private String description;

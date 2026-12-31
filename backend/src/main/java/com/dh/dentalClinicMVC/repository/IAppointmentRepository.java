@@ -1,9 +1,9 @@
 package com.dh.dentalClinicMVC.repository;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
+import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -26,23 +26,25 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
   @Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
   Optional<Long> lockUserById(@Param("id") Long id);
 
-  // Start times that occupy a day; every status except CANCELLED holds its slot.
+  // Intervals that occupy a day; every status except CANCELLED holds its slot.
   @Query(
-      "SELECT a.time FROM Appointment a "
+      "SELECT new com.dh.dentalClinicMVC.entity.AppointmentInterval(a.time, a.durationMinutes) "
+          + "FROM Appointment a "
           + "WHERE a.dentist.id = :dentistId AND a.date = :date "
           + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
           + "AND (:excludedId IS NULL OR a.id <> :excludedId)")
-  List<LocalTime> findActiveTimesByDentist(
+  List<AppointmentInterval> findActiveIntervalsByDentist(
       @Param("dentistId") Long dentistId,
       @Param("date") LocalDate date,
       @Param("excludedId") @Nullable Long excludedId);
 
   @Query(
-      "SELECT a.time FROM Appointment a "
+      "SELECT new com.dh.dentalClinicMVC.entity.AppointmentInterval(a.time, a.durationMinutes) "
+          + "FROM Appointment a "
           + "WHERE a.patient.id = :patientId AND a.date = :date "
           + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
           + "AND (:excludedId IS NULL OR a.id <> :excludedId)")
-  List<LocalTime> findActiveTimesByPatient(
+  List<AppointmentInterval> findActiveIntervalsByPatient(
       @Param("patientId") Long patientId,
       @Param("date") LocalDate date,
       @Param("excludedId") @Nullable Long excludedId);
