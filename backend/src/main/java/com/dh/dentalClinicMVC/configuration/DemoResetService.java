@@ -39,10 +39,8 @@ public class DemoResetService {
           "addresses",
           "specialties");
 
-  // Taken before deleting, in the order of the writers (appointment, participants, specialty), so
-  // that a request in progress is waited for instead of deadlocking with the reset.
-  private static final List<String> TABLES_IN_LOCK_ORDER =
-      List.of("appointments", "users", "specialties");
+  // Full sweeps protect parent inserts; appointments are locked by existing primary key only.
+  private static final List<String> TABLES_IN_LOCK_ORDER = List.of("users", "specialties");
 
   private final EntityManager entityManager;
   private final DemoSeedService demoSeedService;
@@ -60,7 +58,7 @@ public class DemoResetService {
     this.demoResetProperties = demoResetProperties;
   }
 
-  @Transactional(isolation = Isolation.READ_COMMITTED)
+  @Transactional(isolation = Isolation.REPEATABLE_READ)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public void resetDemoData() {
     if (!demoModePolicy.isEnabled() || !demoResetProperties.enabled()) {
@@ -69,6 +67,14 @@ public class DemoResetService {
     }
 
     log.info("DemoResetService: starting scheduled demo dataset reset");
+    List<?> appointmentIds =
+        entityManager.createNativeQuery("SELECT id FROM appointments ORDER BY id").getResultList();
+    for (Object id : appointmentIds) {
+      entityManager
+          .createNativeQuery("SELECT id FROM appointments WHERE id = ? FOR UPDATE")
+          .setParameter(1, id)
+          .getResultList();
+    }
     for (String table : TABLES_IN_LOCK_ORDER) {
       entityManager
           .createNativeQuery("SELECT id FROM " + table + " ORDER BY id FOR UPDATE")

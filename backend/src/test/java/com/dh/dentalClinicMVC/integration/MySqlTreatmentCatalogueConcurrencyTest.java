@@ -59,6 +59,7 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   @Autowired private EntityManager entityManager;
   @Autowired private IPatientRepository patientRepository;
   @Autowired private DemoTreatmentCatalogue demoCatalogue;
+  @Autowired private DemoSeedService demoSeedService;
 
   private String admin;
   private long specialty;
@@ -212,6 +213,107 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
             "addresses",
             "specialties")) {
       assertEquals(0, count(table), table);
+    }
+  }
+
+  @Test
+  void resetReseedsRealDemoAfterSnapshot() {
+    demoSeedService.seedIfEmpty();
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    DemoResetService reset =
+        new DemoResetService(entityManager, demoSeedService, policy, properties);
+    resetTransaction().executeWithoutResult(tx -> reset.resetDemoData());
+    assertEquals(15, count("users"));
+    assertEquals(35, count("appointments"));
+    assertTrue(count("treatments") > 0);
+  }
+
+  @Test
+  void resetWaitsForNewSpecialtyAndTreatment() throws Exception {
+    resetWaitsForNewParent(
+        "specialties",
+        () -> {
+          jdbcTemplate.update(
+              "INSERT INTO specialties (id, name) VALUES (900000, 'Race specialty')");
+          jdbcTemplate.update(
+              "INSERT INTO treatments (name, specialty_id, direct_booking, active)"
+                  + " VALUES ('Race treatment', 900000, true, true)");
+        },
+        "SELECT COUNT(*) FROM treatments t JOIN specialties s ON t.specialty_id = s.id"
+            + " WHERE s.id = 900000");
+  }
+
+  @Test
+  void resetWaitsForNewUserAndPatient() throws Exception {
+    resetWaitsForNewParent(
+        "users",
+        () -> {
+          jdbcTemplate.update(
+              "INSERT INTO users (id, user_type, email, role)"
+                  + " VALUES (900000, 'Patient', 'race@catalogue.test', 'PATIENT')");
+          jdbcTemplate.update(
+              "INSERT INTO patients (id, card_identity, admission_date)"
+                  + " VALUES (900000, 900000, CURRENT_DATE)");
+        },
+        "SELECT COUNT(*) FROM patients p JOIN users u ON p.id = u.id WHERE u.id = 900000");
+  }
+
+  private void resetWaitsForNewParent(String table, Runnable write, String check) throws Exception {
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch reached = new CountDownLatch(1);
+    CountDownLatch resume = new CountDownLatch(1);
+    EntityManager observed = mock(EntityManager.class, delegatesTo(entityManager));
+    doAnswer(
+            invocation -> {
+              Query query = entityManager.createNativeQuery(invocation.getArgument(0));
+              Query wrapper = mock(Query.class, delegatesTo(query));
+              doAnswer(
+                      ignored -> {
+                        reached.countDown();
+                        if (!resume.await(15, TimeUnit.SECONDS)) {
+                          throw new IllegalStateException("Reset pause timed out");
+                        }
+                        return query.executeUpdate();
+                      })
+                  .when(wrapper)
+                  .executeUpdate();
+              return wrapper;
+            })
+        .when(observed)
+        .createNativeQuery("DELETE FROM " + table);
+    DemoResetService reset =
+        new DemoResetService(observed, mock(DemoSeedService.class), policy, properties);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<?> resetting =
+          executor.submit(
+              () -> resetTransaction().executeWithoutResult(tx -> reset.resetDemoData()));
+      try {
+        assertTrue(reached.await(10, TimeUnit.SECONDS), "reset reached parent delete");
+        CountDownLatch started = new CountDownLatch(1);
+        Future<?> writer =
+            executor.submit(
+                () ->
+                    new TransactionTemplate(transactionManager)
+                        .executeWithoutResult(
+                            tx -> {
+                              started.countDown();
+                              write.run();
+                            }));
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+        assertThrows(TimeoutException.class, () -> writer.get(2, TimeUnit.SECONDS));
+        resume.countDown();
+        resetting.get(30, TimeUnit.SECONDS);
+        writer.get(30, TimeUnit.SECONDS);
+        assertEquals(1, jdbcTemplate.queryForObject(check, Integer.class));
+      } finally {
+        resume.countDown();
+      }
     }
   }
 
