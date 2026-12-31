@@ -43,18 +43,18 @@ function pageData(overrides) {
   };
 }
 
-describe("Appointment edit: half-hour grid", () => {
+describe("Appointment edit: quarter-hour grid", () => {
   it("rejects a new off-grid time and accepts the grid", async () => {
     renderEdit({});
     const time = screen.getByLabelText(/^Hora/);
-    await fireEvent.input(time, { target: { value: "10:15" } });
+    await fireEvent.input(time, { target: { value: "10:10" } });
     expect(time).toBeInvalid();
-    await fireEvent.input(time, { target: { value: "10:30" } });
+    await fireEvent.input(time, { target: { value: "10:15" } });
     expect(time).toBeValid();
   });
 
-  it("keeps a stored 10:15 until the reservation changes", async () => {
-    renderEdit({ time: "10:15" });
+  it("keeps a stored 10:10 until the reservation changes", async () => {
+    renderEdit({ time: "10:10" });
     const time = screen.getByLabelText(/^Hora/);
     expect(time).toBeValid();
     await fireEvent.change(screen.getByLabelText(/^Odontólogo/), {

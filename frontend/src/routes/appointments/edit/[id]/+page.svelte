@@ -1,8 +1,21 @@
 <script>
+  import { onMount, tick } from "svelte";
   import { enhance } from "$app/forms";
+  import { refreshAll } from "$app/navigation";
   import { restoreLegacyReason } from "./legacyReason.js";
   import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
+  import DurationChoice from "#lib/components/DurationChoice.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
+  import StaffSlots from "#lib/components/StaffSlots.svelte";
+  import {
+    availabilityUrl,
+    DEFAULT_DURATION_MINUTES,
+    durationFor,
+    formatTimeRange,
+    groupBySpecialty,
+    latestStart,
+    slotAnnouncement,
+  } from "#lib/utils/booking.js";
   import {
     APPOINTMENT_HOURS_HELP,
     fieldErrorFor,
@@ -11,53 +24,77 @@
     getStatusLabel,
   } from "#lib/utils/formatters.js";
   import { isTerminalAppointmentStatus } from "#lib/utils/dentistSchedule.js";
+  import { createKeepingEnhance } from "#lib/utils/keepingEnhance.js";
+  import { validateBookingDate } from "#lib/utils/landingBooking.js";
+  import { createSlotLoader, noSlots } from "#lib/utils/slotLoader.js";
   import { validTransitions } from "#lib/utils/statusMachine.js";
+  import { formatDurations } from "#lib/utils/treatments.js";
 
   /** @type {import('./$types').PageData} */
   export let data;
   /** @type {import('./$types').ActionData} */
   export let form;
 
-  let isSubmitting = false;
-  /** @type {import("$app/forms").SubmitFunction} */
-  function handleEnhance() {
-    isSubmitting = true;
-    return async ({ update }) => {
-      try {
-        // Failed edits return plain action data. A native reset would clear
-        // the selected reason on client-side navigation. Still reload the row.
-        await update({ reset: false });
-      } finally {
-        isSubmitting = false;
-      }
-    };
-  }
+  const UNCONFIRMED_MESSAGE =
+    "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.";
 
-  $: appointment = (form && form.oldData) || data.appointment;
-  $: fieldErrors = form?.fieldErrors;
+  let isSubmitting = false;
+  let isMounted = false;
+  let lost = false;
+  // From sending until the answer: earlier messages no longer apply.
+  let stale = false;
+  /** @type {HTMLElement | null} */
+  let errorBanner = null;
+
+  $: feedback = stale ? null : form;
+  $: fieldErrors = feedback?.fieldErrors;
   $: isDentistRole = data.user?.role === "DENTIST";
 
   const initialPatientId = data.appointment?.patientId;
   let selectedPatientId = initialPatientId ? String(initialPatientId) : "";
   const initialDentistId = data.appointment?.dentistId;
   let selectedDentistId = initialDentistId ? String(initialDentistId) : "";
-  let selectedDate =
-    form?.oldData?.appointmentDate ?? data.appointment?.date ?? "";
-  let selectedTime =
-    form?.oldData?.appointmentTime ?? data.appointment?.time ?? "";
+  let selectedDate = data.appointment?.date ?? "";
+  let selectedTime = data.appointment?.time ?? "";
+  let description = data.appointment?.description || "";
+  /** Empty while the stored treatment is kept. */
+  let selectedTreatmentId = "";
+  let selectedDuration = "";
+  /** @type {string} */
+  let selectedStatus = data.appointment?.status || "";
 
-  // Mirrors the backend: a stored schedule outside business hours or off the
-  // half-hour grid stays valid only while date, time and participants are
-  // kept. Any change is a new reservation, so the current rules apply.
-  $: keepsReservation =
-    selectedDate === data.appointment?.date &&
-    selectedTime === data.appointment?.time &&
-    selectedPatientId === String(data.appointment?.patientId) &&
-    selectedDentistId === String(data.appointment?.dentistId);
-
-  $: selectedPatient = data.patients.find(function (/** @type {any} */ p) {
-    return p.id === parseInt(selectedPatientId);
-  });
+  $: storedId = data.appointment?.treatmentId ?? null;
+  $: storedDuration =
+    data.appointment?.durationMinutes ?? DEFAULT_DURATION_MINUTES;
+  $: storedLabel = `${data.appointment?.treatmentName || "Sin prestación registrada"} (${storedDuration} min)`;
+  // Once stored, a choice is the current treatment and leaves the other options.
+  $: if (selectedTreatmentId && Number(selectedTreatmentId) === storedId) {
+    selectedTreatmentId = "";
+    selectedDuration = "";
+  }
+  /** @type {any[]} */
+  $: treatments = data.treatments ?? [];
+  $: otherSpecialties = groupBySpecialty(
+    treatments.filter((t) => t.id !== storedId),
+  );
+  $: storedBookable = treatments.find((t) => t.id === storedId);
+  $: chosen = selectedTreatmentId
+    ? treatments.find((t) => String(t.id) === selectedTreatmentId)
+    : storedBookable;
+  $: duration = selectedTreatmentId
+    ? durationFor(chosen, selectedDuration)
+    : Number(selectedDuration) || storedDuration;
+  // Only the dentist decides how long a treatment with several durations takes.
+  $: durationOptions = selectedTreatmentId
+    ? (chosen?.durations ?? [])
+    : isDentistRole && storedBookable
+      ? [...new Set([storedDuration, ...storedBookable.durations])].sort(
+          (a, b) => a - b,
+        )
+      : [];
+  $: newChoice = Boolean(selectedTreatmentId) || duration !== storedDuration;
+  $: durationOnly = !selectedTreatmentId && newChoice;
+  $: needsTreatment = !storedId && !selectedTreatmentId;
 
   // P-6c (design.md §7): «selector de estado con transiciones válidas».
   // The current status is always offered (backend no-op, see statusMachine);
@@ -68,18 +105,131 @@
   // one in progress keeps its reservation.
   $: isFinished = isTerminalAppointmentStatus(currentStatus);
   $: isInProgress = currentStatus === "IN_PROGRESS";
+
+  /**
+   * Who may take the appointment with a treatment: its enabled dentists, plus
+   * the current one while the stored treatment is kept.
+   *
+   * @param {string} treatmentId
+   * @returns {any[]}
+   */
+  function dentistsFor(treatmentId) {
+    let ids = null;
+    if (treatmentId) {
+      const next = treatments.find((t) => String(t.id) === treatmentId);
+      ids = next?.dentists.map((/** @type {any} */ d) => d.id) ?? [];
+    } else if (storedId) {
+      ids = [data.appointment.dentistId, ...(data.storedDentistIds ?? [])];
+    }
+    if (!ids || isDentistRole || isInProgress) return data.dentists;
+    return data.dentists.filter((/** @type {any} */ d) => ids.includes(d.id));
+  }
+  // Svelte only sees what the statement names, not what the function reads.
+  $: listInputs = [data, treatments, storedId, isDentistRole, isInProgress];
+  $: dentistOptions = listInputs && dentistsFor(selectedTreatmentId);
+
+  /** Keeps every later choice that stays valid. @param {string} id */
+  function chooseTreatment(id) {
+    selectedTreatmentId = id;
+    selectedDuration = "";
+    if (
+      !dentistsFor(id).some((d) => String(d.id) === String(selectedDentistId))
+    ) {
+      selectedDentistId = "";
+    }
+  }
+
+  // Mirrors the backend: a stored schedule outside business hours or off the
+  // quarter-hour grid stays valid only while date, time, participants and
+  // treatment are kept. Any change is a new reservation.
+  $: keepsReservation =
+    !newChoice &&
+    selectedDate === data.appointment?.date &&
+    selectedTime === data.appointment?.time &&
+    selectedPatientId === String(data.appointment?.patientId) &&
+    selectedDentistId === String(data.appointment?.dentistId);
+
+  $: selectedPatient = data.patients.find(function (/** @type {any} */ p) {
+    return p.id === parseInt(selectedPatientId);
+  });
   $: storedDentist = data.dentists.find(
     (/** @type {any} */ d) => d.id === data.appointment?.dentistId,
   );
   $: storedPatient = data.patients.find(
     (/** @type {any} */ p) => p.id === data.appointment?.patientId,
   );
-  /** @type {string} */
-  let selectedStatus = data.appointment?.status || "";
 
-  // Re-sync bound select values whenever a failed submit returns form.oldData
-  // (covers both JS-enhanced updates and no-JS SSR re-renders) without
-  // overwriting active user edits before the next submission.
+  let slotState = noSlots();
+  let droppedTime = "";
+  const slotLoader = createSlotLoader((next) => {
+    slotState = next;
+    droppedTime = "";
+    if (
+      next.ready &&
+      !keepsReservation &&
+      selectedTime &&
+      !next.slots.includes(selectedTime) &&
+      !validateBookingDate(selectedDate, new Date())
+    ) {
+      droppedTime = selectedTime;
+      selectedTime = "";
+    }
+  });
+  // An appointment without a treatment has no times until one is chosen.
+  $: slotsUrl =
+    !isFinished &&
+    !isInProgress &&
+    !needsTreatment &&
+    duration &&
+    selectedDentistId &&
+    selectedDate
+      ? availabilityUrl({
+          dentistId: selectedDentistId,
+          date: selectedDate,
+          appointmentId: data.appointment.id,
+          ...(newChoice
+            ? {
+                treatmentId: selectedTreatmentId || storedId,
+                durationMinutes: duration,
+              }
+            : {}),
+          patientId: selectedPatientId,
+        })
+      : "";
+  $: if (isMounted) slotLoader.sync(slotsUrl);
+
+  onMount(() => {
+    isMounted = true;
+    return () => slotLoader.stop();
+  });
+
+  const keeping = createKeepingEnhance({
+    onStart: () => {
+      isSubmitting = true;
+      lost = false;
+      stale = true;
+    },
+    onAnswer: async (result) => {
+      stale = false;
+      // The backend answered, so reloading the row cannot drop the form.
+      if (result.data?.conflict || result.data?.reload) {
+        await refreshAll();
+        await slotLoader.reload();
+      }
+      await tick();
+      errorBanner?.focus();
+    },
+    onDone: async (wasLost) => {
+      isSubmitting = false;
+      lost = wasLost;
+      stale = wasLost;
+      if (!wasLost) return;
+      await tick();
+      errorBanner?.focus();
+    },
+  });
+
+  // A page rendered with a rejected answer brings the sent values back.
   /** @type {any} */
   let lastAppliedOldData = null;
   $: if (form?.oldData && form.oldData !== lastAppliedOldData) {
@@ -96,6 +246,23 @@
     if (form.oldData.appointmentTime !== undefined) {
       selectedTime = String(form.oldData.appointmentTime);
     }
+    if (form.oldData.description !== undefined) {
+      description = restoreLegacyReason(
+        String(form.oldData.description),
+        data.appointment?.description,
+      );
+    }
+    if (form.oldData.treatmentId !== undefined) {
+      selectedTreatmentId = String(
+        Number(form.oldData.treatmentId) === storedId
+          ? ""
+          : form.oldData.treatmentId,
+      );
+    }
+    if (form.oldData.durationMinutes !== undefined) {
+      // eslint-disable-next-line no-useless-assignment -- read by the reactive statements above
+      selectedDuration = String(form.oldData.durationMinutes);
+    }
     if (form.oldData.status !== undefined && form.oldData.status !== "") {
       selectedStatus = String(form.oldData.status);
     }
@@ -110,6 +277,9 @@
     selectedDentistId = String(data.appointment.dentistId);
     selectedDate = data.appointment.date;
     selectedTime = data.appointment.time;
+    selectedTreatmentId = "";
+    // eslint-disable-next-line no-useless-assignment -- read by the reactive statements above
+    selectedDuration = "";
     if (!statusOptions.includes(/** @type {any} */ (selectedStatus))) {
       selectedStatus = currentStatus;
     }
@@ -125,8 +295,9 @@
   subtitle={isFinished
     ? "Este turno ya no se puede modificar"
     : "Modificá los detalles del turno"}
-  error={form?.error}
-  fieldErrors={form?.fieldErrors}
+  error={lost ? UNCONFIRMED_MESSAGE : feedback?.error}
+  fieldErrors={lost ? undefined : fieldErrors}
+  bind:errorBannerEl={errorBanner}
   backHref="/appointments"
   backLabel="Volver a la lista de turnos"
 >
@@ -157,13 +328,17 @@
               : "Sin datos"}
           </div>
         </div>
+        <div class="col-12">
+          <span class="auth-info-label">Prestación</span>
+          <div>{storedLabel}</div>
+        </div>
         <div class="col-sm-6">
           <span class="auth-info-label">Fecha</span>
           <div>{formatLocalDate(data.appointment.date)}</div>
         </div>
         <div class="col-sm-6">
           <span class="auth-info-label">Hora</span>
-          <div>{data.appointment.time}</div>
+          <div>{formatTimeRange(data.appointment.time, storedDuration)}</div>
         </div>
         <div class="col-12">
           <span class="auth-info-label">Motivo</span>
@@ -172,7 +347,7 @@
       </div>
     </div>
   {:else}
-    <form method="POST" class="auth-form" use:enhance={handleEnhance}>
+    <form method="POST" class="auth-form" use:enhance={keeping}>
       {#if isInProgress}
         <p id="in-progress-note" class="auth-help-text">
           El turno está en curso: podés cambiar el motivo o el estado, pero no
@@ -239,6 +414,79 @@
         </div>
       {/if}
 
+      {#if data.treatmentsError}
+        <div class="alert alert-danger" role="alert">
+          <span>{data.treatmentsError}</span>
+          <button
+            type="button"
+            class="btn btn-outline-primary ms-2"
+            on:click={() => refreshAll()}
+          >
+            Reintentar
+          </button>
+        </div>
+      {/if}
+
+      {#if isInProgress}
+        <dl class="admin-fixed-field">
+          <dt>Prestación</dt>
+          <dd>{storedLabel}</dd>
+        </dl>
+      {:else}
+        <div class="mb-3">
+          <label for="treatmentId" class="form-label">Prestación</label>
+          <select
+            class="form-select auth-input"
+            id="treatmentId"
+            name={durationOnly ? undefined : "treatmentId"}
+            value={selectedTreatmentId}
+            on:change={(event) => chooseTreatment(event.currentTarget.value)}
+            aria-describedby={needsTreatment ? "treatmentId-help" : undefined}
+          >
+            <option value=""
+              >{storedId ? `${storedLabel}, la actual` : storedLabel}</option
+            >
+            {#each otherSpecialties as specialty (specialty.id)}
+              <optgroup label={specialty.name}>
+                {#each specialty.items as item (item.id)}
+                  <option value={String(item.id)}>
+                    {item.name} ({formatDurations(item.durations)})
+                  </option>
+                {/each}
+              </optgroup>
+            {/each}
+          </select>
+          {#if needsTreatment}
+            <div id="treatmentId-help" class="auth-help-text">
+              Para cambiar horario, odontólogo o paciente, elegí una prestación.
+              El motivo se puede editar igual.
+              {#if !data.treatmentsError && treatments.length === 0}
+                {#if isDentistRole}
+                  No tenés prestaciones habilitadas: pedile a administración que
+                  las cargue.
+                {:else}
+                  No hay ninguna para reservar: creala en
+                  <a href="/treatments">Prestaciones</a>.
+                {/if}
+              {/if}
+            </div>
+          {/if}
+        </div>
+        {#if durationOptions.length > 1}
+          <DurationChoice
+            options={durationOptions}
+            value={duration}
+            onchoose={(minutes) => (selectedDuration = minutes)}
+          />
+        {/if}
+        {#if durationOnly}
+          <input type="hidden" name="treatmentId" value={storedId} />
+        {/if}
+        {#if newChoice && duration}
+          <input type="hidden" name="durationMinutes" value={duration} />
+        {/if}
+      {/if}
+
       <!-- Seleccionar Odontólogo -->
       <div class="row">
         <div class="col-md-12 mb-3">
@@ -269,7 +517,7 @@
             required
           >
             <option value="" disabled>Elegí un odontólogo</option>
-            {#each data.dentists as dentist (dentist.id)}
+            {#each dentistOptions as dentist (dentist.id)}
               <option value={String(dentist.id)}>
                 Dr/a. {dentist.firstName}
                 {dentist.lastName} (Mat. {dentist.registrationNumber})
@@ -328,8 +576,10 @@
             id="appointmentTime"
             name="appointmentTime"
             min={keepsReservation ? undefined : "08:00"}
-            max={keepsReservation ? undefined : "17:30"}
-            step={keepsReservation ? undefined : 1800}
+            max={keepsReservation
+              ? undefined
+              : latestStart(duration ?? storedDuration)}
+            step={keepsReservation ? undefined : 900}
             bind:value={selectedTime}
             readonly={isInProgress}
             aria-invalid={fieldErrorFor(fieldErrors, "time")
@@ -351,6 +601,22 @@
         {APPOINTMENT_HOURS_HELP}
       </div>
 
+      {#if !isInProgress && !needsTreatment}
+        <StaffSlots
+          {slotState}
+          {duration}
+          selected={selectedTime}
+          message={slotsUrl
+            ? slotAnnouncement(slotState, duration, droppedTime)
+            : "Elegí prestación, odontólogo y día para ver los horarios libres."}
+          onpick={(start) => {
+            selectedTime = start;
+            droppedTime = "";
+          }}
+          onretry={() => slotLoader.reload()}
+        />
+      {/if}
+
       <!-- Descripción -->
       <div class="mb-3">
         <label for="description" class="form-label">Descripción / Motivo</label>
@@ -358,10 +624,7 @@
           <AppointmentReasonSelect
             class="form-select auth-input"
             reasons={data.demo.appointmentReasons}
-            value={restoreLegacyReason(
-              appointment.description || "",
-              data.appointment?.description,
-            )}
+            bind:value={description}
             current={data.appointment?.description || ""}
             invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
             describedby={fieldErrorFor(fieldErrors, "description")
@@ -378,7 +641,7 @@
             name="description"
             rows="3"
             placeholder="Ingresá el motivo de la consulta"
-            value={appointment.description || ""}
+            bind:value={description}
             aria-invalid={fieldErrorFor(fieldErrors, "description")
               ? "true"
               : undefined}
