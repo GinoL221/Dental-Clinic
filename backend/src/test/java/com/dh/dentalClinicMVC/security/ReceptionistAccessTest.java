@@ -147,6 +147,7 @@ class ReceptionistAccessTest {
         endpoint("PATCH", "/appointments/{id}/status", "{\"status\":\"CANCELLED\"}"),
         endpoint("GET", "/patients", null),
         endpoint("POST", "/patients", PATIENT),
+        endpoint("POST", "/patients/{id}/temporary-password", null),
         endpoint("GET", "/patients/{id}", null),
         endpoint("PUT", "/patients/{id}", PATIENT),
         endpoint("DELETE", "/patients/{id}", null),

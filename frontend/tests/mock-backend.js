@@ -680,6 +680,33 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    const patientResetMatch = url.pathname.match(
+      /^\/api\/patients\/(\d+)\/temporary-password$/,
+    );
+    if (patientResetMatch && req.method === "POST") {
+      if (user?.role !== "ADMIN") {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Sin permisos" }));
+        return;
+      }
+      const patient = patientsState[Number(patientResetMatch[1])];
+      if (!patient) {
+        res.writeHead(404);
+        res.end(JSON.stringify({ message: "Paciente no encontrado" }));
+        return;
+      }
+      res.writeHead(200, { "Cache-Control": "no-store" });
+      res.end(
+        JSON.stringify({
+          id: patient.id,
+          firstName: patient.firstName,
+          lastName: patient.lastName,
+          email: patient.email,
+          temporaryPassword: "SyntheticReset123!",
+        }),
+      );
+      return;
+    }
     const resetMatch = url.pathname.match(
       /^\/api\/receptionists\/(\d+)\/temporary-password$/,
     );

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dh.dentalClinicMVC.dto.PatientRequestDTO;
 import com.dh.dentalClinicMVC.entity.Role;
+import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -26,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -52,14 +54,20 @@ class PatientPhoneTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
+  @Autowired private IPatientRepository patients;
 
-  private static RequestPostProcessor authAs(String email, Role role) {
+  private RequestPostProcessor authAs(String email, Role role) {
     SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(AppUserAuthentication.of(email, role));
+    var patient = role == Role.PATIENT ? patients.findByEmail(email).orElse(null) : null;
+    context.setAuthentication(
+        patient == null
+            ? AppUserAuthentication.of(email, role)
+            : UsernamePasswordAuthenticationToken.authenticated(
+                patient, null, patient.getAuthorities()));
     return SecurityMockMvcRequestPostProcessors.securityContext(context);
   }
 
-  private static RequestPostProcessor admin() {
+  private RequestPostProcessor admin() {
     return authAs("admin@test.com", Role.ADMIN);
   }
 
@@ -92,9 +100,12 @@ class PatientPhoneTest {
   }
 
   private long createPatient(String phone) throws Exception {
+    Map<String, Object> body = patientBody(phone);
+    // The self-update examples exercise an active account, not a first-login session.
+    body.put("password", "ActiveTest123!");
     String response =
         mockMvc
-            .perform(json(post("/patients"), patientBody(phone)).with(admin()))
+            .perform(json(post("/patients"), body).with(admin()))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()

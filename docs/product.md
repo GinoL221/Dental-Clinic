@@ -55,7 +55,7 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 - Historia clínica, odontograma, tratamientos y facturación.
 - Notificaciones por email o SMS y recordatorios.
 - Disponibilidad horaria configurable por odontólogo (el horario es fijo, ver §5).
-- Recuperación autónoma de contraseña; administración sí puede generar otra clave temporal para recepción.
+- Recuperación autónoma de contraseña; administración puede generar otra clave temporal para recepción y pacientes.
 
 ## 3. Roles y matriz de permisos
 
@@ -67,6 +67,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Pacientes: listar         | Sí      | Sí                                      | —                                    | —              |
 | Pacientes: ver por id     | Sí      | Sí                                      | Solo el propio                       | —              |
 | Pacientes: crear / borrar | Sí      | —                                       | —                                    | —              |
+| Pacientes: generar clave temporal | Sí | — | — | — |
 | Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email, DNI ni fecha de admisión) | —              |
 | Recepción: buscar, identificar y registrar pacientes | Sí | — | — | Sí |
 | Odontólogos: listar           | Sí      | Sí                                      | Sí                                   | —              |
@@ -110,7 +111,7 @@ Reglas de integridad relevantes:
 
 - Un odontólogo no puede tener dos turnos **activos** en la misma fecha y hora: restricción única `uk_appointment_active_dentist_slot` sobre `(dentist_id, date, time, active_slot)`; `active_slot` es nulo cuando el turno está cancelado, así un horario cancelado queda libre.
 - DNI (`cardIdentity`), matrícula y email son únicos.
-- Si un `ADMIN` da de alta un paciente u odontólogo sin especificar contraseña, `UserPasswordPolicy.resolveForCreate(...)` genera una contraseña temporal aleatoria de 14 caracteres con `SecureRandom`, el servicio persiste `mustChangePassword = true` en el usuario y el servicio completa el DTO de respuesta con `temporaryPassword` para que el `POST` la devuelva por única vez (`UserPasswordPolicy.java:50-57`, `PatientServiceImpl.java:50-87`, `DentistServiceImpl.java:47-84`). En `/patients/add` y `/dentists/add`, el frontend muestra esa clave generada por única vez con botón de copia antes de volver al listado.
+- Si un `ADMIN` da de alta un paciente u odontólogo sin especificar contraseña, `UserPasswordPolicy.resolveForCreate(...)` genera una contraseña temporal aleatoria de 14 caracteres con `SecureRandom`, el servicio persiste `mustChangePassword = true` en el usuario y el servicio completa el DTO de respuesta con `temporaryPassword` para que el `POST` la devuelva por única vez (`UserPasswordPolicy.java:50-57`, `PatientServiceImpl.java:50-87`, `DentistServiceImpl.java:47-84`). En `/patients/add` y `/dentists/add`, el frontend muestra esa clave generada por única vez con botón de copia antes de volver al listado. En `/patients`, administración también puede generar una clave nueva para un paciente: invalida la anterior y sus sesiones y exige cambiarla. Las cuentas demo protegidas se rechazan; si se pierde la respuesta, puede generar otra y solo vale la última.
 
 ## 5. Turnos
 

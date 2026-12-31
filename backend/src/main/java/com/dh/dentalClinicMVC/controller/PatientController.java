@@ -2,6 +2,8 @@ package com.dh.dentalClinicMVC.controller;
 
 import com.dh.dentalClinicMVC.dto.PatientRequestDTO;
 import com.dh.dentalClinicMVC.dto.PatientResponseDTO;
+import com.dh.dentalClinicMVC.dto.PatientTemporaryPasswordDTO;
+import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.exception.ErrorResponse;
 import com.dh.dentalClinicMVC.exception.PasswordChangeNotAllowedException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
@@ -86,36 +88,74 @@ public class PatientController {
       @PathVariable Long id, @Valid @RequestBody PatientRequestDTO requestDTO, Authentication auth)
       throws ResourceNotFoundException {
     boolean isAdmin = AuthorizationUtils.hasRole(auth, "ROLE_ADMIN");
-
-    if (!isAdmin) {
-      PatientResponseDTO own =
-          patientService
-              .findByEmailAsDTO(auth.getName())
-              .orElseThrow(
-                  () -> {
-                    log.warn(
-                        "Stale principal: no patient record found for authenticated principal {}",
-                        auth.getName());
-                    return new StalePrincipalException();
-                  });
-      if (!own.getId().equals(id)) {
-        log.warn("IDOR attempt: patient {} tried to update record of patient {}", own.getId(), id);
-        throw new AccessDeniedException("No tienes permisos para realizar esta acción");
-      }
-      requestDTO.setEmail(null); // email not self-changeable here
-      requestDTO.setCardIdentity(
-          null); // avoid confusing unique-constraint collision on self-update
-      requestDTO.setAdmissionDate(null); // admission date is clinic-managed, not self-changeable
-      if (!isBlank(requestDTO.getPassword())) {
-        // T5 (auth-security-hardening S1): password rotation goes through
-        // /auth/change-password; a self-update carrying a password is rejected
-        // with 400 and persists nothing.
-        throw new PasswordChangeNotAllowedException();
-      }
+    if (isAdmin) {
+      return ResponseEntity.ok(patientService.update(id, requestDTO));
     }
+    if (!(auth.getPrincipal() instanceof User principal)) {
+      throw new StalePrincipalException();
+    }
+    PatientResponseDTO own =
+        patientService
+            .findByEmailAsDTO(auth.getName())
+            .orElseThrow(
+                () -> {
+                  log.warn(
+                      "Stale principal: no patient record found for authenticated principal {}",
+                      auth.getName());
+                  return new StalePrincipalException();
+                });
+    if (!own.getId().equals(id)) {
+      log.warn("IDOR attempt: patient {} tried to update record of patient {}", own.getId(), id);
+      throw new AccessDeniedException("No tienes permisos para realizar esta acción");
+    }
+    requestDTO.setEmail(null); // email not self-changeable here
+    requestDTO.setCardIdentity(null); // avoid confusing unique-constraint collision on self-update
+    requestDTO.setAdmissionDate(null); // admission date is clinic-managed, not self-changeable
+    if (!isBlank(requestDTO.getPassword())) {
+      // T5 (auth-security-hardening S1): password rotation goes through
+      // /auth/change-password; a self-update carrying a password is rejected
+      // with 400 and persists nothing.
+      throw new PasswordChangeNotAllowedException();
+    }
+    if (!own.getId().equals(principal.getId())) {
+      throw new StalePrincipalException();
+    }
+    return ResponseEntity.ok(
+        patientService.updateOwn(id, requestDTO, principal.getId(), principal.getTokenVersion()));
+  }
 
-    PatientResponseDTO updated = patientService.update(id, requestDTO);
-    return ResponseEntity.ok(updated);
+  @Operation(
+      summary = "Genera una contraseña temporal nueva para un paciente",
+      description = "La contraseña anterior y las sesiones abiertas dejan de servir.")
+  @ApiResponse(responseCode = "200", description = "Contraseña temporal, visible solo aquí")
+  @ApiResponse(
+      responseCode = "403",
+      description = "Sin permiso o cuenta demo protegida",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "No es una cuenta de paciente",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "La cuenta cambió durante la operación",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @PostMapping("/{id}/temporary-password")
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<PatientTemporaryPasswordDTO> resetPassword(@PathVariable Long id)
+      throws ResourceNotFoundException {
+    return ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(patientService.resetPassword(id));
   }
 
   // Endpoint que nos permite eliminar

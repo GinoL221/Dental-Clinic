@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -71,9 +72,15 @@ class PatientControllerAuthzTest {
     return patientRepository.save(patient);
   }
 
-  private static RequestPostProcessor authAs(String email, String role) {
+  private RequestPostProcessor authAs(String email, String role) {
     SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(AppUserAuthentication.of(email, Role.valueOf(role)));
+    Patient patient =
+        "PATIENT".equals(role) ? patientRepository.findByEmail(email).orElse(null) : null;
+    context.setAuthentication(
+        patient == null
+            ? AppUserAuthentication.of(email, Role.valueOf(role))
+            : UsernamePasswordAuthenticationToken.authenticated(
+                patient, null, patient.getAuthorities()));
     return SecurityMockMvcRequestPostProcessors.securityContext(context);
   }
 

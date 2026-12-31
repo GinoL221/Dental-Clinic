@@ -88,6 +88,88 @@ async function attendPatient(page, request) {
   await expectNoA11yViolations(page);
 }
 
+test("administration recovers a patient credential (S7)", async ({
+  adminPage,
+  page,
+  request,
+}) => {
+  const dni = String(10_000_000 + Math.floor(Math.random() * 89_999_999));
+  const email = `patient.reset.${dni}@example.invalid`;
+  await adminPage.goto("/reception/patients/add");
+  await adminPage.getByLabel(/DNI/).fill(dni);
+  await adminPage.getByLabel(/^Nombre/).fill("Paciente");
+  await adminPage.getByLabel(/Apellido/).fill("Prueba");
+  await adminPage.getByLabel(/Email/).fill(email);
+  await adminPage.getByLabel(/Teléfono/).fill("11 4444-2222");
+  await adminPage.getByRole("button", { name: "Registrar paciente" }).click();
+  const panel = adminPage.locator("#temporary-password-value");
+  await expect(panel).toBeVisible();
+  const oldPassword = await panel.textContent();
+  const oldLogin = await request.post(`${backendUrl()}/api/auth/login`, {
+    data: { email, password: oldPassword },
+  });
+  expect(oldLogin.status()).toBe(200);
+  const oldToken = (await oldLogin.json()).token;
+  expect(oldToken).toBeTruthy();
+  // A patient cannot issue a credential, even for their own account.
+  const selfId = (
+    await request.get(`${backendUrl()}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${oldToken}` },
+    })
+  ).json();
+  const self = await selfId;
+  expect(
+    (
+      await request.post(
+        `${backendUrl()}/api/patients/${self.id}/temporary-password`,
+        { headers: { Authorization: `Bearer ${oldToken}` } },
+      )
+    ).status(),
+  ).toBe(403);
+  const leave = adminPage.getByRole("link", { name: "Ir a la búsqueda" });
+  await leave.click();
+  await expect(adminPage.locator(".admin-leave-warning")).toBeVisible();
+  await leave.click();
+  await adminPage.goto("/patients");
+  const row = adminPage.locator("tbody tr").filter({ hasText: email });
+  await row.getByRole("button", { name: /Generar contraseña nueva/ }).click();
+  await adminPage
+    .getByRole("dialog")
+    .getByRole("button", { name: "Generar", exact: true })
+    .click();
+  await expect(panel).toBeVisible();
+  const newPassword = await panel.textContent();
+  expect(newPassword).toBeTruthy();
+  expect(
+    (
+      await request.get(`${backendUrl()}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${oldToken}` },
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await request.post(`${backendUrl()}/api/auth/login`, {
+        data: { email, password: oldPassword },
+      })
+    ).status(),
+  ).toBe(401);
+  const newLogin = await request.post(`${backendUrl()}/api/auth/login`, {
+    data: { email, password: newPassword },
+  });
+  expect(newLogin.status()).toBe(200);
+  expect((await newLogin.json()).mustChangePassword).toBe(true);
+  const login = new LoginPage(page);
+  await login.goto();
+  await login.login(email, newPassword || "");
+  await expect(page).toHaveURL(/\/users\/change-password/);
+  await page.locator("#currentPassword").fill(newPassword || "");
+  await page.locator("#newPassword").fill("SyntheticPatientFinal456!");
+  await page.locator("#confirmPassword").fill("SyntheticPatientFinal456!");
+  await page.getByRole("button", { name: "Guardar nueva contraseña" }).click();
+  await expect(page).toHaveURL(/\/appointments/);
+});
+
 test("reception account creation, restricted access and credential recovery", async ({
   adminPage,
   page,
