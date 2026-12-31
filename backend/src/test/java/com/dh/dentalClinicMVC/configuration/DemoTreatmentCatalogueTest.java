@@ -7,6 +7,7 @@ import com.dh.dentalClinicMVC.dto.TreatmentUpdateDTO;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.ITreatmentService;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The demo treatment catalogue: its exact content and how seeding treats an existing database.
@@ -51,6 +53,7 @@ class DemoTreatmentCatalogueTest {
   @Autowired private IUserRepository userRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private EntityManagerFactory entityManagerFactory;
+  @Autowired private EntityManager entityManager;
 
   @BeforeEach
   void seededCatalogue() {
@@ -61,6 +64,31 @@ class DemoTreatmentCatalogueTest {
   @Test
   void demoSeedsExactlyTheApprovedCatalogueForTheFourDentists() {
     assertEquals(DemoCatalogueExpectation.ROWS, DemoCatalogueExpectation.rows(treatmentService));
+  }
+
+  @Test
+  @Transactional
+  void seedingRereadsSpecialtiesAlreadyLoadedInPersistenceContext() {
+    deleteCatalogue();
+    entityManager.clear();
+    var dentist = dentistRepository.findByEmail("maria.gonzalez@dentalclinic.com").orElseThrow();
+    dentist.getSpecialties().size();
+    long specialty =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM specialties WHERE name = 'Ortodoncia'", Long.class);
+    jdbcTemplate.update(
+        "DELETE FROM dentist_specialty WHERE dentist_id = ? AND specialty_id = ?",
+        dentist.getId(),
+        specialty);
+    demoSeedService.seedIfEmpty();
+    entityManager.flush();
+    assertEquals(
+        0,
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM dentist_treatment dt JOIN treatments t ON t.id = dt.treatment_id WHERE dt.dentist_id = ? AND t.specialty_id = ?",
+            Integer.class,
+            dentist.getId(),
+            specialty));
   }
 
   @Test

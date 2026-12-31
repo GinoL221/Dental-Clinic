@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,7 +60,7 @@ public class DemoResetService {
     this.demoResetProperties = demoResetProperties;
   }
 
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public void resetDemoData() {
     if (!demoModePolicy.isEnabled() || !demoResetProperties.enabled()) {
