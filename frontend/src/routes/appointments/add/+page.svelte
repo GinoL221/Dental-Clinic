@@ -233,20 +233,11 @@
     }
   });
 
-  onMount(() => {
-    isMounted = true;
-    return () => slotLoader.stop();
-  });
-
-  // Navigating to this route again (the top nav "Pedir turno") reuses the
-  // component, so the pending answer and the previous choices are dropped.
-  // It also runs after mounting from a link: `bookingUncertain` must survive it.
-  afterNavigate(({ type }) => {
-    if (type === "enter") return;
-    keeping.leave();
-    sentFromThisForm = false;
-    if (!data.isPatient) return;
-
+  /**
+   * Everything the patient chose. `bookingUncertain` is not a choice: it stays,
+   * so a booking that may exist keeps the form locked.
+   */
+  function clearChoices() {
     slotLoader.sync("");
     selectedTreatmentId = "";
     selectedDuration = "";
@@ -263,6 +254,21 @@
     clientDayError = "";
     clientTimeError = "";
     clientDurationError = "";
+  }
+
+  onMount(() => {
+    isMounted = true;
+    return () => slotLoader.stop();
+  });
+
+  // Navigating to this route again (the top nav "Pedir turno") reuses the
+  // component, so the pending answer and the previous choices are dropped.
+  // It also runs after mounting from a link.
+  afterNavigate(({ type }) => {
+    if (type === "enter") return;
+    keeping.leave();
+    sentFromThisForm = false;
+    if (data.isPatient) clearChoices();
   });
 
   /** @param {string} minutes */
