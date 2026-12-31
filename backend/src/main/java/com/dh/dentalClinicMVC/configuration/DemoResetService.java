@@ -23,11 +23,14 @@ public class DemoResetService {
 
   private static final Logger log = LoggerFactory.getLogger(DemoResetService.class);
 
-  // Ordered child-to-parent per V1__create_initial_schema.sql foreign keys.
+  // Ordered child-to-parent per the foreign keys of V1 and V9.
   // Uses DELETE FROM (never TRUNCATE) so MySQL preserves transactional rollback.
   private static final List<String> TABLES_IN_DELETE_ORDER =
       List.of(
           "appointments",
+          "dentist_treatment",
+          "treatment_durations",
+          "treatments",
           "dentist_specialty",
           "patients",
           "dentists",

@@ -58,6 +58,9 @@ class ReceptionistAccessTest {
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
           + "\"registrationNumber\":123}";
   private static final String SPECIALTY = "{\"name\":\"Ortodoncia\"}";
+  private static final String TREATMENT =
+      "{\"name\":\"Control\",\"specialtyId\":1,\"durations\":[30],\"directBooking\":false,"
+          + "\"active\":true}";
   private static final String RECEPTIONIST =
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\"}";
 
@@ -169,6 +172,11 @@ class ReceptionistAccessTest {
         endpoint("POST", "/specialties/dentists/{dentistId}/specialties/{specialtyId}", null),
         endpoint("DELETE", "/specialties/dentists/{dentistId}/specialties/{specialtyId}", null),
         endpoint("GET", "/specialties/dentists/{dentistId}/specialties", null),
+        endpoint("GET", "/treatments", null),
+        endpoint("POST", "/treatments", TREATMENT),
+        endpoint("PUT", "/treatments/{id}", TREATMENT),
+        endpoint("PUT", "/treatments/{id}/dentists/{dentistId}", null),
+        endpoint("DELETE", "/treatments/{id}/dentists/{dentistId}", null),
         endpoint("GET", "/dashboard/snapshot", null),
         endpoint("GET", "/receptionists", null),
         endpoint("POST", "/receptionists", RECEPTIONIST),

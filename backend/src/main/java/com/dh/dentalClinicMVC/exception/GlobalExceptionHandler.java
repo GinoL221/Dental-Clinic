@@ -1,5 +1,6 @@
 package com.dh.dentalClinicMVC.exception;
 
+import com.dh.dentalClinicMVC.service.impl.TreatmentServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -31,6 +32,9 @@ public class GlobalExceptionHandler {
       "uk_appointment_active_dentist_slot";
   private static final String APPOINTMENT_CONFLICT_MESSAGE =
       "El odontólogo ya tiene un turno en esa fecha y hora";
+
+  private static final String TREATMENT_NAME_CONSTRAINT = "uk_treatment_specialty_name";
+  private static final String TREATMENT_SPECIALTY_CONSTRAINT = "fk_treatment_specialty";
 
   // 404 - Ruta inexistente (ningún @RequestMapping coincide con el path solicitado).
   // Sin este handler, NoResourceFoundException/NoHandlerFoundException caían en el
@@ -74,20 +78,30 @@ public class GlobalExceptionHandler {
     String databaseMessage = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
     // Codes and names only: the database message quotes the rejected value.
     SQLException sql = e.getMostSpecificCause() instanceof SQLException cause ? cause : null;
+    String constraint =
+        e.getCause() instanceof org.hibernate.exception.ConstraintViolationException violation
+                && violation.getConstraintName() != null
+            ? violation.getConstraintName()
+            : "unknown";
     log.warn(
         "Integrity violation at [{}]: constraint {}, SQL state {}, vendor code {}",
         request.getDescription(false),
-        e.getCause() instanceof org.hibernate.exception.ConstraintViolationException violation
-            ? violation.getConstraintName()
-            : "unknown",
+        constraint,
         sql == null ? "unknown" : sql.getSQLState(),
         sql == null ? "unknown" : sql.getErrorCode());
 
+    // The reported name, not the whole message: a rejected value may quote any constraint.
+    // MySQL reports unique keys as table.name.
+    String constraintName =
+        constraint.substring(constraint.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     String message = "Error de datos duplicados";
     boolean uniquenessViolation = false;
     if (databaseMessage.contains(ACTIVE_APPOINTMENT_SLOT_CONSTRAINT)) {
       uniquenessViolation = true;
       message = APPOINTMENT_CONFLICT_MESSAGE;
+    } else if (constraintName.equals(TREATMENT_NAME_CONSTRAINT)) {
+      uniquenessViolation = true;
+      message = TreatmentServiceImpl.DUPLICATE_NAME_MESSAGE;
     } else if (databaseMessage.contains("unique") || databaseMessage.contains("duplicate")) {
       // Only uniqueness keywords classify as 409. A NOT NULL violation mentioning "email"
       // contains the column name but no uniqueness keyword and must stay 400.
@@ -101,10 +115,22 @@ public class GlobalExceptionHandler {
       }
     }
 
-    HttpStatus status = uniquenessViolation ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+    // A treatment and the deletion of its specialty raced; the foreign key decided.
+    boolean specialtyRace = constraintName.equals(TREATMENT_SPECIALTY_CONSTRAINT);
+    if (specialtyRace) {
+      message =
+          "La especialidad y sus prestaciones cambiaron mientras se guardaba. Actualizá la"
+              + " pantalla y volvé a intentar";
+    }
+
+    HttpStatus status =
+        uniquenessViolation || specialtyRace ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
     ErrorResponse error =
         ErrorResponse.builder()
-            .error(uniquenessViolation ? "Recurso duplicado" : "Error de integridad de datos")
+            .error(
+                uniquenessViolation
+                    ? "Recurso duplicado"
+                    : specialtyRace ? "Recurso en uso" : "Error de integridad de datos")
             .message(message)
             .path(request.getDescription(false).replace("uri=", ""))
             .status(status.value())

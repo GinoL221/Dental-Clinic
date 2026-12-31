@@ -24,6 +24,7 @@ import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.IDashboardSnapshotService;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +32,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -70,6 +72,7 @@ class DemoResetServiceTest {
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private JwtService jwtService;
   @Autowired private MockMvc mockMvc;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   void resetRestoresCleanDemoDatasetEvictsDashboardCacheAndPreservesDemoAdminSession()
@@ -122,6 +125,16 @@ class DemoResetServiceTest {
     assertEquals(11, patientRepository.count());
     assertEquals(16, userRepository.count());
 
+    // Catalogue rows referencing seeded rows must not stop the reset.
+    Long specialtyId = specialtyRepository.findAll().getFirst().getId();
+    jdbcTemplate.update(
+        "INSERT INTO treatments (id, name, specialty_id, direct_booking, active)"
+            + " VALUES (1, 'Control', ?, false, true)",
+        specialtyId);
+    jdbcTemplate.update("INSERT INTO treatment_durations (treatment_id, minutes) VALUES (1, 30)");
+    jdbcTemplate.update(
+        "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, 1)", maria.getId());
+
     User demoAdminBefore = userRepository.findByEmail("admin@dentalclinic.com").orElseThrow();
     String adminToken = jwtService.generateToken(demoAdminBefore);
 
@@ -134,6 +147,10 @@ class DemoResetServiceTest {
     assertEquals(15, userRepository.count());
     assertEquals(10, addressRepository.count());
     assertEquals(35, appointmentRepository.count());
+    for (String table : List.of("treatments", "treatment_durations", "dentist_treatment")) {
+      assertEquals(
+          0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
+    }
     assertNull(cache.get(DEFAULT_CACHE_KEY), "dashboardSnapshot cache must be evicted after reset");
 
     mockMvc

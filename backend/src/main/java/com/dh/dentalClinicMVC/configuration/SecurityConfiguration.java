@@ -152,6 +152,8 @@ public class SecurityConfiguration {
               }
               auth.requestMatchers("/admin/**")
                   .access(adminActiveSessionManager)
+                  .requestMatchers("/treatments", "/treatments/**")
+                  .access(adminActiveSessionManager)
                   .requestMatchers("/reception/**")
                   .access(receptionSessionManager)
                   .anyRequest()

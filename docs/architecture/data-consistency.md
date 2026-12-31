@@ -17,6 +17,14 @@
 
 [AppointmentServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentServiceImpl.java) usa `READ_COMMITTED` para alta, edición, transición y cancelación propia. [AppointmentScheduleGuard](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleGuard.java) requiere una transacción activa. Cuando existe una reserva a modificar, primero se bloquea el turno. Para reservar el intervalo, se bloquean las filas de los participantes por ID ascendente antes de comprobar superposiciones. No todos los caminos necesitan los mismos bloqueos.
 
+### Catálogo de prestaciones
+
+Implementado localmente, sin desplegar. [V9](../../backend/src/main/resources/db/migration/V9__add_treatment_catalogue.sql) crea `treatments` (nombre de hasta 100 caracteres, especialidad, reserva directa, activa; nombre único por especialidad, sin distinguir mayúsculas ni acentos con la intercalación de MySQL), `treatment_durations` (30, 45, 60 o 90, con CHECK; el servicio exige al menos una) y `dentist_treatment` (odontólogos habilitados). Las prestaciones se desactivan, no se borran, y no cambian de especialidad. Los turnos todavía no guardan prestación.
+
+[TreatmentServiceImpl](../../backend/src/main/java/com/dh/dentalClinicMVC/service/impl/TreatmentServiceImpl.java) y la quita de especialidades usan `READ_COMMITTED` y bloquean antes de leer. Editar una prestación bloquea su fila. Habilitar y deshabilitar bloquean primero la fila `users` del odontólogo y después la prestación; quitar una especialidad bloquea esa misma fila `users`, así no queda una prestación habilitada sin su especialidad. El orden con las reservas es turno, participantes por ID ascendente y prestación.
+
+La creación simultánea del mismo nombre la decide `uk_treatment_specialty_name`, y la carrera entre crear una prestación y borrar su especialidad la decide `fk_treatment_specialty`; ambas responden `409`. El borrado de un odontólogo sin turnos quita sus habilitaciones y bloquea primero la misma fila `users`: una habilitación simultánea se completa antes del borrado o responde `404`.
+
 No extrapolar ese protocolo al borrado administrativo ni al reset. En edición y estado, verificar con una prueba concurrente la titularidad si administración reasigna mientras el odontólogo espera: la comprobación del controlador es anterior al bloqueo. Es un escenario a comprobar, no un fallo reproducido.
 
 ### Credenciales de pacientes (T6)
@@ -38,7 +46,20 @@ La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page
 
 ## Migraciones y recuperación
 
-Preservar las [migraciones existentes](../../backend/src/main/resources/db/migration). Probar en MySQL 8.4 descartable tanto instalación limpia como actualización desde V5 con reservas históricas. Un esquema generado por Hibernate no demuestra que Flyway pueda actualizar datos existentes. Revertir código no revierte por sí solo una migración. V6 amplía el ENUM y el CHECK para `RECEPTIONIST`; el código anterior no debe recibir esas filas. Antes de volver atrás, planificar respaldo y tratamiento explícito de esas cuentas, y validar la compatibilidad del esquema y los datos. MySQL ejecuta este DDL sin transacción: un fallo puede dejar pasos parciales; inspeccionar las constraints y completar o deshacer los pasos antes de `flyway repair`, nunca tratar repair como rollback. V7 agrega `patients.phone`, admite nulos y no completa datos: para volver atrás no hace falta revertirla, el código anterior funciona con la columna extra (las fichas que cree quedan sin teléfono). V8 (implementada localmente, sin desplegar) agrega `appointments.duration_minutes`, con valor por defecto 30 y limitada a 30, 45, 60 o 90; los turnos existentes quedan en 30. El código anterior puede seguir insertando, pero ignora las duraciones largas: volver atrás deja de ser seguro cuando existe un turno de más de 30 minutos.
+Preservar las [migraciones existentes](../../backend/src/main/resources/db/migration). Probar en MySQL 8.4 descartable tanto instalación limpia como actualización desde V5 con reservas históricas. Un esquema generado por Hibernate no demuestra que Flyway pueda actualizar datos existentes. Revertir código no revierte por sí solo una migración. V6 amplía el ENUM y el CHECK para `RECEPTIONIST`; el código anterior no debe recibir esas filas. Antes de volver atrás, planificar respaldo y tratamiento explícito de esas cuentas, y validar la compatibilidad del esquema y los datos. MySQL ejecuta este DDL sin transacción: un fallo puede dejar pasos parciales; inspeccionar las constraints y completar o deshacer los pasos antes de `flyway repair`, nunca tratar repair como rollback. V7 agrega `patients.phone`, admite nulos y no completa datos: para volver atrás no hace falta revertirla, el código anterior funciona con la columna extra (las fichas que cree quedan sin teléfono). V8 (implementada localmente, sin desplegar) agrega `appointments.duration_minutes`, con valor por defecto 30 y limitada a 30, 45, 60 o 90; los turnos existentes quedan en 30. El código anterior puede seguir insertando, pero ignora las duraciones largas: volver atrás deja de ser seguro cuando existe un turno de más de 30 minutos. V9 (implementada localmente, sin desplegar) solo crea las tres tablas del catálogo, vacías; el código anterior no las usa, pero con filas en `dentist_treatment` no puede borrar a esos odontólogos, y con prestaciones no puede borrar su especialidad.
+
+### Si V8 se interrumpe entre sus dos sentencias
+
+MySQL confirma cada `ALTER` por separado: la columna puede quedar creada sin su CHECK y el arranque siguiente falla. Comprobar si existe `appointments.duration_minutes` sin la restricción `chk_appointment_duration`:
+
+```sql
+SELECT COUNT(*) FROM information_schema.columns
+ WHERE table_schema = DATABASE() AND table_name = 'appointments' AND column_name = 'duration_minutes';
+SELECT COUNT(*) FROM information_schema.table_constraints
+ WHERE table_schema = DATABASE() AND table_name = 'appointments' AND constraint_name = 'chk_appointment_duration';
+```
+
+Si el primero devuelve `1` y el segundo `0`, ejecutar `ALTER TABLE appointments DROP COLUMN duration_minutes;`, después `flyway repair` y volver a arrancar. Borrar la columna es seguro solo porque el arranque fallido todavía no admitió turnos largos. `repair` no deshace cambios del esquema.
 
 El [reset de demo](../../backend/src/main/java/com/dh/dentalClinicMVC/configuration/DemoResetService.java) borra una lista explícita de tablas y vuelve a sembrar datos dentro de una transacción. Por cada tabla nueva, revisar claves foráneas, orden de limpieza, semilla y fixtures. Verificar recuperación ante fallo y comportamiento frente a reservas simultáneas; no asumir que evitar dos resets simultáneos excluye otras escrituras.
 

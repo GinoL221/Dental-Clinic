@@ -18,6 +18,7 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -197,9 +198,13 @@ public class DentistServiceImpl implements IDentistService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public void delete(Long id) throws ResourceNotFoundException {
+    // Same first lock as enabling a treatment or booking: without it, both sides can deadlock.
+    if (appointmentRepository != null) {
+      appointmentRepository.lockUserById(id);
+    }
     Optional<Dentist> dentistToLookFor = findById(id);
 
     if (dentistToLookFor.isPresent()) {

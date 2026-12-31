@@ -66,7 +66,7 @@ El alta administrativa no usa este registro público. Ante un resultado incierto
 
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 
-El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**.
+El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**, salvo la carrera entre una prestación y el borrado de su especialidad, que devuelve **409** (ver catálogo de prestaciones).
 
 ### Caso especial: teléfono del paciente
 
@@ -119,6 +119,20 @@ Un `PUT` de paciente que leyó una versión anterior a la rotación responde `40
 `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.
 
 Las escrituras simultáneas se serializan con bloqueos de fila, porque la constraint única solo cubre inicios idénticos.
+
+### Caso especial: catálogo de prestaciones
+
+Implementado localmente, sin desplegar. `GET` y `POST /api/treatments`, `PUT /api/treatments/{id}`, y `PUT` y `DELETE /api/treatments/{id}/dentists/{dentistId}` son solo de `ADMIN` (`401` sin sesión, `403` otro rol). El alta responde `201`; habilitar y deshabilitar responden `204` aunque no cambien nada. No hay borrado de prestaciones.
+
+| Estado | Situación y mensaje |
+| --- | --- |
+| `400` | `El nombre de la prestación no puede estar vacío`, `El nombre de la prestación admite hasta 100 caracteres`, `La especialidad es obligatoria`, `Indicá al menos una duración`, `Indicá si admite reserva directa`, `Indicá si la prestación está activa` (con el prefijo `campo: ` y `fieldErrors`); `Las duraciones permitidas son 30, 45, 60 y 90 minutos`, `No repitas duraciones`, `Una prestación con reserva directa admite una sola duración`. |
+| `404` | `Prestación no encontrada con id: {id}`, `Dentista no encontrado con id: {id}`, `Especialidad no encontrada con id: {id}`. |
+| `409` | Nombre repetido en la especialidad, sin distinguir mayúsculas, acentos (en MySQL) ni espacios de más: `Ya existe una prestación con ese nombre en la especialidad. Usá otro nombre o editá la existente, aunque esté desactivada`. |
+| `409` | Habilitar sin la especialidad: `El odontólogo no tiene la especialidad de esta prestación. Asignásela antes de habilitarlo`. |
+| `409` | `DELETE /api/specialties/dentists/{dentistId}/specialties/{specialtyId}` con prestaciones habilitadas: `El odontólogo tiene prestaciones habilitadas de esta especialidad. Deshabilitalas antes de quitársela`. |
+| `409` | `DELETE /api/specialties/{id}` con prestaciones: `No se puede eliminar la especialidad porque tiene prestaciones. Conservala y desactivá las prestaciones que ya no se ofrezcan`. Si además está asignada a odontólogos, se informa primero esa asignación. |
+| `409` | Creación y borrado de la especialidad simultáneos: `La especialidad y sus prestaciones cambiaron mientras se guardaba. Actualizá la pantalla y volvé a intentar`. |
 
 ### Caso especial: horarios libres
 

@@ -4,13 +4,17 @@ import com.dh.dentalClinicMVC.dto.SpecialtyDTO;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Specialty;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
+import com.dh.dentalClinicMVC.exception.ResourceInUseException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
+import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.ISpecialtyRepository;
+import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
 import com.dh.dentalClinicMVC.service.ISpecialtyService;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -19,10 +23,18 @@ public class SpecialtyServiceImpl implements ISpecialtyService {
   private final ISpecialtyRepository specialtyRepository;
   private final IDentistRepository dentistRepository;
 
+  private final ITreatmentRepository treatmentRepository;
+  private final IAppointmentRepository appointmentRepository;
+
   public SpecialtyServiceImpl(
-      ISpecialtyRepository specialtyRepository, IDentistRepository dentistRepository) {
+      ISpecialtyRepository specialtyRepository,
+      IDentistRepository dentistRepository,
+      ITreatmentRepository treatmentRepository,
+      IAppointmentRepository appointmentRepository) {
     this.specialtyRepository = specialtyRepository;
     this.dentistRepository = dentistRepository;
+    this.treatmentRepository = treatmentRepository;
+    this.appointmentRepository = appointmentRepository;
   }
 
   private SpecialtyDTO toDTO(Specialty specialty) {
@@ -95,6 +107,12 @@ public class SpecialtyServiceImpl implements ISpecialtyService {
               + " dentista(s)");
     }
 
+    if (treatmentRepository.existsBySpecialtyId(id)) {
+      throw new ResourceInUseException(
+          "No se puede eliminar la especialidad porque tiene prestaciones. Conservala y desactivá"
+              + " las prestaciones que ya no se ofrezcan");
+    }
+
     specialtyRepository.deleteById(id);
   }
 
@@ -124,9 +142,11 @@ public class SpecialtyServiceImpl implements ISpecialtyService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public void removeSpecialtyFromDentist(Long dentistId, Long specialtyId)
       throws ResourceNotFoundException {
+    // Same lock as enabling a treatment, taken before anything is read.
+    appointmentRepository.lockUserById(dentistId);
     Dentist dentist =
         dentistRepository
             .findById(dentistId)
@@ -139,6 +159,13 @@ public class SpecialtyServiceImpl implements ISpecialtyService {
                 () ->
                     new ResourceNotFoundException(
                         "Especialidad no encontrada con id: " + specialtyId));
+
+    if (dentist.getTreatments().stream()
+        .anyMatch(treatment -> specialty.equals(treatment.getSpecialty()))) {
+      throw new ResourceInUseException(
+          "El odontólogo tiene prestaciones habilitadas de esta especialidad. Deshabilitalas antes"
+              + " de quitársela");
+    }
 
     dentist.getSpecialties().remove(specialty);
     dentistRepository.save(dentist);
