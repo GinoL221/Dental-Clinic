@@ -144,8 +144,7 @@ class TreatmentControllerTest {
 
     send(
             put("/treatments/{id}", id),
-            "{\"name\":\" Control anual \",\"specialtyId\":%d,\"durations\":[45,30],\"directBooking\":false,\"active\":false}"
-                .formatted(surgery))
+            "{\"name\":\" Control anual \",\"durations\":[45,30],\"directBooking\":false,\"active\":false}")
         .andExpect(status().isOk())
         .andExpect(content().json(expected, JsonCompareMode.STRICT));
 
@@ -158,6 +157,31 @@ class TreatmentControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("CONTROL ANUAL"))
         .andExpect(jsonPath("$.active").value(true));
+  }
+
+  @Test
+  void rejectsAnyExplicitSpecialtyOnEditWithoutChangingStoredFields() throws Exception {
+    long id = treatment("Control", orthodontics, "[30]", true);
+    long dentist = dentist(1, "Ana", "Paz", orthodontics);
+    enable(id, dentist).andExpect(status().isNoContent());
+    String before =
+        mockMvc.perform(get("/treatments")).andReturn().getResponse().getContentAsString();
+
+    for (String specialtyId :
+        List.of("null", Long.toString(orthodontics), Long.toString(surgery))) {
+      send(
+              put("/treatments/{id}", id),
+              "{\"name\":\"Otra\",\"specialtyId\":%s,\"durations\":[45,60],\"directBooking\":false,\"active\":false}"
+                  .formatted(specialtyId))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.fieldErrors.specialtyId")
+                  .value("La especialidad de una prestación no se puede cambiar"));
+      mockMvc
+          .perform(get("/treatments"))
+          .andExpect(status().isOk())
+          .andExpect(content().json(before, JsonCompareMode.STRICT));
+    }
   }
 
   @ParameterizedTest
