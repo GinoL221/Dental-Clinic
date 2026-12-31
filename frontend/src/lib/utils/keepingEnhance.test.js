@@ -23,7 +23,7 @@ describe("createKeepingEnhance", () => {
       await after({ result: { type: "success", data }, update });
       expect(update).toHaveBeenCalledWith({
         reset: false,
-        invalidateAll: reload,
+        refreshAll: reload,
       });
       expect(onDone).toHaveBeenCalledWith(false);
     },
@@ -62,5 +62,52 @@ describe("createKeepingEnhance", () => {
     }
     expect(update).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith(false);
+  });
+
+  it("drops the sent values of a rejection so newer edits survive", async () => {
+    const { handler } = setup();
+    const result = {
+      type: "success",
+      data: { success: false, error: "No", oldData: { name: "sent" } },
+    };
+    const after = handler({ cancel: vi.fn(), submitter: null });
+    await after({ result, update: vi.fn() });
+    expect(result.data).toEqual({ success: false, error: "No" });
+  });
+
+  it("ignores an answer for a page left and opened again", async () => {
+    const { handler, onDone } = setup();
+    const update = vi.fn();
+    const formElement = document.createElement("form");
+    document.body.append(formElement);
+    const after = handler({ cancel: vi.fn(), submitter: null, formElement });
+    // Leaving destroys the form; returning to the same path builds another one.
+    formElement.remove();
+    await after({ result: { type: "redirect" }, update });
+    expect(update).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledWith(false);
+  });
+
+  it("ignores an answer after the page says it was left", async () => {
+    const { handler } = setup();
+    const update = vi.fn();
+    const after = handler({ cancel: vi.fn(), submitter: null });
+    handler.leave();
+    await after({ result: { type: "redirect" }, update });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("follows up only on an answer it applied", async () => {
+    const onAnswer = vi.fn();
+    const handler = /** @type {any} */ (
+      createKeepingEnhance({ onStart: vi.fn(), onDone: vi.fn(), onAnswer })
+    );
+    const result = { type: "success", data: { success: false } };
+    await handler({ cancel: vi.fn() })({ result, update: vi.fn() });
+    expect(onAnswer).toHaveBeenCalledWith(result);
+    const after = handler({ cancel: vi.fn() });
+    handler.leave();
+    await after({ result, update: vi.fn() });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 });

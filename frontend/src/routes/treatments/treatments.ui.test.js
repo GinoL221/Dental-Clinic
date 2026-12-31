@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { tick } from "svelte";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@testing-library/svelte";
 import { enhance } from "$app/forms";
@@ -236,4 +237,69 @@ describe("Edit treatment", () => {
       );
     },
   );
+});
+
+describe("Treatment forms while a request is pending (D22)", () => {
+  const REJECTED = {
+    success: false,
+    fieldErrors: {
+      name: "El nombre de la prestación no puede estar vacío",
+      specialtyId: "La especialidad es obligatoria",
+    },
+    oldData: {
+      name: "Enviado",
+      specialtyId: "3",
+      durations: [30],
+      directBooking: false,
+    },
+  };
+
+  /** The handler the last rendered form registered. */
+  const handler = () =>
+    /** @type {any} */ (vi.mocked(enhance).mock.calls.at(-1)?.[1]);
+
+  const renderAdd = (/** @type {any} */ form = null) =>
+    render(AddPage, {
+      props: { data: /** @type {any} */ ({ specialties: [ORTHO] }), form },
+    });
+
+  it("drops old field errors when the form is sent again", async () => {
+    renderAdd(REJECTED);
+    expect(
+      screen.getAllByText("La especialidad es obligatoria").length,
+    ).toBeGreaterThan(0);
+    const after = handler()({ cancel: vi.fn() });
+    await tick();
+    expect(screen.queryAllByText("La especialidad es obligatoria")).toEqual([]);
+    await after({ result: { type: "error" }, update: vi.fn() });
+    expect(screen.queryAllByText("La especialidad es obligatoria")).toEqual([]);
+    expect(screen.getByLabelText(/^Nombre/)).not.toHaveAttribute(
+      "aria-invalid",
+    );
+  });
+
+  it("keeps what was typed while the rejected request was pending", async () => {
+    const user = userEvent.setup();
+    const view = renderAdd();
+    const name = screen.getByLabelText(/^Nombre/);
+    await user.type(name, "Control");
+    const after = handler()({ cancel: vi.fn() });
+    await user.type(name, " anual");
+    const result = {
+      type: "success",
+      data: {
+        success: false,
+        error: "Ya existe una prestación con ese nombre en la especialidad",
+        oldData: { ...REJECTED.oldData, name: "Control" },
+      },
+    };
+    await after({
+      result,
+      update: async () => {
+        await view.rerender({ form: /** @type {any} */ (result.data) });
+      },
+    });
+    expect(name).toHaveValue("Control anual");
+    expect(screen.getByRole("alert")).toHaveTextContent("Ya existe");
+  });
 });

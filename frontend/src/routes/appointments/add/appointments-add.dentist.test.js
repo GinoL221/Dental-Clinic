@@ -52,6 +52,7 @@ import AppointmentsAddPage from "./+page.svelte";
 
 describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     lastActionResult = null;
     updateFormProp = null;
     vi.restoreAllMocks();
@@ -91,11 +92,25 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
       role: "DENTIST",
     },
     initialDentistId: "2",
+    treatments: [
+      {
+        id: 1,
+        name: "Control",
+        specialty: { id: 2, name: "Clínica" },
+        durations: [30],
+        dentists: [{ id: 2, firstName: "María", lastName: "González" }],
+      },
+    ],
+    treatmentsError: "",
     clinicNowIso: "2026-12-25T13:00:00.000Z",
   });
 
   it("keeps #dentistId and hidden mirror locked to '2' (not dentists[0]) after a { success: false } response", async () => {
     const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(["10:00"]))),
+    );
 
     lastActionResult = {
       type: "success",
@@ -135,6 +150,7 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
     expect(hiddenDentist).toHaveValue("2");
 
     await user.selectOptions(patientSelect, "1");
+    await user.selectOptions(screen.getByLabelText(/^Prestación/), "1");
     await user.type(
       /** @type {HTMLElement} */ (container.querySelector("#appointmentDate")),
       "2026-12-28",
@@ -185,7 +201,7 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
     expect(container.querySelector("#patientSelect")).toHaveValue("1");
   });
 
-  it("loads available 30-min slots for DENTIST and fills #appointmentTime when clicking a slot chip", async () => {
+  it("loads available slots for DENTIST and fills #appointmentTime when clicking a slot chip", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -203,14 +219,15 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
       ),
       "1",
     );
+    await user.selectOptions(screen.getByLabelText(/^Prestación/), "1");
     await user.type(
       /** @type {HTMLElement} */ (container.querySelector("#appointmentDate")),
       "2026-12-28",
     );
 
-    const slotBtn = await screen.findByRole("button", { name: "09:30" });
+    const slotBtn = await screen.findByRole("button", { name: "09:30–10:00" });
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/appointments/availability?dentistId=2&date=2026-12-28&patientId=1",
+      "/api/appointments/availability?dentistId=2&date=2026-12-28&treatmentId=1&durationMinutes=30&patientId=1",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
 
@@ -219,7 +236,7 @@ describe("Dentist /appointments/add locked dentistId after failed submit (JD-01)
     expect(slotBtn).toHaveAttribute("aria-pressed", "true");
     await fireEvent.input(
       /** @type {HTMLElement} */ (container.querySelector("#appointmentTime")),
-      { target: { value: "10:15" } },
+      { target: { value: "10:10" } },
     );
     expect(container.querySelector("#appointmentTime")).toBeInvalid();
     vi.unstubAllGlobals();

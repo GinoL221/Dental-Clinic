@@ -1,33 +1,50 @@
 /**
  * `use:enhance` handler that keeps what was typed. A lost response never
  * replaces the page with an error screen, and page data is reloaded only after
- * a confirmed change: reloading during an outage would drop the form. An answer
- * that arrives after leaving the page is ignored, redirects included.
+ * a confirmed change: reloading during an outage would drop the form. A
+ * rejection does not restore the values that were sent, so edits made while
+ * waiting survive. An answer that arrives after leaving the page is ignored,
+ * redirects included, even when the same path is open again.
  *
  * @param {Object} options
  * @param {(submitter: HTMLElement | null) => void} options.onStart Receives the
  *   button that sent the form.
  * @param {(lost: boolean) => void | Promise<void>} options.onDone
- * @returns {import('$app/forms').SubmitFunction}
+ * @param {(result: any) => void | Promise<void>} [options.onAnswer] Follows an
+ *   answer that was applied to the page.
+ * @returns {import('$app/forms').SubmitFunction & { leave: () => void }}
+ *   `leave` drops the pending answer of a page that is reused in place.
  */
-export function createKeepingEnhance({ onStart, onDone }) {
+export function createKeepingEnhance({ onStart, onDone, onAnswer }) {
   let waiting = false;
-  return ({ cancel, submitter }) => {
+  let visit = 0;
+
+  /** @type {import('$app/forms').SubmitFunction} */
+  const handler = ({ cancel, submitter, formElement }) => {
     if (waiting) {
       cancel();
       return;
     }
     waiting = true;
     const sentFrom = location.pathname;
+    const sentIn = visit;
     onStart(submitter);
     return async ({ result, update }) => {
-      const left = location.pathname !== sentFrom;
+      // Leaving destroys the form; coming back builds another one.
+      const left =
+        location.pathname !== sentFrom ||
+        visit !== sentIn ||
+        formElement?.isConnected === false;
       try {
         if (!left && result.type !== "error") {
-          const rejected =
-            "data" in result &&
-            /** @type {any} */ (result.data)?.success === false;
-          await update({ reset: false, invalidateAll: !rejected });
+          const data = /** @type {any} */ (
+            "data" in result ? result.data : undefined
+          );
+          const rejected = data?.success === false;
+          // The fields already hold what was sent, plus any later edit.
+          if (rejected) delete data.oldData;
+          await update({ reset: false, refreshAll: !rejected });
+          await onAnswer?.(result);
         }
       } finally {
         waiting = false;
@@ -35,4 +52,10 @@ export function createKeepingEnhance({ onStart, onDone }) {
       }
     };
   };
+
+  return Object.assign(handler, {
+    leave() {
+      visit += 1;
+    },
+  });
 }
