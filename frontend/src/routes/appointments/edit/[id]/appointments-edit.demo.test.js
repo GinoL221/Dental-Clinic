@@ -16,7 +16,7 @@ async function submittedDescription(demoMode, stored, sent) {
     Promise.resolve(
       endpoint === "/api/auth/demo-config"
         ? { demoMode, demoResetEnabled: false, appointmentReasons: [] }
-        : { description: stored, status: "SCHEDULED" },
+        : { id: 1, description: stored, status: "SCHEDULED" },
     ),
   );
   const event = createMockEvent({

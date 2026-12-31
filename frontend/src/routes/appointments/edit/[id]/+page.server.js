@@ -11,6 +11,10 @@ import {
 } from "../../../../lib/serverErrors.js";
 import { getDemoConfig } from "../../../../lib/server/demoConfig.js";
 import {
+  loadBookableTreatments,
+  readTreatmentChoice,
+} from "../../../../lib/server/booking.js";
+import {
   requireClinicRole,
   requireSession,
 } from "../../../../lib/sessionGuard.js";
@@ -18,8 +22,31 @@ import {
   usefulErrorMessage,
   getStatusLabel,
 } from "../../../../lib/utils/formatters.js";
+import { CATALOGUE_UNAVAILABLE_MESSAGE } from "../../../../lib/utils/booking.js";
 import { canTransition } from "../../../../lib/utils/statusMachine.js";
 import { parseNumericId } from "../../../../lib/validation/routeId.js";
+
+/**
+ * Who is enabled for a treatment, or `null` when it cannot be known. Only
+ * administration may read the whole catalogue.
+ *
+ * @param {number} treatmentId
+ * @param {string} token
+ * @returns {Promise<number[] | null>}
+ */
+async function enabledDentistIds(treatmentId, token) {
+  try {
+    const catalogue = await apiFetch("/api/treatments", {
+      headers: getAuthHeaders(token),
+    });
+    const stored = catalogue.find(
+      (/** @type {any} */ t) => t.id === treatmentId,
+    );
+    return stored.dentists.map((/** @type {any} */ d) => d.id);
+  } catch {
+    return null;
+  }
+}
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals, url }) {
@@ -32,15 +59,33 @@ export async function load({ params, locals, url }) {
   }
 
   try {
-    const [appointment, patients, dentists] = await Promise.all([
+    const [appointment, patients, dentists, catalogue] = await Promise.all([
       apiFetch(`/api/appointments/${appointmentId}`, {
         headers: getAuthHeaders(token),
       }),
       apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
       apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
+      loadBookableTreatments(token),
     ]);
 
-    return { appointment, patients, dentists };
+    let { treatmentsError } = catalogue;
+    let storedDentistIds = null;
+    if (user.role === "ADMIN" && appointment?.treatmentId) {
+      storedDentistIds = await enabledDentistIds(
+        appointment.treatmentId,
+        token,
+      );
+      if (!storedDentistIds) treatmentsError = CATALOGUE_UNAVAILABLE_MESSAGE;
+    }
+
+    return {
+      appointment,
+      patients,
+      dentists,
+      treatments: catalogue.treatments,
+      treatmentsError,
+      storedDentistIds,
+    };
   } catch (err) {
     handleLoaderError(err, {
       notFoundMessage: "Turno no encontrado.",
@@ -81,12 +126,26 @@ export const actions = {
     // PUT-only flow runs untouched.
     const status = String(data.get("status") || "");
 
+    const treatment = readTreatmentChoice(data);
+    const oldData = {
+      patientId,
+      dentistId,
+      appointmentDate,
+      appointmentTime,
+      description,
+      status,
+      ...treatment.oldData,
+    };
+    const unconfirmed =
+      "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.";
+
     const appointmentData = {
       patientId: patientId ? parseInt(patientId) : null,
       dentistId: dentistId ? parseInt(dentistId) : null,
       date: appointmentDate,
       time: appointmentTime,
       description: description || "",
+      ...treatment.body,
     };
 
     try {
@@ -107,14 +166,7 @@ export const actions = {
           return {
             success: false,
             error: `No se puede cambiar el estado de ${getStatusLabel(current.status)} a ${getStatusLabel(status)}.`,
-            oldData: {
-              patientId,
-              dentistId,
-              appointmentDate,
-              appointmentTime,
-              description,
-              status,
-            },
+            oldData,
           };
         }
       }
@@ -134,7 +186,7 @@ export const actions = {
         appointmentData.description = restoreLegacyReason(description, stored);
       }
 
-      await apiFetch(`/api/appointments/${appointmentId}`, {
+      const saved = await apiFetch(`/api/appointments/${appointmentId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -142,17 +194,27 @@ export const actions = {
         },
         body: JSON.stringify(appointmentData),
       });
+      if (parseNumericId(saved?.id) !== appointmentId) {
+        return { success: false, error: unconfirmed, oldData };
+      }
 
       if (status && current && status !== current.status) {
         try {
-          await apiFetch(`/api/appointments/${appointmentId}/status`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              ...getAuthHeaders(token),
+          const patched = await apiFetch(
+            `/api/appointments/${appointmentId}/status`,
+            {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                ...getAuthHeaders(token),
+              },
+              body: JSON.stringify({ status }),
             },
-            body: JSON.stringify({ status }),
-          });
+          );
+          // Thrown without a status, so it is reported as unconfirmed.
+          if (parseNumericId(patched?.id) !== appointmentId) {
+            throw new Error("Invalid status receipt");
+          }
         } catch (statusError) {
           const statusErr = /** @type {any} */ (statusError);
           const errorMessage = isUncertainBackendError(statusErr)
@@ -165,14 +227,8 @@ export const actions = {
           return {
             success: false,
             error: errorMessage,
-            oldData: {
-              patientId,
-              dentistId,
-              appointmentDate,
-              appointmentTime,
-              description,
-              status,
-            },
+            reload: true,
+            oldData,
           };
         }
       }
@@ -186,26 +242,19 @@ export const actions = {
 
       return {
         success: false,
+        ...(err.status === 409 ? { conflict: true } : {}),
         // A validation 400 carries fieldErrors whose joined message would duplicate
         // what FormCard's list and the inline marks already show — expose the map alone.
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
           ? { fieldErrors: err.fieldErrors }
           : {
               error: resolveMutationError(err, {
-                uncertainMessage:
-                  "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.",
+                uncertainMessage: unconfirmed,
                 fallbackMessage:
                   "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
               }),
             }),
-        oldData: {
-          patientId,
-          dentistId,
-          appointmentDate,
-          appointmentTime,
-          description,
-          status,
-        },
+        oldData,
       };
     }
   },
