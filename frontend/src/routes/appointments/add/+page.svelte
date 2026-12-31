@@ -311,8 +311,10 @@
     return true;
   }
 
+  let submittedSlot = { url: "", time: "" };
   const keeping = createKeepingEnhance({
     onStart: () => {
+      submittedSlot = { url: slotsUrl, time: selectedTime };
       isSubmitting = true;
       lost = false;
       stale = true;
@@ -322,7 +324,13 @@
       stale = false;
       if (data.isPatient && payload?.uncertain) bookingUncertain = true;
       if (payload?.conflict) {
-        if (data.isPatient) selectedTime = "";
+        if (
+          data.isPatient &&
+          slotsUrl === submittedSlot.url &&
+          selectedTime === submittedSlot.time
+        ) {
+          selectedTime = "";
+        }
         await slotLoader.reload();
       }
       await tick();
