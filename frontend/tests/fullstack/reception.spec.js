@@ -60,16 +60,27 @@ async function attendPatient(page, request) {
   await expectNoA11yViolations(page);
 
   await page.getByRole("link", { name: /Confirmar identidad/ }).click();
-  await page.getByLabel(/^Nombre/).fill("jose");
-  await page.getByLabel(/Apellido/).fill("nuñez");
-  await page.getByLabel(/DNI/).fill(dni);
-  await page.getByLabel(/Email/).fill("other@example.invalid");
-  await page.getByRole("button", { name: "Confirmar identidad" }).click();
+  // The search screen also has Nombre, Apellido and DNI during navigation.
+  const confirm = page.getByRole("button", { name: "Confirmar identidad" });
+  const identity = page.locator("form").filter({ has: confirm });
+  const firstName = identity.getByLabel(/^Nombre/);
+  const lastName = identity.getByLabel(/Apellido/);
+  const documentNumber = identity.getByLabel(/DNI/);
+  const address = identity.getByLabel(/Email/);
+  await firstName.fill("jose");
+  await lastName.fill("nuñez");
+  await documentNumber.fill(dni);
+  await address.fill("other@example.invalid");
+  await expect(firstName).toHaveValue("jose");
+  await expect(lastName).toHaveValue("nuñez");
+  await expect(documentNumber).toHaveValue(dni);
+  await expect(address).toHaveValue("other@example.invalid");
+  await confirm.click();
   await expect(page.getByRole("alert")).toContainText(
     "No pudimos confirmar la identidad con esos datos",
   );
-  await page.getByLabel(/Email/).fill(email);
-  await page.getByRole("button", { name: "Confirmar identidad" }).click();
+  await address.fill(email);
+  await confirm.click();
   await expect(
     page.getByRole("heading", { name: "Identidad confirmada" }),
   ).toBeVisible();

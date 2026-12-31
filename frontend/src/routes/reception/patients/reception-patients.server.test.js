@@ -252,6 +252,34 @@ describe("Identify action", () => {
   });
 });
 
+describe.each([
+  ["search", search, { cardIdentity: "12345678" }],
+  ["identify", identify, IDENTITY],
+])("Attempt limit on %s", (_name, page, fields) => {
+  it.each([
+    ["1800", "Esperá 30 minutos"],
+    ["30", "Esperá 1 minuto "],
+    [null, "Esperá un rato"],
+  ])(
+    "asks to wait (Retry-After %s) and keeps typed data",
+    async (header, wait) => {
+      const headers = new Headers(header ? { "retry-after": header } : {});
+      vi.mocked(api.apiFetch).mockRejectedValue(
+        httpError(429, { response: { headers } }),
+      );
+      const result = /** @type {any} */ (
+        await page.actions.default(post(fields))
+      );
+      expect(result).toEqual({
+        success: false,
+        throttled: true,
+        error: `Hiciste demasiados intentos. ${wait.trim()} antes de volver a intentar.`,
+        oldData: fields,
+      });
+    },
+  );
+});
+
 describe("Registration action", () => {
   const run = (fields = NEW_PATIENT) => add.actions.default(post(fields));
   const created = {

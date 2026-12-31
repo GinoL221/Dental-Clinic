@@ -2,6 +2,7 @@ package com.dh.dentalClinicMVC.dto;
 
 import com.dh.dentalClinicMVC.entity.Address;
 import com.dh.dentalClinicMVC.entity.Patient;
+import com.dh.dentalClinicMVC.validation.PhoneValidator;
 
 // Stateless mapping between PatientRequestDTO and the Patient entity.
 // Lives at the controller boundary; IPatientService keeps its entity-based
@@ -19,7 +20,7 @@ public final class PatientRequestMapper {
     patient.setCardIdentity(dto.getCardIdentity());
     patient.setAdmissionDate(dto.getAdmissionDate());
     patient.setPassword(dto.getPassword());
-    patient.setPhone(toStoredPhone(dto.getPhone()));
+    patient.setPhone(PhoneValidator.toStored(dto.getPhone()));
     patient.setAddress(toAddressEntity(dto.getAddress()));
     return patient;
   }
@@ -34,11 +35,6 @@ public final class PatientRequestMapper {
     dto.setAddress(toAddressDTO(patient.getAddress()));
     dto.setPhone(patient.getPhone());
     return dto;
-  }
-
-  // Stored as typed, without surrounding spaces; blank means "not provided".
-  private static String toStoredPhone(String phone) {
-    return phone == null || phone.isBlank() ? null : phone.strip();
   }
 
   private static Address toAddressEntity(AddressRequestDTO dto) {

@@ -17,6 +17,7 @@ import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.IReceptionPatientService;
+import com.dh.dentalClinicMVC.validation.PhoneValidator;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
@@ -127,7 +128,7 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
     patient.setLastName(request.lastName());
     patient.setEmail(request.email());
     patient.setCardIdentity(request.cardIdentity());
-    patient.setPhone(request.phone().strip());
+    patient.setPhone(PhoneValidator.toStored(request.phone()));
     patient.setAddress(toAddress(request.address()));
     patient.setAdmissionDate(clinicClock.now().toLocalDate());
     patient.setRole(Role.PATIENT);

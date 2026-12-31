@@ -148,7 +148,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 ## Recepción y llegada del paciente
 
-**Etapa 1 implementada localmente:** `RECEPTIONIST` tiene cuenta individual, inicio restringido y credenciales administradas por `ADMIN` (REC-01). El acceso a pacientes y reservas (etapa 2) y las llegadas y cuenta demo (etapa 3) siguen pendientes; no hay despliegue confirmado. Las demás reglas de esta tabla expresan decisiones futuras, no permisos vigentes.
+**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) y la etapa 2A (búsqueda, identificación y alta de pacientes). Las reservas y la agenda (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
 
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |
@@ -161,9 +161,15 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
 
-### Etapa 2 — aprobada, pendiente de implementación
+### Etapa 2 — 2A implementada localmente; el resto, pendiente
 
 Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede permisos nuevos hasta implementarse.
+
+| Reglas | Estado |
+| --- | --- |
+| REC-08 a REC-13 | Implementadas localmente (2A), sin despliegue confirmado. |
+| REC-07 | Pendiente: recepción todavía no ve la agenda ni los turnos de un paciente. |
+| REC-14 en adelante | Pendiente la parte de reservas. |
 
 | ID | Regla | Ejemplo o límite |
 | --- | --- | --- |
@@ -171,7 +177,7 @@ Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede p
 | REC-08 · Búsqueda | Busca por DNI exacto o por nombre y apellido. Las coincidencias por nombre muestran el DNI parcialmente oculto, sin correo ni turnos. | Dos «Juan Pérez» se distinguen por los últimos dígitos. No se leen datos en voz alta para que elija quien llama. |
 | REC-09 · Identidad | Antes de revelar turnos u operar sobre un paciente registrado, quien llama aporta nombre, DNI y correo registrado. | Si algo no coincide no se dan pistas. Es un control básico, no una prueba fuerte de identidad. |
 | REC-10 · Alta | Si no hay ficha ni conflicto de correo, recepción puede registrar al paciente. Correo y teléfono son obligatorios. | Un DNI con otro correo, o un correo de otra ficha, se deriva a administración. Nunca se crea una segunda ficha para resolverlo. |
-| REC-11 · Teléfono | Los pacientes existentes pueden quedar sin teléfono hasta que lo carguen ellos o administración. | Recepción ve a quiénes les falta. Hoy el sistema no guarda teléfonos. |
+| REC-11 · Teléfono | Los pacientes existentes pueden quedar sin teléfono hasta que lo carguen ellos o administración. | Recepción ve a quiénes les falta. El teléfono se exige en toda alta nueva. |
 | REC-12 · Correcciones | Recepción no modifica pacientes existentes. | Las correcciones se derivan a administración. |
 | REC-13 · Terceros | Solo opera a pedido del titular. | A un familiar se le informa disponibilidad general, sin confirmar si existe una reserva, y se lo deriva a administración. |
 | REC-14 · Reservas | Puede reservar o mover un turno a un horario libre a menos de 60 minutos. Antes de confirmar le advierte al paciente que después solo administración podrá cambiarlo o cancelarlo. Al reprogramar se mantiene el odontólogo. | A las 09:30 puede mover un turno de las 12:00 a las 10:00. No es una anticipación mínima: el límite se aplica al turno de origen (REC-05). |

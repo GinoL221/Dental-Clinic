@@ -40,6 +40,13 @@ public class ReceptionPatientController {
 
   @Operation(summary = "Busca por DNI exacto o por nombre y apellido (hasta 10 resultados)")
   @ApiResponse(responseCode = "200", description = "Coincidencias con el DNI parcialmente oculto")
+  @ApiResponse(
+      responseCode = "429",
+      description = "Demasiados intentos de la cuenta; ver Retry-After",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/search")
   public ResponseEntity<ReceptionPatientSearchResponseDTO> search(
       @Valid @RequestBody ReceptionPatientSearchRequestDTO request) {
@@ -53,6 +60,13 @@ public class ReceptionPatientController {
   @ApiResponse(
       responseCode = "404",
       description = "Algo no coincide, sin decir qué",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "429",
+      description = "Demasiados intentos de la cuenta; ver Retry-After",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,

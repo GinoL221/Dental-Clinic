@@ -124,7 +124,6 @@ class PatientControllerTest {
   public void whenPostNegativeCardIdentity_thenBadRequest() throws Exception {
     Map<String, Object> body = validPatientBody();
     body.put("cardIdentity", -5);
-    body.put("phone", "11 1234-5678");
 
     mockMvc
         .perform(

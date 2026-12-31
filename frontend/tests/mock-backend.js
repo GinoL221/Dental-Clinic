@@ -325,6 +325,11 @@ function receptionPatientsApi(res, path, payload) {
   if (payload.cardIdentity === 50000000) {
     return send(500, { message: "boom" });
   }
+  // DNI 42900000 stands for an account over its attempt limit.
+  if (payload.cardIdentity === 42900000 && path !== "/api/reception/patients") {
+    res.writeHead(429, { "Retry-After": "1800" });
+    return res.end(JSON.stringify({ message: "Demasiados intentos" }));
+  }
   const byDni = receptionPatients.find(
     (p) => p.cardIdentity === payload.cardIdentity,
   );

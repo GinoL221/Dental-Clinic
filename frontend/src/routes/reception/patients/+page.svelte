@@ -63,6 +63,8 @@
     : answer && "success" in answer
       ? answer
       : null;
+  // Bound without a `?? ""` fallback: after server rendering, Svelte would take
+  // the empty string as a change and overwrite what has been typed.
   $: typed = /** @type {Record<string, string>} */ (form?.oldData ?? {});
 </script>
 
@@ -96,7 +98,7 @@
             type="text"
             inputmode="numeric"
             autocomplete="off"
-            value={typed.cardIdentity ?? ""}
+            value={typed.cardIdentity}
             required
           />
         </div>
@@ -118,7 +120,7 @@
             class="form-control auth-input"
             type="text"
             autocomplete="off"
-            value={typed.firstName ?? ""}
+            value={typed.firstName}
             required
           />
         </div>
@@ -130,7 +132,7 @@
             class="form-control auth-input"
             type="text"
             autocomplete="off"
-            value={typed.lastName ?? ""}
+            value={typed.lastName}
             required
           />
         </div>
@@ -149,11 +151,14 @@
         <p class="desk-status" role="status">Buscando…</p>
       {:else if problem}
         <div class="alert alert-danger" role="alert" tabindex="-1" data-focus>
-          <strong
-            >{"invalid" in problem && problem.invalid
-              ? "Revisá la búsqueda"
-              : "No se pudo buscar"}.</strong
-          >
+          <!-- A throttled message already says it: no heading that repeats it. -->
+          {#if !("throttled" in problem)}
+            <strong
+              >{"invalid" in problem && problem.invalid
+                ? "Revisá la búsqueda"
+                : "No se pudo buscar"}.</strong
+            >
+          {/if}
           {problem.error}
         </div>
       {:else if found && found.results.length === 0}

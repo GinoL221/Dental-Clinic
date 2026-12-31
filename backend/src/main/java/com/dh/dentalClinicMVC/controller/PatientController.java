@@ -167,7 +167,7 @@ public class PatientController {
     if (dto == null) {
       throw new ResourceNotFoundException("Paciente no encontrado con ID: " + id);
     }
-    return ResponseEntity.ok(withoutPhoneForDentist(dto, auth));
+    return ResponseEntity.ok(withPhoneForAllowedReader(dto, auth));
   }
 
   // Endpoint que nos permite devolver todos los pacientes (sin datos sensibles)
@@ -176,14 +176,19 @@ public class PatientController {
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
   public List<PatientResponseDTO> findAll(Authentication auth) {
     return patientService.findAllAsDTO().stream()
-        .map(dto -> withoutPhoneForDentist(dto, auth))
+        .map(dto -> withPhoneForAllowedReader(dto, auth))
         .toList();
   }
 
-  // Dentists read the whole directory until DEC-11 narrows it; the phone is not needed there.
-  private static PatientResponseDTO withoutPhoneForDentist(
+  // Allow-list: only ADMIN and the patient who owns the record read the phone.
+  private static PatientResponseDTO withPhoneForAllowedReader(
       PatientResponseDTO dto, Authentication auth) {
-    if (AuthorizationUtils.hasAnyRole(auth, "ROLE_DENTIST")) {
+    boolean allowed =
+        auth != null
+            && (AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
+                || (AuthorizationUtils.hasRole(auth, "ROLE_PATIENT")
+                    && auth.getName().equalsIgnoreCase(dto.getEmail())));
+    if (!allowed) {
       dto.setPhone(null);
     }
     return dto;

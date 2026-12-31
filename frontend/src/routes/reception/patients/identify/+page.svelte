@@ -45,7 +45,8 @@
   }
 
   $: identified = form && "identified" in form ? form.patient : null;
-  $: problem = !pending && form && "success" in form ? form : null;
+  // A lost response leaves the previous attempt's answer behind: not shown again.
+  $: problem = !pending && !lost && form && "success" in form ? form : null;
   $: fieldErrors =
     problem && "fieldErrors" in problem ? problem.fieldErrors : undefined;
   $: message = lost
@@ -56,6 +57,8 @@
           ? ". Volvé a preguntar los datos o derivá a administración."
           : "")
       : undefined;
+  // Bound without a `?? ""` fallback: after server rendering, Svelte would take
+  // the empty string as a change and overwrite what has been typed.
   $: typed = /** @type {Record<string, string>} */ (
     (form && "oldData" in form && form.oldData) || {}
   );
@@ -128,7 +131,7 @@
             autocapitalize={field.mode === "email" ? "none" : undefined}
             spellcheck="false"
             maxlength="255"
-            value={typed[field.name] ?? ""}
+            value={typed[field.name]}
             aria-invalid={invalid ? "true" : undefined}
             aria-describedby={invalid ? `${field.name}-error` : undefined}
             required

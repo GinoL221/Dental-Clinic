@@ -15,8 +15,23 @@
   let pending = false;
   let lost = false;
   let visit = 0;
-  beforeNavigate(({ willUnload }) => {
-    if (willUnload) return;
+  let leaveWarned = false;
+  /** @type {HTMLElement | undefined} */
+  let leaveWarning;
+  beforeNavigate(({ type, cancel }) => {
+    if (type === "leave") {
+      // The browser may let the user stay. Keep the pending answer valid.
+      if (pending) cancel();
+      return;
+    }
+    // The password only arrives with this answer. A "goto" is the app's own
+    // redirect (an expired session), which must go through.
+    if (pending && !leaveWarned && type !== "goto") {
+      cancel();
+      leaveWarned = true;
+      tick().then(() => leaveWarning?.scrollIntoView?.({ block: "nearest" }));
+      return;
+    }
     visit += 1;
     pending = false;
   });
@@ -32,6 +47,7 @@
     onStart: () => {
       pending = true;
       lost = false;
+      leaveWarned = false;
     },
     onDone: async (failed) => {
       lost = failed;
@@ -42,7 +58,8 @@
   });
 
   $: created = form && "created" in form ? form : null;
-  $: problem = !pending && form && "success" in form ? form : null;
+  // A lost response leaves the previous attempt's answer behind: not shown again.
+  $: problem = !pending && !lost && form && "success" in form ? form : null;
   $: fieldErrors =
     problem && "fieldErrors" in problem ? problem.fieldErrors : undefined;
   $: uncertain = lost || Boolean(problem && "uncertain" in problem);
@@ -51,6 +68,8 @@
     : problem && "error" in problem
       ? String(problem.error)
       : undefined;
+  // Bound without a `?? ""` fallback: after server rendering, Svelte would take
+  // the empty string as a change and overwrite what has been typed.
   $: typed = /** @type {Record<string, string>} */ (
     (form && "oldData" in form && form.oldData) || {}
   );
@@ -104,7 +123,7 @@
           type="text"
           inputmode="numeric"
           autocomplete="off"
-          value={typed.cardIdentity ?? ""}
+          value={typed.cardIdentity}
           aria-invalid={fieldErrorFor(fieldErrors, "cardIdentity")
             ? "true"
             : undefined}
@@ -132,7 +151,7 @@
             type="text"
             maxlength="255"
             autocomplete="off"
-            value={typed.firstName ?? ""}
+            value={typed.firstName}
             aria-invalid={fieldErrorFor(fieldErrors, "firstName")
               ? "true"
               : undefined}
@@ -159,7 +178,7 @@
             type="text"
             maxlength="255"
             autocomplete="off"
-            value={typed.lastName ?? ""}
+            value={typed.lastName}
             aria-invalid={fieldErrorFor(fieldErrors, "lastName")
               ? "true"
               : undefined}
@@ -189,7 +208,7 @@
           spellcheck="false"
           maxlength="255"
           autocomplete="off"
-          value={typed.email ?? ""}
+          value={typed.email}
           aria-invalid={fieldErrorFor(fieldErrors, "email")
             ? "true"
             : undefined}
@@ -215,7 +234,7 @@
           class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "phone"))}
           type="tel"
           autocomplete="off"
-          value={typed.phone ?? ""}
+          value={typed.phone}
           aria-invalid={fieldErrorFor(fieldErrors, "phone")
             ? "true"
             : undefined}
@@ -248,7 +267,7 @@
               type="text"
               maxlength="255"
               autocomplete="off"
-              value={typed.street ?? ""}
+              value={typed.street}
               aria-invalid={fieldErrorFor(fieldErrors, "address.street")
                 ? "true"
                 : undefined}
@@ -274,7 +293,7 @@
               type="text"
               inputmode="numeric"
               autocomplete="off"
-              value={typed.number ?? ""}
+              value={typed.number}
               aria-invalid={fieldErrorFor(fieldErrors, "address.number")
                 ? "true"
                 : undefined}
@@ -300,7 +319,7 @@
               type="text"
               maxlength="255"
               autocomplete="off"
-              value={typed.location ?? ""}
+              value={typed.location}
               aria-invalid={fieldErrorFor(fieldErrors, "address.location")
                 ? "true"
                 : undefined}
@@ -326,7 +345,7 @@
               type="text"
               maxlength="255"
               autocomplete="off"
-              value={typed.province ?? ""}
+              value={typed.province}
               aria-invalid={fieldErrorFor(fieldErrors, "address.province")
                 ? "true"
                 : undefined}
@@ -342,6 +361,18 @@
           </div>
         </div>
       </fieldset>
+      {#if pending && leaveWarned}
+        <div
+          class="alert alert-warning desk-leave-warning"
+          role="alert"
+          bind:this={leaveWarning}
+        >
+          <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+          El registro todavía se está guardando: el paciente puede haber quedado registrado
+          y, si salís ahora, se pierde la contraseña temporal. Esperá la respuesta
+          o volvé a hacer clic para salir igual.
+        </div>
+      {/if}
       <div class="auth-actions">
         <a href="/reception/patients" class="btn btn-outline-primary">
           Cancelar

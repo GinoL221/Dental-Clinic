@@ -51,7 +51,12 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /** Reception search, identification and registration of patients (REC-08 to REC-13). */
-@SpringBootTest(properties = "app.rate-limit.auth.enabled=false")
+// Its accounts have no id and share one bucket; the limit has its own test.
+@SpringBootTest(
+    properties = {
+      "app.rate-limit.auth.enabled=false",
+      "app.rate-limit.reception-patients.enabled=false"
+    })
 @AutoConfigureMockMvc
 @Transactional
 @ExtendWith(OutputCaptureExtension.class)
@@ -227,13 +232,13 @@ class ReceptionPatientControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {SEARCH, IDENTIFY, BASE})
+  @ValueSource(strings = {SEARCH, IDENTIFY, BASE, "/%72eception/patients/search"})
   void anUnreadableBodyIsRejectedWithoutLoggingItsValues(String path, CapturedOutput output)
       throws Exception {
     mockMvc
         .perform(
-            // The real URL: the application runs under this context path.
-            post("/api" + path)
+            // Preserve the raw path under the application context.
+            post(java.net.URI.create("/api" + path))
                 .contextPath("/api")
                 .with(reception())
                 .contentType(MediaType.APPLICATION_JSON)

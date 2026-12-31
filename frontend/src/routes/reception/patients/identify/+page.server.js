@@ -1,5 +1,6 @@
 import { loadFrontDesk, readFrontDeskForm } from "#lib/server/frontDesk.js";
 import { parseDni } from "#lib/validation/dni.js";
+import { tooManyAttemptsMessage } from "#lib/utils/frontDeskMessages.js";
 
 const MISMATCH_MESSAGE = "No pudimos confirmar la identidad con esos datos";
 const FAILED_MESSAGE =
@@ -41,6 +42,14 @@ export const actions = {
       };
     } catch (failure) {
       const err = /** @type {any} */ (failure);
+      if (err.status === 429) {
+        return {
+          success: false,
+          throttled: true,
+          error: tooManyAttemptsMessage(err),
+          oldData: typed,
+        };
+      }
       if (err.status === 404) {
         return {
           success: false,

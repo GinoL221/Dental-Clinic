@@ -167,6 +167,20 @@ class PatientPhoneTest {
         .isEqualTo(phone);
   }
 
+  @Test
+  void registerStoresAPaddedPhoneWithoutTheSurroundingSpaces() throws Exception {
+    String response =
+        mockMvc
+            .perform(json(post("/auth/register"), registerBody("  +54 (11) 1234-5678  ")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(storedPhone(((Number) JsonPath.read(response, "$.id")).longValue()))
+        .isEqualTo("+54 (11) 1234-5678");
+  }
+
   @ParameterizedTest
   @NullSource
   @ValueSource(strings = {"", "   "})

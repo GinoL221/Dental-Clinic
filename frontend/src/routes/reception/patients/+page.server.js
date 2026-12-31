@@ -1,6 +1,7 @@
 import { loadFrontDesk, readFrontDeskForm } from "#lib/server/frontDesk.js";
 import { isUncertainBackendError } from "#lib/api.js";
 import { parseDni } from "#lib/validation/dni.js";
+import { tooManyAttemptsMessage } from "#lib/utils/frontDeskMessages.js";
 
 const INVALID_MESSAGE =
   "Buscá por DNI, o por nombre y apellido con al menos 2 caracteres cada uno";
@@ -61,6 +62,14 @@ export const actions = {
       };
     } catch (failure) {
       const err = /** @type {any} */ (failure);
+      if (err.status === 429) {
+        return {
+          success: false,
+          throttled: true,
+          error: tooManyAttemptsMessage(err),
+          oldData: typed,
+        };
+      }
       if (err.status === 400 && !isUncertainBackendError(err)) {
         return invalid(err.message || INVALID_MESSAGE);
       }

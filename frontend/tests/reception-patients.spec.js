@@ -109,6 +109,15 @@ test.describe("Recepción: pacientes", () => {
     await expect(page.getByRole("alert")).toBeFocused();
     await expect(page.getByText("Marta")).toHaveCount(0);
 
+    await page.getByLabel("DNI").fill("42900000");
+    await page.getByRole("button", { name: "Buscar por DNI" }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Esperá 30 minutos antes de volver a intentar",
+    );
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByLabel("DNI")).toHaveValue("42900000");
+    await checkLayout(page, "throttled");
+
     await page.getByLabel("DNI").fill("99999999");
     await page.getByRole("button", { name: "Buscar por DNI" }).click();
     await expect(
@@ -219,6 +228,80 @@ test.describe("Recepción: pacientes", () => {
     await expect(page).toHaveURL(/\/reception\/patients\/add$/);
     await expect(password).toHaveCount(0);
   });
+
+  test("avisa antes de salir con un alta en curso y no pierde la clave", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto("/reception/patients/add");
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    /** @type {() => void} */
+    let release = () => {};
+    const held = new Promise((resolve) => (release = () => resolve(null)));
+    await page.route("**/reception/patients/add*", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+
+    await page.getByLabel(/DNI/).fill("40111222");
+    await page.getByLabel(/^Nombre/).fill("Nora");
+    await page.getByLabel(/Apellido/).fill("Ríos");
+    await page.getByLabel(/Email/).fill("nora@example.com");
+    await page.getByLabel(/Teléfono/).fill("11 4444-2222");
+    await page.getByRole("button", { name: "Registrar paciente" }).click();
+    await expect(
+      page.getByRole("button", { name: "Guardando..." }),
+    ).toBeVisible();
+    await expect(page.getByLabel(/DNI/)).toHaveValue("40111222");
+    await page.getByRole("link", { name: "Cancelar" }).click();
+
+    await expect(page.locator(".desk-leave-warning")).toBeInViewport();
+    await expect(page).toHaveURL(/\/reception\/patients\/add$/);
+    await checkLayout(page, "leaving");
+
+    release();
+    await expect(page.getByText("TempPass!54321")).toBeVisible();
+  });
+
+  for (const [path, button, fields] of /** @type {const} */ ([
+    ["/reception/patients", "Buscar por DNI", { DNI: "12345678" }],
+    [
+      "/reception/patients/identify",
+      "Confirmar identidad",
+      {
+        Nombre: "Juan",
+        Apellido: "Pérez",
+        "DNI completo": "12345678",
+        "Email registrado": "juan@example.com",
+      },
+    ],
+  ])) {
+    test(`conserva lo escrito si se pierde la respuesta en ${path}`, async ({
+      page,
+    }) => {
+      await signIn(page);
+      // A full page load: the inputs come rendered from the server.
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-hydrated",
+        "true",
+      );
+      await page.route(`**${path}*`, async (route) => {
+        if (route.request().method() === "POST") await route.abort();
+        else await route.continue();
+      });
+      for (const [label, value] of Object.entries(fields)) {
+        await page.getByLabel(label, { exact: true }).fill(value);
+      }
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByRole("alert")).toContainText("No pudimos");
+      for (const [label, value] of Object.entries(fields)) {
+        await expect(page.getByLabel(label, { exact: true })).toHaveValue(
+          value,
+        );
+      }
+    });
+  }
 
   test("solo recepción y administración abren estas pantallas", async ({
     page,

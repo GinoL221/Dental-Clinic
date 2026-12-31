@@ -1,6 +1,6 @@
 # Contrato de errores de la API
 
-Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten un único cuerpo JSON: `ErrorResponse` (`backend/src/main/java/com/dh/dentalClinicMVC/exception/ErrorResponse.java`). La misma forma se aplica desde cuatro capas: `GlobalExceptionHandler` (excepciones de la capa MVC, incluye `@PreAuthorize` denegado a nivel método), `RestAccessDeniedHandler` (denegación a nivel regla de URL en `SecurityConfiguration`), `StalePrincipalEntryPoint` (401 para rutas protegidas sin sesión válida) y `AuthRateLimitFilter` (429 por exceso de intentos en auth).
+Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten un único cuerpo JSON: `ErrorResponse` (`backend/src/main/java/com/dh/dentalClinicMVC/exception/ErrorResponse.java`). La misma forma se aplica desde cinco capas: `GlobalExceptionHandler` (excepciones de la capa MVC, incluye `@PreAuthorize` denegado a nivel método), `RestAccessDeniedHandler` (denegación a nivel regla de URL en `SecurityConfiguration`), `StalePrincipalEntryPoint` (401 para rutas protegidas sin sesión válida) `AuthRateLimitFilter` (429 por exceso de intentos en auth) y `ReceptionPatientRateLimitInterceptor` (429 en la búsqueda e identificación de recepción).
 
 ## Forma del cuerpo
 
@@ -34,7 +34,7 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
 | `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
 | `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno superpuesto, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
-| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
+| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email`; por cuenta en `POST /api/reception/patients/search` e `identify` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
 ### Edición de turnos
@@ -100,9 +100,17 @@ Tres `POST` bajo `/api/reception/patients`, solo para `RECEPTIONIST` y `ADMIN`. 
 | `400` | Búsqueda sin DNI ni nombre y apellido completos, o que mezcla ambos modos (`Argumento inválido`); datos inválidos (`Datos inválidos`, con `fieldErrors`). |
 | `401` / `403` | Sin sesión / otro rol o cambio de contraseña pendiente. |
 | `404` | Solo en `identify`: cualquier dato que no coincida, incluido un DNI inexistente, con el mismo cuerpo (`No pudimos confirmar la identidad con esos datos`). |
+| `429` | `search` e `identify` comparten 100 solicitudes por hora y por cuenta, sea cual sea el resultado. `Retry-After` indica los segundos; no reintentar antes. |
 | `409` | Solo en el alta: DNI o correo ya usados por cualquier cuenta, también en solicitudes simultáneas. `No se puede completar el alta con estos datos. Derivá a administración`, sin decir cuál. No se guarda nada. |
 
-Un cuerpo ilegible bajo `/reception/` registra solo el tipo del error, no el valor rechazado.
+En cualquier ruta, ante un cuerpo ilegible se registra la ruta y el tipo de error, no el valor rechazado.
+
+**Clave temporal perdida** (por ejemplo, se cortó la respuesta del alta):
+
+1. Recepción busca el DNI para confirmar que la ficha existe. No repetir el alta: respondería `409`.
+2. Administración define una contraseña nueva con `PUT /api/patients/{id}` (datos de la ficha más `password`, 6 caracteres o más).
+
+El paso 2 solo está disponible por API. El `PUT` conserva `mustChangePassword`: si el paciente todavía debía cambiar su clave temporal, seguirá obligado a hacerlo. Si no, el `PUT` no activa esa obligación.
 
 ### Caso especial: turnos superpuestos
 

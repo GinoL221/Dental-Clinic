@@ -73,7 +73,7 @@ class MySqlReceptionPatientTest extends AbstractMySqlIntegrationTest {
               .map(
                   email ->
                       CompletableFuture.supplyAsync(
-                          () -> registerUnchecked(admin, email), executor))
+                          () -> registerUnchecked(admin, 33444555, email), executor))
               .toList();
       responses = calls.stream().map(CompletableFuture::join).toList();
     }
@@ -97,9 +97,44 @@ class MySqlReceptionPatientTest extends AbstractMySqlIntegrationTest {
             .contains("logging.level.org.hibernate.orm.jdbc.error=OFF"));
   }
 
-  private MockHttpServletResponse registerUnchecked(String admin, String email) {
+  @Test
+  void racingRegistrationsWithCaseVariantsOfOneEmailStoreOnePatient() throws Exception {
+    String admin = seedAdminAndGetBearerToken("admin.race.email@mysql.test");
+    // Both requests pass the duplicate pre-checks before either one inserts.
+    CyclicBarrier barrier = new CyclicBarrier(2);
+    doAnswer(
+            invocation -> {
+              barrier.await(10, TimeUnit.SECONDS);
+              return Optional.empty();
+            })
+        .when(spiedPatients)
+        .findByCardIdentity(org.mockito.ArgumentMatchers.anyInt());
+
+    List<MockHttpServletResponse> responses;
+    try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+      List<CompletableFuture<MockHttpServletResponse>> calls =
+          List.of(
+              CompletableFuture.supplyAsync(
+                  () -> registerUnchecked(admin, 34000001, "Same.Person@mysql.test"), executor),
+              CompletableFuture.supplyAsync(
+                  () -> registerUnchecked(admin, 34000002, "same.person@MYSQL.test"), executor));
+      responses = calls.stream().map(CompletableFuture::join).toList();
+    }
+
+    assertEquals(
+        List.of(201, 409),
+        responses.stream().map(MockHttpServletResponse::getStatus).sorted().toList());
+    MockHttpServletResponse rejected =
+        responses.stream().filter(r -> r.getStatus() == 409).findFirst().orElseThrow();
+    assertEquals("Recurso duplicado", body(rejected).get("error").asString());
+    assertEquals(CONFLICT, body(rejected).get("message").asString());
+    assertEquals(1, count("patients"));
+    assertEquals(2, count("users"));
+  }
+
+  private MockHttpServletResponse registerUnchecked(String admin, int dni, String email) {
     try {
-      return register(admin, "Race", "Patient", 33444555, email);
+      return register(admin, "Race", "Patient", dni, email);
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }

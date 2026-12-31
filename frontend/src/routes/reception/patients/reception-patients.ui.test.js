@@ -110,6 +110,25 @@ describe("Search screen", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows too many attempts as such, keeping what was typed", () => {
+    show(SearchPage, {
+      success: false,
+      throttled: true,
+      error: "Hiciste demasiados intentos.",
+      oldData: { cardIdentity: "123" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Hiciste demasiados intentos.",
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(
+      /No se pudo buscar|Revisá la búsqueda/,
+    );
+    expect(screen.getByLabelText("DNI")).toHaveValue("123");
+    expect(
+      screen.queryByText("No encontramos pacientes"),
+    ).not.toBeInTheDocument();
+  });
+
   it("hides the previous results as soon as another search starts", async () => {
     show(SearchPage, { searched: true, results: [PATIENT], hasMore: false });
     submit();
@@ -196,6 +215,36 @@ describe("Identity screen", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/administración/);
     expect(screen.getByLabelText(/Email/)).toHaveValue("j@x.test");
   });
+
+  it("drops the previous field errors when the response is lost", async () => {
+    show(IdentifyPage, {
+      success: false,
+      fieldErrors: { email: "Email del intento anterior" },
+      oldData: { email: "j@x.test" },
+    });
+    await submit().finish({ result: { type: "error" }, update: vi.fn() });
+    expect(
+      screen.queryByText("Email del intento anterior"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Email/)).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No pudimos verificar la identidad",
+    );
+  });
+
+  it("asks to wait after too many attempts, without calling it a mismatch", () => {
+    show(IdentifyPage, {
+      success: false,
+      throttled: true,
+      error: "Hiciste demasiados intentos.",
+      oldData: { email: "j@x.test" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Hiciste demasiados intentos.",
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/administración/);
+    expect(screen.getByLabelText(/Email/)).toHaveValue("j@x.test");
+  });
 });
 
 describe("Registration screen", () => {
@@ -252,6 +301,88 @@ describe("Registration screen", () => {
       "/reception/patients",
     );
     expect(screen.getByLabelText(/Teléfono/)).toHaveValue("11 5555-0001");
+  });
+
+  const STALE = {
+    success: false,
+    fieldErrors: { phone: "Teléfono del intento anterior" },
+    oldData: { phone: "1" },
+  };
+
+  it("drops the previous field errors when the response is lost", async () => {
+    show(AddPage, STALE);
+    await submit().finish({ result: { type: "error" }, update: vi.fn() });
+    expect(
+      screen.queryByText("Teléfono del intento anterior"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Teléfono/)).not.toHaveAttribute(
+      "aria-invalid",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/No pudimos confirmar/);
+    expect(screen.getByLabelText(/Teléfono/)).toHaveValue("1");
+  });
+
+  /** Runs the page's own leave guard, as an in-app navigation would. */
+  async function leave(/** @type {Record<string, unknown>} */ extra = {}) {
+    const cancel = vi.fn();
+    vi.mocked(beforeNavigate).mock.calls[0][0](
+      /** @type {any} */ ({
+        cancel,
+        type: "link",
+        willUnload: false,
+        ...extra,
+      }),
+    );
+    await tick();
+    return cancel;
+  }
+  const WARNING = /puede haber quedado registrado.*contraseña temporal/;
+
+  it("stops leaving once while saving, and still applies the answer", async () => {
+    show(AddPage);
+    expect(await leave()).not.toHaveBeenCalled();
+    const { finish } = submit();
+    await tick();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+
+    expect(await leave()).toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(WARNING);
+
+    const update = vi.fn();
+    await finish({ result: { type: "success" }, update });
+    expect(update).toHaveBeenCalled();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  it("lets a second attempt leave and then drops the late answer", async () => {
+    show(AddPage);
+    const { finish } = submit();
+    await leave();
+    expect(await leave()).not.toHaveBeenCalled();
+
+    const update = vi.fn();
+    await finish({ result: { type: "success" }, update });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("requests a browser confirmation on unload without losing the answer", async () => {
+    show(AddPage);
+    const unload = { type: "leave", willUnload: true };
+    expect(await leave(unload)).not.toHaveBeenCalled();
+    const { finish } = submit();
+    expect(await leave(unload)).toHaveBeenCalled();
+    const update = vi.fn();
+    await finish({ result: { type: "success" }, update });
+    expect(update).toHaveBeenCalled();
+    expect(await leave(unload)).not.toHaveBeenCalled();
+  });
+
+  it("does not stop a redirect from the app while saving", async () => {
+    const navigation = { type: "goto" };
+    show(AddPage);
+    submit();
+    expect(await leave(navigation)).not.toHaveBeenCalled();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 
   it("does not claim anything when the response never arrives", async () => {
