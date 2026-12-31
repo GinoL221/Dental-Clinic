@@ -10,6 +10,7 @@ import {
   backendUrl,
   readAuthToken,
   expectNoA11yViolations,
+  DIRECT_TREATMENT,
 } from "./fixtures/e2e.js";
 import { LoginPage } from "./pages/login.js";
 import { BookingPage } from "./pages/booking.js";
@@ -76,15 +77,23 @@ test("appointment status transition (SCHEDULED -> IN_PROGRESS -> COMPLETED) pers
   const booking = new BookingPage(adminPage);
   await booking.goto();
   await booking.selectPatientContaining("E2E Patient");
+  await booking.selectTreatmentContaining(DIRECT_TREATMENT);
   await booking.selectDentistContaining("E2E Dentist");
-  // Off the half-hour grid: the form refuses to submit it.
+  // Off the quarter-hour grid: the form refuses to submit it.
   await booking.fillSlot({
     date,
-    time: `${time.slice(0, 3)}15`,
+    time: `${time.slice(0, 3)}10`,
     description,
   });
   await booking.submit();
   await expect(adminPage.locator("#appointmentTime:invalid")).toHaveCount(1);
+  expect(
+    await adminPage
+      .locator("#appointmentTime")
+      .evaluate(
+        (el) => /** @type {HTMLInputElement} */ (el).validity.stepMismatch,
+      ),
+  ).toBe(true);
   await expect(adminPage).toHaveURL(/\/appointments\/add$/);
   await booking.fillSlot({ date, time, description });
   await booking.submit();
@@ -158,6 +167,7 @@ test("confirmed deletion removes an appointment and deleting a patient with appo
   const booking = new BookingPage(adminPage);
   await booking.goto();
   await booking.selectPatientContaining("E2E Patient");
+  await booking.selectTreatmentContaining(DIRECT_TREATMENT);
   await booking.selectDentistContaining("E2E Dentist");
   await booking.fillSlot({ date, time, description });
   await booking.submit();

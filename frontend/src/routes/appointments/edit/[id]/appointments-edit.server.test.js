@@ -506,6 +506,34 @@ describe("Appointment edit: treatment contract", () => {
     expect(body).toEqual({ ...moved, treatmentId: 7, durationMinutes: 90 });
   });
 
+  it.each(["abc", "-30", "0"])(
+    "rejects the duration %s without calling the backend",
+    async (value) => {
+      const result = await actions.default(
+        createMockEvent({
+          params: { id: "1" },
+          request: {
+            formData: vi
+              .fn()
+              .mockResolvedValue(
+                new URLSearchParams(
+                  `${move}&treatmentId=7&status=IN_PROGRESS&durationMinutes=${value}`,
+                ),
+              ),
+          },
+          locals: { user: { id: 1, role: "ADMIN" }, authToken: "t" },
+        }),
+      );
+      expect(result).toMatchObject({
+        success: false,
+        error: "La duración elegida no es válida. Elegí una de las opciones.",
+        oldData: { treatmentId: "7", status: "IN_PROGRESS" },
+      });
+      expect(result).not.toHaveProperty("oldData.durationMinutes");
+      expect(api.apiFetch).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([null, {}, "<!doctype html>", { id: 2 }])(
     "never announces a change from the answer %j",
     async (saved) => {

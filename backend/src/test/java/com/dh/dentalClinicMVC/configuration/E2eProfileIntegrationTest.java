@@ -9,14 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dh.dentalClinicMVC.entity.Appointment;
+import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Role;
+import com.dh.dentalClinicMVC.entity.Treatment;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
+import com.dh.dentalClinicMVC.repository.ISpecialtyRepository;
+import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -53,7 +59,54 @@ class E2eProfileIntegrationTest {
   @Autowired private IDentistRepository dentistRepository;
   @Autowired private IPatientRepository patientRepository;
   @Autowired private IAppointmentRepository appointmentRepository;
+  @Autowired private ITreatmentRepository treatmentRepository;
+  @Autowired private ISpecialtyRepository specialtyRepository;
   @Autowired private E2eDataInitializer initializer;
+
+  @Test
+  @Transactional
+  void e2eSeedsADirectAndAnIndicatedTreatmentForTheE2eDentist() {
+    List<Treatment> catalogue = treatmentRepository.findCatalogue();
+
+    assertEquals(
+        List.of("E2E Consulta", "E2E Tratamiento"),
+        catalogue.stream().map(Treatment::getName).toList());
+    Treatment direct = catalogue.get(0);
+    Treatment indicated = catalogue.get(1);
+    assertTrue(direct.isDirectBooking());
+    assertEquals(Set.of(45), direct.getDurations());
+    assertFalse(indicated.isDirectBooking());
+    assertEquals(Set.of(60, 90), indicated.getDurations());
+
+    Dentist dentist = dentistRepository.findByEmail("e2e.dentist@dentalclinic.test").orElseThrow();
+    assertEquals(Set.of(direct, indicated), dentist.getTreatments());
+    assertTrue(dentist.getSpecialties().contains(direct.getSpecialty()));
+    assertEquals(direct.getSpecialty(), indicated.getSpecialty());
+
+    Appointment seeded = appointmentRepository.findAll().stream().findFirst().orElseThrow();
+    assertEquals(direct, seeded.getTreatment());
+    assertEquals("E2E Consulta", seeded.getTreatmentName());
+    assertEquals(45, seeded.getDurationMinutes());
+  }
+
+  @Test
+  @Transactional
+  void rerunningTheInitializerKeepsOneCatalogueAndWhatWasChanged() {
+    Treatment direct = treatmentRepository.findCatalogue().get(0);
+    direct.setActive(false);
+    Dentist dentist = dentistRepository.findByEmail("e2e.dentist@dentalclinic.test").orElseThrow();
+    dentist.getTreatments().remove(direct);
+    treatmentRepository.flush();
+    long specialties = specialtyRepository.count();
+
+    newInitializerRun();
+
+    assertEquals(2, treatmentRepository.count());
+    assertEquals(specialties, specialtyRepository.count());
+    assertFalse(treatmentRepository.findCatalogue().get(0).isActive());
+    assertFalse(dentist.getTreatments().contains(direct));
+    assertEquals(1, appointmentRepository.count());
+  }
 
   @Test
   @Transactional

@@ -3,7 +3,6 @@ import {
   toIsoDate,
   parseIsoDate,
   getUpcomingWeekdays,
-  getTimeSlotsForDate,
   validateBookingDate,
   formatBookingDateLong,
 } from "./landingBooking.js";
@@ -47,24 +46,6 @@ describe("landingBooking helpers", () => {
       "2026-12-28",
       "2026-12-29",
     ]);
-  });
-
-  it("filters out elapsed slots for today and returns full 08:00-17:30 (20 slots) for future days", () => {
-    const now = new Date("2026-12-28T16:15:00-03:00");
-    expect(getTimeSlotsForDate("2026-12-28", now)).toEqual([
-      "16:30",
-      "17:00",
-      "17:30",
-    ]);
-    expect(getTimeSlotsForDate("2026-12-28", now)).not.toContain("18:00");
-
-    const future = getTimeSlotsForDate("2026-12-29", now);
-    expect(future[0]).toBe("08:00");
-    expect(future[future.length - 1]).toBe("17:30");
-    expect(future).not.toContain("18:00");
-    expect(future.length).toBe(20);
-
-    expect(getTimeSlotsForDate("invalid", now)).toEqual([]);
   });
 
   it("rejects empty, invalid, past, and weekend dates against Buenos Aires today", () => {

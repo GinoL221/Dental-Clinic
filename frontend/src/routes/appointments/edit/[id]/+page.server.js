@@ -140,6 +140,9 @@ export const actions = {
       status,
       ...treatment.oldData,
     };
+    if (treatment.error) {
+      return { success: false, error: treatment.error, oldData };
+    }
     const unconfirmed =
       "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.";
 

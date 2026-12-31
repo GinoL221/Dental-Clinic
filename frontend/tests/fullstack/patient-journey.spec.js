@@ -1,7 +1,7 @@
 // Full-stack patient journey covering S1-S5, S6, and S8:
 // guest day-only landing -> redirect preserving date/fromCover -> patient flat
 // nav, poster home, dentist directory preselection, availability-backed booking
-// (08:00-17:30, no overlaps), confirmation, and self-cancellation freeing slot.
+// (quarter-hour starts, no interval overlaps), confirmation, and self-cancellation freeing slot.
 import {
   test,
   expect,
@@ -12,8 +12,11 @@ import {
   longListDates,
   backendUrl,
   readAuthToken,
+  bookableTreatment,
+  DIRECT_TREATMENT,
 } from "./fixtures/e2e.js";
 import { LoginPage } from "./pages/login.js";
+import { PatientBookingPage } from "./pages/patient-booking.js";
 
 const NON_ADMIN_EMAIL = process.env.E2E_NON_ADMIN_EMAIL || "";
 const NON_ADMIN_PASSWORD = process.env.E2E_NON_ADMIN_PASSWORD || "";
@@ -52,7 +55,7 @@ async function cancelLeftoverBooking(page, description) {
   }
 }
 
-test("guest landing asks for day only, removes old contact copy, aligns to 17:30, and preserves date through login into booking", async ({
+test("guest landing asks for day only, removes old contact copy, states the hours and quarter-hour starts, and preserves date through login into booking", async ({
   page,
 }) => {
   await page.goto("/");
@@ -61,7 +64,9 @@ test("guest landing asks for day only, removes old contact copy, aligns to 17:30
   await expect(page.locator("body")).not.toContainText(
     OLD_LANDING_CONTACT_COPY,
   );
-  await expect(page.locator("body")).toContainText("17:30");
+  await expect(page.locator("body")).toContainText(
+    "de 08:00 a 18:00. La duración depende de la prestación y los turnos empiezan cada 15 minutos.",
+  );
 
   const firstDayRadio = page.locator('input[name="dia"]').first();
   await firstDayRadio.check();
@@ -99,15 +104,21 @@ test("guest landing asks for day only, removes old contact copy, aligns to 17:30
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {string} date ISO day, taken from the chips or the free date input
+ * @param {string} date
  */
-async function chooseDentistAndDay(page, date) {
-  await page
-    .locator(".patient-people label", { hasText: "E2E Dentist" })
-    .click();
-  const dayRadio = page.locator(`input[name="dayChoice"][value="${date}"]`);
-  if ((await dayRadio.count()) > 0) await dayRadio.check();
-  else await page.fill("#other-date", date);
+async function chooseTreatmentDentistAndDay(page, date) {
+  await new PatientBookingPage(page).choose({
+    treatment: DIRECT_TREATMENT,
+    dentist: "E2E Dentist",
+    date,
+  });
+}
+
+/** @param {string} start `HH:mm`, @param {number} minutes */
+function shift(start, minutes) {
+  const [hours, rest] = start.split(":").map(Number);
+  const total = hours * 60 + rest + minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 /** @param {import('@playwright/test').Page} page */
@@ -145,17 +156,20 @@ test("top-nav Pedir turno after a confirmation starts a blank booking without th
     // From the cover: the URL carries the saved day.
     await nonAdminPage.goto(`/appointments/add?date=${date}&fromCover=1`);
     await expect(nonAdminPage.locator(".patient-from-cover")).toBeVisible();
-    await chooseDentistAndDay(nonAdminPage, date);
+    await chooseTreatmentDentistAndDay(nonAdminPage, date);
     await slot(time).check();
     await confirm();
 
     await navBook.click();
     await expectBlankBooking(nonAdminPage);
 
-    await chooseDentistAndDay(nonAdminPage, date);
+    await chooseTreatmentDentistAndDay(nonAdminPage, date);
     const offered = nonAdminPage.locator('input[name="timeChoice"]');
     await expect(offered.first()).toBeVisible();
     await expect(slot(time)).toHaveCount(0);
+    // A different start inside the booked 45 minutes is not offered either.
+    await expect(slot(shift(time, 15))).toHaveCount(0);
+    await expect(slot(shift(time, 45))).toHaveCount(1);
 
     // Same URL again: the nav link points at the page already open.
     const secondTime = await offered.first().inputValue();
@@ -164,7 +178,7 @@ test("top-nav Pedir turno after a confirmation starts a blank booking without th
 
     await navBook.click();
     await expectBlankBooking(nonAdminPage);
-    await chooseDentistAndDay(nonAdminPage, date);
+    await chooseTreatmentDentistAndDay(nonAdminPage, date);
     await expect(offered.first()).toBeVisible();
     await expect(slot(secondTime)).toHaveCount(0);
   } finally {
@@ -216,6 +230,13 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
     const dentistId = new URL(nonAdminPage.url()).searchParams.get("dentistId");
     expect(dentistId).toBeTruthy();
 
+    const booking = new PatientBookingPage(nonAdminPage);
+    await booking.treatment(DIRECT_TREATMENT).click();
+    // The preselected professional performs it, so the choice stays.
+    await expect(
+      nonAdminPage.locator(`input[name="dentistId"][value="${dentistId}"]`),
+    ).toBeChecked();
+
     const dayRadio = nonAdminPage.locator(
       `input[name="dayChoice"][value="${date}"]`,
     );
@@ -241,6 +262,10 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
       await expect(
         nonAdminPage.locator('input[name="timeChoice"][value="10:00"]'),
       ).toHaveCount(0);
+      // The seeded appointment lasts until 10:45.
+      await expect(
+        nonAdminPage.locator('input[name="timeChoice"][value="10:30"]'),
+      ).toHaveCount(0);
     }
 
     await assignedSlotRadio.check();
@@ -250,7 +275,8 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
     const doneBanner = nonAdminPage.locator(".patient-done");
     await expect(doneBanner).toBeVisible();
     await expect(doneBanner).toContainText("Tu turno está confirmado.");
-    await expect(doneBanner).toContainText(time);
+    await expect(doneBanner).toContainText(`${time}–${shift(time, 45)}`);
+    await expect(doneBanner).toContainText(DIRECT_TREATMENT);
     await expect(doneBanner).toContainText(dayNumber);
 
     await doneBanner.getByRole("link", { name: "Ver mis turnos" }).click();
@@ -269,6 +295,8 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
       hasText: description,
     });
     await expect(createdTicket).toBeVisible();
+    await expect(createdTicket).toContainText(`${time}–${shift(time, 45)}`);
+    await expect(createdTicket).toContainText(DIRECT_TREATMENT);
 
     const token = await readAuthToken(nonAdminPage);
     expect(token).toBeTruthy();
@@ -326,8 +354,12 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
     );
     expect(cancelledAppt?.status).toBe("CANCELLED");
 
+    const { id: treatmentId } = await bookableTreatment(
+      nonAdminPage,
+      DIRECT_TREATMENT,
+    );
     const availabilityRes = await nonAdminPage.request.get(
-      `${backendUrl()}/api/appointments/availability?dentistId=${encodeURIComponent(dentistId || "")}&date=${encodeURIComponent(date)}`,
+      `${backendUrl()}/api/appointments/availability?dentistId=${encodeURIComponent(dentistId || "")}&date=${encodeURIComponent(date)}&treatmentId=${treatmentId}`,
       { headers },
     );
     expect(availabilityRes.status()).toBe(200);
@@ -391,7 +423,7 @@ test("narrow booking and cancellation move focus to their confirmation, which su
     expect(days.some((day) => day.text.length === 2)).toBe(true);
     expect.soft(days.filter((day) => day.lines !== 1)).toEqual([]);
 
-    await chooseDentistAndDay(nonAdminPage, date);
+    await chooseTreatmentDentistAndDay(nonAdminPage, date);
     // The page scrolls smoothly, and WebKit can move a radio out from under
     // the pointer mid-click: bring it into view and let the scroll end first.
     const firstTime = nonAdminPage.locator('input[name="timeChoice"]').first();
@@ -513,6 +545,10 @@ test("narrow keyboard cancellation of the last appointment in a long list, confi
     );
     expect(matches).toHaveLength(1);
     const [dentist] = matches;
+    const { id: treatmentId } = await bookableTreatment(
+      nonAdminPage,
+      DIRECT_TREATMENT,
+    );
     for (const date of dates) {
       const created = await nonAdminPage.request.post(
         `${backendUrl()}/api/appointments`,
@@ -522,6 +558,7 @@ test("narrow keyboard cancellation of the last appointment in a long list, confi
           data: {
             dentistId: dentist.id,
             patientId: 1,
+            treatmentId,
             date,
             time,
             description,

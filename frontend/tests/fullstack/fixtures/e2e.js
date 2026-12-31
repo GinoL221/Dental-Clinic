@@ -70,27 +70,56 @@ export function longListDates({ repeatEachIndex, retry }, count, from) {
   return Array.from({ length: count }, () => (date = nextUtcWeekday(date)));
 }
 
+const TREATMENT_SCENARIOS = [
+  "direct",
+  "several-durations",
+  "move",
+  "overlap",
+  "catalogue",
+];
+
+// The treatment scenarios get a whole weekday each, per browser and per
+// repeat/retry, between the near bookings and the long lists.
+/**
+ * @param {{ repeatEachIndex: number, retry: number, project: { name: string } }} testInfo
+ * @param {string} scenario
+ * @param {Date} [from]
+ */
+export function scenarioDate(testInfo, scenario, from) {
+  const index = TREATMENT_SCENARIOS.indexOf(scenario);
+  if (index < 0) throw new Error(`No date assigned to ${scenario}`);
+  const diagonal = testInfo.repeatEachIndex + testInfo.retry;
+  const block = (diagonal * (diagonal + 1)) / 2 + testInfo.retry;
+  const browser = testInfo.project.name === "fullstack-firefox" ? 1 : 0;
+  const position = (block * 2 + browser) * TREATMENT_SCENARIOS.length + index;
+  let date = new Date(from ?? Date.now());
+  date.setUTCDate(date.getUTCDate() + 30);
+  for (let i = 0; i <= position; i++) date = nextUtcWeekday(date);
+  return date;
+}
+
 /** @param {Date} date */
 export function toIsoDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
 // Every booking journey shares the seeded patient, dentist and in-memory
-// database across projects (the seeded appointment owns 10:00 on the next
-// weekday), so each scenario/project run gets its own fixed, non-overlapping
-// 30-minute slot; bookingDate separates repeats and retries. The database is
-// recreated per runner invocation, so reruns cannot collide. Add a slot here
-// when a new run books an appointment.
+// database across projects, and the seeded appointment owns 10:00-10:45 on the
+// next weekday. The direct treatment lasts 45 minutes, so each scenario/project
+// run gets a start at least 45 minutes away from every other one; bookingDate
+// separates repeats and retries. The database is recreated per runner
+// invocation, so reruns cannot collide. Add a slot here when a new run books an
+// appointment.
 const BOOKING_SLOTS = new Map([
   ["ui-booking/fullstack-chromium", "11:00"],
-  ["ui-booking/fullstack-firefox", "11:30"],
-  ["status-transition/fullstack-chromium", "12:00"],
-  ["delete-flow/fullstack-chromium", "12:30"],
-  ["patient-journey/fullstack-chromium", "13:00"],
-  ["patient-journey/fullstack-firefox", "13:30"],
-  ["patient-long-list/fullstack-chromium", "14:00"],
-  ["patient-long-list/fullstack-firefox", "14:30"],
-  ["patient-long-list/fullstack-webkit", "15:00"],
+  ["ui-booking/fullstack-firefox", "11:45"],
+  ["status-transition/fullstack-chromium", "12:30"],
+  ["delete-flow/fullstack-chromium", "13:15"],
+  ["patient-journey/fullstack-chromium", "14:00"],
+  ["patient-journey/fullstack-firefox", "14:45"],
+  ["patient-long-list/fullstack-chromium", "15:30"],
+  ["patient-long-list/fullstack-firefox", "16:15"],
+  ["patient-long-list/fullstack-webkit", "17:00"],
 ]);
 
 /**
@@ -117,6 +146,75 @@ export async function readAuthToken(page) {
         cookie.name === "authToken",
     )?.value ?? null
   );
+}
+
+// The catalogue seeded by E2eDataInitializer, both performed by the E2E dentist.
+export const DIRECT_TREATMENT = "E2E Consulta";
+export const INDICATED_TREATMENT = "E2E Tratamiento";
+
+/**
+ * Headers of the session the browser page is using.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function authHeaders(page) {
+  const token = await readAuthToken(page);
+  expect(token).toBeTruthy();
+  return { Authorization: `Bearer ${token}` };
+}
+
+/**
+ * A treatment this session can book right now.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+export async function bookableTreatment(page, name) {
+  const response = await page.request.get(
+    `${backendUrl()}/api/treatments/bookable`,
+    { headers: await authHeaders(page) },
+  );
+  expect(response.status()).toBe(200);
+  const found = (await response.json()).find(
+    (/** @type {any} */ t) => t.name === name,
+  );
+  expect(found, `${name} is bookable`).toBeTruthy();
+  return found;
+}
+
+/**
+ * Appointments carrying this description, as the session of the page sees them.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} description
+ * @returns {Promise<any[]>}
+ */
+export async function appointmentsDescribed(page, description) {
+  const response = await page.request.get(`${backendUrl()}/api/appointments`, {
+    headers: await authHeaders(page),
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).filter(
+    (/** @type {any} */ a) => a.description === description,
+  );
+}
+
+/**
+ * Deletes only the appointments carrying this run's unique description. The
+ * lookup goes through the API so it works even if the test failed early.
+ *
+ * @param {import('@playwright/test').Page} adminPage
+ * @param {string} description
+ */
+export async function deleteAppointments(adminPage, description) {
+  const headers = await authHeaders(adminPage);
+  for (const { id } of await appointmentsDescribed(adminPage, description)) {
+    const deleted = await adminPage.request.delete(
+      `${backendUrl()}/api/appointments/${id}`,
+      { headers },
+    );
+    expect(deleted.status()).toBe(204);
+  }
 }
 
 // Role-based sessions created by auth.setup.js via real UI login (never

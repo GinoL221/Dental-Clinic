@@ -10,6 +10,8 @@ import {
   readAuthToken,
   longListDates,
   toIsoDate,
+  bookableTreatment,
+  DIRECT_TREATMENT,
 } from "./fixtures/e2e.js";
 import { DashboardPage } from "./pages/dashboard.js";
 
@@ -211,6 +213,10 @@ test("dashboard 1-click transitions surface real 409 conflicts, complete active 
   const isoDate = toIsoDate(day);
   /** @type {number[]} */
   const createdIds = [];
+  const { id: treatmentId } = await bookableTreatment(
+    adminPage,
+    DIRECT_TREATMENT,
+  );
 
   try {
     const firstRes = await adminPage.request.post(
@@ -220,8 +226,9 @@ test("dashboard 1-click transitions surface real 409 conflicts, complete active 
         data: {
           patientId: patient.id,
           dentistId: dentist.id,
+          treatmentId,
           date: isoDate,
-          time: "15:30",
+          time: "08:00",
           description: `E2E dash conflict A ${Date.now()}`,
         },
       },
@@ -237,8 +244,9 @@ test("dashboard 1-click transitions surface real 409 conflicts, complete active 
         data: {
           patientId: patient.id,
           dentistId: dentist.id,
+          treatmentId,
           date: isoDate,
-          time: "16:00",
+          time: "08:45",
           description: `E2E dash conflict B ${Date.now()}`,
         },
       },
