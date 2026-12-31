@@ -1,8 +1,92 @@
-import { test, expect, backendUrl, readAuthToken } from "./fixtures/e2e.js";
+import {
+  test,
+  expect,
+  backendUrl,
+  expectNoA11yViolations,
+  readAuthToken,
+} from "./fixtures/e2e.js";
 import { LoginPage } from "./pages/login.js";
 
 // This journey handles one-time credentials: never retain browser artifacts.
 test.use({ trace: "off", screenshot: "off", video: "off" });
+
+/**
+ * Reception registers a patient, finds them and confirms who is calling.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').APIRequestContext} request
+ */
+async function attendPatient(page, request) {
+  const dni = String(10_000_000 + Math.floor(Math.random() * 89_999_999));
+  const email = `patient.${dni}@example.invalid`;
+  const register = async () => {
+    await page.goto("/reception/patients/add");
+    await page.getByLabel(/DNI/).fill(dni);
+    await page.getByLabel(/^Nombre/).fill("José Luis");
+    await page.getByLabel(/Apellido/).fill("Núñez");
+    await page.getByLabel(/Email/).fill(email);
+    await page.getByLabel(/Teléfono/).fill("11 4444-2222");
+    await page.getByRole("button", { name: "Registrar paciente" }).click();
+  };
+
+  await register();
+  const panel = page.locator("#temporary-password-value");
+  await expect(panel).toBeVisible();
+  const signIn = await request.post(`${backendUrl()}/api/auth/login`, {
+    data: { email, password: await panel.textContent() },
+  });
+  expect(signIn.status()).toBe(200);
+  expect((await signIn.json()).mustChangePassword).toBe(true);
+  // Copying is not possible here, so the first attempt only warns.
+  const leave = page.getByRole("link", { name: "Ir a la búsqueda" });
+  await leave.click();
+  await expect(page.locator(".admin-leave-warning")).toBeVisible();
+  await leave.click();
+  await expect(page).toHaveURL(/\/reception\/patients$/);
+
+  // The same data again is refused without saying which value is taken.
+  await register();
+  await expect(page.getByRole("alert")).toHaveText(
+    /No se puede completar el alta con estos datos/,
+  );
+
+  await page.goto("/reception/patients");
+  await page.getByLabel("DNI").fill(dni);
+  await page.getByRole("button", { name: "Buscar por DNI" }).click();
+  await expect(page.getByText("José Luis Núñez")).toBeVisible();
+  await expect(page.getByText(`****${dni.slice(-4)}`)).toBeVisible();
+  await expect(page.getByText(dni)).toHaveCount(0);
+  await expect(page.getByText(email)).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  await page.getByRole("link", { name: /Confirmar identidad/ }).click();
+  // The search screen also has Nombre, Apellido and DNI during navigation.
+  const confirm = page.getByRole("button", { name: "Confirmar identidad" });
+  const identity = page.locator("form").filter({ has: confirm });
+  const firstName = identity.getByLabel(/^Nombre/);
+  const lastName = identity.getByLabel(/Apellido/);
+  const documentNumber = identity.getByLabel(/DNI/);
+  const address = identity.getByLabel(/Email/);
+  await firstName.fill("jose");
+  await lastName.fill("nuñez");
+  await documentNumber.fill(dni);
+  await address.fill("other@example.invalid");
+  await expect(firstName).toHaveValue("jose");
+  await expect(lastName).toHaveValue("nuñez");
+  await expect(documentNumber).toHaveValue(dni);
+  await expect(address).toHaveValue("other@example.invalid");
+  await confirm.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "No pudimos confirmar la identidad con esos datos",
+  );
+  await address.fill(email);
+  await confirm.click();
+  await expect(
+    page.getByRole("heading", { name: "Identidad confirmada" }),
+  ).toBeVisible();
+  await expect(page.getByText("11 4444-2222")).toBeVisible();
+  await expectNoA11yViolations(page);
+}
 
 test("reception account creation, restricted access and credential recovery", async ({
   adminPage,
@@ -45,8 +129,9 @@ test("reception account creation, restricted access and credential recovery", as
     page.getByText("La agenda del día todavía no está disponible"),
   ).toBeVisible();
   const mainLinks = page.locator(".navbar-nav.mx-lg-auto a");
-  await expect(mainLinks).toHaveCount(1);
-  await expect(mainLinks.first()).toHaveAttribute("href", "/reception");
+  await expect(mainLinks).toHaveCount(2);
+  await expect(mainLinks.nth(0)).toHaveAttribute("href", "/reception");
+  await expect(mainLinks.nth(1)).toHaveAttribute("href", "/reception/patients");
   const token = await readAuthToken(page);
   expect(Boolean(token)).toBe(true);
   const headers = { Authorization: `Bearer ${token}` };
@@ -70,6 +155,16 @@ test("reception account creation, restricted access and credential recovery", as
     const response = await request.get(`${backendUrl()}${path}`, { headers });
     expect(response.status(), `backend ${path}`).toBe(403);
   }
+
+  await attendPatient(page, request);
+  // The chosen password works before the reset, so its later refusal proves it.
+  expect(
+    (
+      await request.post(`${backendUrl()}/api/auth/login`, {
+        data: { email, password: firstPassword },
+      })
+    ).status(),
+  ).toBe(200);
 
   // Trigger the unsaved-key warning without putting a secret on the clipboard.
   await adminPage.getByRole("button", { name: "Registrar otro" }).click();

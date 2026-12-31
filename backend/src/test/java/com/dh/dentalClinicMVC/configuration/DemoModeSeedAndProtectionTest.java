@@ -47,6 +47,7 @@ import org.springframework.test.web.servlet.MockMvc;
     })
 class DemoModeSeedAndProtectionTest {
 
+  @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
   @Autowired private ApplicationContext applicationContext;
   @Autowired private MockMvc mockMvc;
   @Autowired private IUserRepository userRepository;
@@ -78,6 +79,12 @@ class DemoModeSeedAndProtectionTest {
     assertEquals(4, dentistRepository.count());
     assertEquals(10, patientRepository.count());
     assertEquals(35, appointmentRepository.count());
+    // D3: every seeded patient has a clearly fictitious phone.
+    assertEquals(
+        10,
+        jdbc.queryForObject(
+            "SELECT COUNT(DISTINCT phone) FROM patients WHERE phone LIKE '+54 11 0000-00%'",
+            Integer.class));
   }
 
   @Test
@@ -196,7 +203,7 @@ class DemoModeSeedAndProtectionTest {
                 .content(
                     "{\"firstName\":\"Juan\",\"lastName\":\"Pérez\","
                         + "\"email\":\"renamed.juan@email.com\","
-                        + "\"cardIdentity\":"
+                        + "\"phone\":\"1112345678\",\"cardIdentity\":"
                         + juan.getCardIdentity()
                         + ",\"admissionDate\":\""
                         + juan.getAdmissionDate()
@@ -213,7 +220,7 @@ class DemoModeSeedAndProtectionTest {
                 .content(
                     "{\"firstName\":\"Juan\",\"lastName\":\"Pérez\","
                         + "\"email\":\"juan.perez@email.com\","
-                        + "\"cardIdentity\":"
+                        + "\"phone\":\"1112345678\",\"cardIdentity\":"
                         + juan.getCardIdentity()
                         + ",\"admissionDate\":\""
                         + juan.getAdmissionDate()

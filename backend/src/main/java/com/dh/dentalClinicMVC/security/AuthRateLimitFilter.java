@@ -1,8 +1,5 @@
 package com.dh.dentalClinicMVC.security;
 
-import com.dh.dentalClinicMVC.exception.ErrorResponse;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,17 +8,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.server.PathContainer;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ServletRequestPathUtils;
@@ -53,17 +45,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
   private static final String BFF_AUTH_HEADER = "X-BFF-Auth";
   private static final String BFF_CLIENT_IP_HEADER = "X-Client-IP";
   private static final int MAX_CLIENT_IP_LENGTH = 64;
-  private static final int MAX_TRACKED_CLIENTS = 10_000;
 
   private final ObjectMapper objectMapper;
   private final boolean enabled;
-  private final int maxRequests;
-  private final long windowMillis;
   private final byte[] trustedBffSecret;
-  private final Clock clock;
-  private final Cache<String, WindowState> buckets;
-
-  private record WindowState(long windowStartMillis, int count) {}
+  private final FixedWindowLimiter limiter;
 
   public AuthRateLimitFilter(
       ObjectMapper objectMapper, boolean enabled, int maxRequests, long windowSeconds) {
@@ -97,20 +83,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
       Clock clock) {
     this.objectMapper = objectMapper;
     this.enabled = enabled;
-    this.maxRequests = Math.max(1, maxRequests);
-    long effectiveWindowSeconds = Math.max(1L, windowSeconds);
-    this.windowMillis = effectiveWindowSeconds * 1000L;
     String normalizedSecret = bffSharedSecret == null ? "" : bffSharedSecret.trim();
     this.trustedBffSecret =
         normalizedSecret.isEmpty()
             ? new byte[0]
             : normalizedSecret.getBytes(StandardCharsets.UTF_8);
-    this.clock = clock;
-    this.buckets =
-        Caffeine.newBuilder()
-            .maximumSize(MAX_TRACKED_CLIENTS)
-            .expireAfterWrite(Duration.ofSeconds(effectiveWindowSeconds))
-            .build();
+    this.limiter = new FixedWindowLimiter(maxRequests, windowSeconds, clock);
   }
 
   @Override
@@ -139,58 +117,19 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     String clientKey = resolveClientKey(request);
     String path = resolvePathWithoutContext(request);
     String bucketKey = clientKey + ":" + resolveBucketScope(path);
-    long now = clock.millis();
-    AtomicLong retryAfterSeconds = new AtomicLong(0L);
+    FixedWindowLimiter.Attempt attempt = limiter.tryAcquire(bucketKey);
 
-    WindowState updated =
-        buckets
-            .asMap()
-            .compute(
-                bucketKey,
-                (key, current) -> {
-                  if (current == null || (now - current.windowStartMillis()) >= windowMillis) {
-                    return new WindowState(now, 1);
-                  }
-                  if (current.count() >= maxRequests) {
-                    long remainingMillis =
-                        Math.max(1L, windowMillis - (now - current.windowStartMillis()));
-                    retryAfterSeconds.set((remainingMillis + 999L) / 1000L);
-                    return current;
-                  }
-                  return new WindowState(current.windowStartMillis(), current.count() + 1);
-                });
-
-    if (retryAfterSeconds.get() > 0L && updated != null) {
+    if (attempt.rejected()) {
       log.warn(
           "Auth rate limit exceeded for path={} client={} count={}",
           path,
           clientKey,
-          updated.count());
-      writeTooManyRequests(request, response, retryAfterSeconds.get());
+          attempt.count());
+      TooManyRequestsResponse.write(objectMapper, request, response, attempt.retryAfterSeconds());
       return;
     }
 
     filterChain.doFilter(request, response);
-  }
-
-  private void writeTooManyRequests(
-      HttpServletRequest request, HttpServletResponse response, long retryAfterSeconds)
-      throws IOException {
-    ErrorResponse error =
-        ErrorResponse.builder()
-            .error("Demasiadas solicitudes")
-            .message(
-                "Demasiados intentos en poco tiempo. Esperá unos segundos e intentá nuevamente.")
-            .path(request.getRequestURI())
-            .status(HttpStatus.TOO_MANY_REQUESTS.value())
-            .timestamp(LocalDateTime.now())
-            .build();
-
-    response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-    response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
-    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-    objectMapper.writeValue(response.getWriter(), error);
   }
 
   private static String resolveBucketScope(String path) {

@@ -20,6 +20,18 @@ export function requireClinicRole(user) {
 }
 
 /**
+ * Opens the patient screens of the front desk to reception and administration
+ * only, before the backend is called.
+ *
+ * @param {{ role?: string }} user
+ */
+export function requireFrontDesk(user) {
+  if (user.role !== "RECEPTIONIST" && user.role !== "ADMIN") {
+    throw error(403, "Esta pantalla es solo para recepción y administración.");
+  }
+}
+
+/**
  * Enforces an authenticated session inside guarded leaf `+page.server.js`
  * loaders. Checks `locals.backendUnavailable` before missing-session redirects
  * so transient backend outages render `+error.svelte` (503) instead of bouncing

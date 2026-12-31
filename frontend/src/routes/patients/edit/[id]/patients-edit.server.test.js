@@ -285,4 +285,33 @@ describe("Patient Edit Route Server Actions & Loader", () => {
       });
     });
   });
+
+  it("trims a pasted phone, sends it to the API and keeps it in the form after an error", async () => {
+    const formData = new URLSearchParams({
+      firstName: "Jane",
+      lastName: "Doe",
+      email: "jane@doe.com",
+      cardIdentity: "12345678",
+      phone: "\u00a011 1234-5678 ",
+    });
+    vi.mocked(api.apiFetch).mockRejectedValue(
+      Object.assign(new Error("HTTP error! status: 409"), { status: 409 }),
+    );
+
+    const result = /** @type {any} */ (
+      await actions.default(
+        createMockEvent({
+          params: { id: "1" },
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
+        }),
+      )
+    );
+
+    const options = /** @type {any} */ (
+      vi.mocked(api.apiFetch).mock.calls[0][1]
+    );
+    expect(JSON.parse(options.body).phone).toBe("11 1234-5678");
+    expect(result.oldData.phone).toBe("11 1234-5678");
+  });
 });

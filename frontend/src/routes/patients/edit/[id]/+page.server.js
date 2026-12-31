@@ -60,6 +60,7 @@ export const actions = {
     const email = String(data.get("email") || "");
     const cardIdentity = String(data.get("cardIdentity") || "");
     const admissionDate = String(data.get("admissionDate") || "");
+    const phone = String(data.get("phone") || "").trim();
     const street = String(data.get("street") || "");
     const number = String(data.get("number") || "");
     const location = String(data.get("location") || "");
@@ -71,6 +72,8 @@ export const actions = {
       email,
       cardIdentity: cardIdentity ? parseInt(cardIdentity) : null,
       admissionDate,
+      // Blank keeps the stored phone: the API never clears it.
+      phone,
       address:
         street || number || location || province
           ? {
@@ -123,6 +126,7 @@ export const actions = {
           email,
           cardIdentity,
           admissionDate,
+          phone,
           street,
           number,
           location,

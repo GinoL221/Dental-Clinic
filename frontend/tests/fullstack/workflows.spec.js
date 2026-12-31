@@ -34,6 +34,7 @@ test("logout clears session cookies, revokes backend JWT, and blocks subsequent 
       email,
       password,
       cardIdentity,
+      phone: "11 1234-5678",
     },
   });
   expect(regRes.status()).toBe(200);

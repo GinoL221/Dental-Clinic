@@ -78,6 +78,7 @@ public class ApiIntegrationTest {
     body.put("lastName", "Password");
     body.put("email", "admin-put-longpassword@test.com");
     body.put("cardIdentity", 777888);
+    body.put("phone", "11 1234-5678");
     body.put("admissionDate", LocalDate.now().toString());
     body.put("password", "p".repeat(73));
 
@@ -101,7 +102,7 @@ public class ApiIntegrationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":8888,\"firstName\":\"Test\",\"lastName\":\"Patient\",\"email\":\"testpatient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":8888,\"firstName\":\"Test\",\"lastName\":\"Patient\",\"email\":\"testpatient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
 
     // Create
@@ -144,7 +145,7 @@ public class ApiIntegrationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":7777,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"apptpatient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":7777,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"apptpatient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc

@@ -27,16 +27,16 @@ Su objetivo es demostrar criterio de ingeniería y diseño mediante un producto 
 | `ADMIN`           | Operar la clínica: pacientes, odontólogos, turnos y métricas del dashboard.            | Gestionar agenda y catálogo completo y analizar el estado operativo sin fricción.                  |
 | `DENTIST`         | Consultar y atender sus propios turnos; actualizar su perfil profesional.              | Cambiar el estado de un turno propio o editar sus datos sin acceder a agendas ajenas.              |
 | `PATIENT`         | Registrarse, reservar turno y consultar su agenda.                                     | Reservar un turno válido sin ayuda de la clínica y sin ver datos de otros pacientes.               |
-| `RECEPTIONIST`    | Ingresar con cuenta individual y gestionar su contraseña. | Usar el inicio restringido de la etapa 1. |
+| `RECEPTIONIST`    | Buscar, identificar y registrar pacientes; gestionar su contraseña. | Atender a quien llama revelando solo lo necesario, sin modificar fichas. |
 | Visitante         | Conocer el sistema, registrarse como paciente o iniciar sesión.                        | Llegar a `/login` o `/users/register` y comprender el alcance de la demo sin fricción.             |
 
 ### Posicionamiento técnico
 
 Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entre su superficie y su implementación:
 
-- **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
+- **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), límite de intentos por cuenta en la búsqueda e identificación de recepción (`ReceptionPatientRateLimitInterceptor`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
 - **Demo con datos compartidos (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
-- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V6`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de 30 minutos por odontólogo y paciente.
+- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V7`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de 30 minutos por odontólogo y paciente.
 - **Resiliencia BFF y calidad verificable:** timeouts acotados (`apiFetch`), degradación recuperable `503` sin destruir cookies válidas ante caídas del backend (`hooks.server.js` + `sessionGuard.js`), suites automatizadas en backend (JUnit 5 + MockMvc + Error Prone/NullAway + Checkstyle + JaCoCo), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
 ## 2. Alcance
@@ -47,6 +47,7 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 - CRUD de pacientes, odontólogos y turnos con permisos por rol.
 - Estados de turno con máquina de transiciones.
 - Dashboard de administración con métricas, filtros y gráficos.
+- Recepción: búsqueda, identificación y alta de pacientes (etapa 2A, local; sin agenda ni reservas).
 - Especialidades de odontólogos (API y gestión/visualización en `/dentists` y `/dentists/edit/[id]`).
 
 **Fuera de alcance (no implementado)**
@@ -60,42 +61,43 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 
 Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@PreAuthorize`); el frontend solo redirige y oculta controles.
 
-| Recurso                   | `ADMIN` | `DENTIST`                               | `PATIENT`                            |
-| ------------------------- | ------- | --------------------------------------- | ------------------------------------ |
-| Dashboard (snapshot)      | Ver     | —                                       | —                                    |
-| Pacientes: listar         | Sí      | Sí                                      | —                                    |
-| Pacientes: ver por id     | Sí      | Sí                                      | Solo el propio                       |
-| Pacientes: crear / borrar | Sí      | —                                       | —                                    |
-| Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email, DNI ni fecha de admisión) |
-| Odontólogos: listar           | Sí      | Sí                                      | Sí                                   |
-| Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    |
-| Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    |
-| Odontólogos: crear/borrar     | Sí      | —                                       | —                                    |
-| Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    |
-| Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       |
-| Turnos: horarios libres   | Sí (por odontólogo y paciente opcional) | Sí (solo su agenda y paciente opcional) | Sí (para sí mismo)                   |
-| Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    |
-| Turnos: crear             | Sí      | Sí (se fuerza su propio `dentistId`)    | Sí (se fuerza su propio `patientId`) |
-| Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    |
-| Turnos: cambiar estado    | Sí      | Solo los suyos                          | —                                    |
-| Turnos: cancelar propio   | —       | —                                       | Sí (solo propios, programados y futuros) |
-| Turnos: borrar            | Sí      | —                                       | —                                    |
-| Especialidades: leer      | Sí      | Sí                                      | —                                    |
-| Especialidades: escribir  | Sí      | —                                       | —                                    |
+| Recurso                   | `ADMIN` | `DENTIST`                               | `PATIENT`                            | `RECEPTIONIST` |
+| ------------------------- | ------- | --------------------------------------- | ------------------------------------ | -------------- |
+| Dashboard (snapshot)      | Ver     | —                                       | —                                    | —              |
+| Pacientes: listar         | Sí      | Sí                                      | —                                    | —              |
+| Pacientes: ver por id     | Sí      | Sí                                      | Solo el propio                       | —              |
+| Pacientes: crear / borrar | Sí      | —                                       | —                                    | —              |
+| Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email, DNI ni fecha de admisión) | —              |
+| Recepción: buscar, identificar y registrar pacientes | Sí | — | — | Sí |
+| Odontólogos: listar           | Sí      | Sí                                      | Sí                                   | —              |
+| Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    | —              |
+| Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    | —              |
+| Odontólogos: crear/borrar     | Sí      | —                                       | —                                    | —              |
+| Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    | —              |
+| Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       | —              |
+| Turnos: horarios libres   | Sí (por odontólogo y paciente opcional) | Sí (solo su agenda y paciente opcional) | Sí (para sí mismo)                   | —              |
+| Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    | —              |
+| Turnos: crear             | Sí      | Sí (se fuerza su propio `dentistId`)    | Sí (se fuerza su propio `patientId`) | —              |
+| Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    | —              |
+| Turnos: cambiar estado    | Sí      | Solo los suyos                          | —                                    | —              |
+| Turnos: cancelar propio   | —       | —                                       | Sí (solo propios, programados y futuros) | —              |
+| Turnos: borrar            | Sí      | —                                       | —                                    | —              |
+| Especialidades: leer      | Sí      | Sí                                      | —                                    | —              |
+| Especialidades: escribir  | Sí      | —                                       | —                                    | —              |
 
-`RECEPTIONIST` no accede a ninguno de los recursos de la matriz: en etapa 1 solo puede iniciar sesión, consultar su sesión, cambiar contraseña y salir. Administración conserva sus permisos y es la única que lista, crea y regenera credenciales de recepción (`ReceptionistController.java`). El registro público no crea ese rol ni la edición de paciente u odontólogo puede asignarlo.
+`RECEPTIONIST` no accede a `/patients` ni a ningún otro recurso de la matriz: además de iniciar sesión, consultar su sesión, cambiar contraseña y salir, solo usa `/reception/patients`, con respuestas mínimas y sin modificar fichas. El teléfono de una ficha lo leen `ADMIN` y el propio paciente (`DENTIST` no); recepción lo ve solo tras confirmar la identidad. Administración conserva sus permisos y es la única que lista, crea y regenera credenciales de recepción (`ReceptionistController.java`). El registro público no crea ese rol ni la edición de paciente u odontólogo puede asignarlo.
 
-Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`.
+Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`, `ReceptionPatientController.java`.
 
-**Rutas públicas de la API:** `GET /api/auth/demo-config`, `POST /api/auth/register` (normal), `POST /api/auth/register/demo` (solo demo, sin datos de entrada) y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/register/demo`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`.
+**Rutas públicas de la API:** `GET /api/auth/demo-config`, `POST /api/auth/register` (normal), `POST /api/auth/register/demo` (solo demo, sin datos de entrada) y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/register/demo`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`. Aparte, `POST /reception/patients/search` e `identify` comparten 100 solicitudes por hora y por cuenta (también `ADMIN`); al superarlas responden `429` con `Retry-After`.
 
-**Guards del frontend** (`hooks.server.js` y `sessionGuard.js`): `/dashboard`, `/patients`, `/dentists`, `/appointments` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me`. Si el backend rechaza el token (`401`/`403`) o devuelve un perfil inválido, se borran las cookies y se redirige con `303` a `/login?redirectTo=...` (con `redirectTo` sanitizado y filtrado por rol en `redirectTo.js`). Si en cambio el backend no responde (`5xx`, timeout o caída de red), se **preservan las cookies** y se falla cerrado con `503` recuperable (pantalla de error con botón «Reintentar» en loaders protegidos y JSON `503` con headers de seguridad en mutaciones protegidas). Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave. `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js`).
+**Guards del frontend** (`hooks.server.js` y `sessionGuard.js`): `/dashboard`, `/patients`, `/dentists`, `/appointments`, `/reception`, `/receptionists` y `/users/change-password` exigen la cookie `authToken`; la sesión se resuelve contra `GET /api/auth/me`. Si el backend rechaza el token (`401`/`403`) o devuelve un perfil inválido, se borran las cookies y se redirige con `303` a `/login?redirectTo=...` (con `redirectTo` sanitizado y filtrado por rol en `redirectTo.js`). Si en cambio el backend no responde (`5xx`, timeout o caída de red), se **preservan las cookies** y se falla cerrado con `503` recuperable (pantalla de error con botón «Reintentar» en loaders protegidos y JSON `503` con headers de seguridad en mutaciones protegidas). Si `event.locals.user.mustChangePassword` es `true`, cualquier petición que no sea `/users/change-password` ni `/users/logout` redirige con `303` a `/users/change-password` hasta que el usuario actualice su clave. `/dashboard` además devuelve `403` si el rol no es `ADMIN` (`dashboard/+page.server.js`). `/reception` es solo para `RECEPTIONIST`; las pantallas de `/reception/patients` admiten `RECEPTIONIST` y `ADMIN` (`requireFrontDesk`).
 
 ## 4. Modelo de dominio
 
 ```text
 User (id, firstName, lastName, email único, password solo escritura, role, mustChangePassword)
- ├─ Patient  (cardIdentity único, admissionDate, address 1:1)
+ ├─ Patient  (cardIdentity único, admissionDate, address 1:1, phone opcional en fichas previas)
  └─ Dentist  (registrationNumber único, specialties N:M)
 Address      (street, number, location, province)
 Specialty    (name único, description)
@@ -149,14 +151,15 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 
 | Entrada    | Reglas                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------- |
-| Registro normal | nombre, apellido, email, contraseña ≥ 6, DNI positivo (`RegisterRequest.java:21-48`). |
+| Registro normal | nombre, apellido, email, contraseña ≥ 6, DNI positivo y teléfono (`RegisterRequest.java`). |
 | Registro demo | El servidor genera el paciente completo; no se admite cuerpo ni parámetros. |
-| Paciente   | nombre y apellido ≥ 2, email válido, DNI positivo, fecha de admisión, dirección válida. |
+| Paciente   | nombre y apellido ≥ 2, email válido, DNI positivo, fecha de admisión, dirección válida. Teléfono obligatorio al crear; al editar, vacío conserva el guardado. |
+| Teléfono   | dígitos, espacios, `+ - ( )`, de 8 a 15 dígitos y hasta 30 caracteres (`PhoneValidator.java`). |
 | Odontólogo | nombre y apellido ≥ 2, email válido, matrícula positiva.                                |
 | Dirección  | calle, localidad y provincia no vacías; número positivo.                                |
 | Turno      | odontólogo y paciente obligatorios, fecha, hora y descripción ≤ 500 caracteres.         |
 
-Fuentes: `PatientRequestDTO.java:15-32`, `DentistRequestDTO.java:14-29`, `AddressRequestDTO.java:12-25`, `AppointmentRequestDTO.java:13-28`.
+Fuentes: `PatientRequestDTO.java`, `PhoneValidator.java`, `DentistRequestDTO.java:14-29`, `AddressRequestDTO.java:12-25`, `AppointmentRequestDTO.java:13-28`.
 
 ## 7. Mapa de pantallas
 
@@ -166,10 +169,13 @@ El idioma de toda la interfaz es **español**.
 | ------------------------- | ------------------ | -------------------------------------------------------------------------- |
 | `/`                       | Todos              | Landing: presentación, características, accesos de demo.                   |
 | `/login`                  | Visitante          | Ingreso con email y contraseña.                                            |
-| `/users/register`         | Visitante          | Alta de paciente con dirección y confirmación de contraseña.               |
+| `/users/register`         | Visitante          | Alta de paciente con teléfono, dirección y confirmación de contraseña.               |
 | `/users/change-password`  | Autenticado        | Cambio de contraseña actual o temporal obligatoria (`mustChangePassword`). |
 | `/users/logout`           | Autenticado        | Acción POST que borra las cookies y vuelve a `/`.                          |
-| `/reception`              | `RECEPTIONIST`     | Inicio acotado; la agenda aún no está disponible. |
+| `/reception`              | `RECEPTIONIST`     | Inicio con acceso a pacientes; la agenda aún no está disponible. |
+| `/reception/patients`     | `RECEPTIONIST`, `ADMIN` | Buscar por DNI o por nombre y apellido; DNI parcialmente oculto. |
+| `/reception/patients/identify` | `RECEPTIONIST`, `ADMIN` | Confirmar identidad con nombre, DNI y correo. |
+| `/reception/patients/add` | `RECEPTIONIST`, `ADMIN` | Alta con clave temporal mostrada una sola vez. |
 | `/receptionists` y `/receptionists/add` | `ADMIN` | Listar, crear cuentas individuales y generar otra clave temporal. |
 | `/dashboard`              | `ADMIN`            | Métricas, filtros por fecha y odontólogo, 3 gráficos, próximos turnos.     |
 | `/patients`               | `ADMIN`, `DENTIST` | Tabla con búsqueda en vivo, alta, edición y borrado.                       |
@@ -208,7 +214,7 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 - [Odontólogo: decisiones aprobadas, todavía no implementadas](business-rules.md#odontólogo--decisiones-aprobadas-pendientes-de-implementación): jornada propia, ausencias con intervención administrativa, correcciones justificadas y directorio acotado.
 - [Administración y reglas compartidas](business-rules.md#administración-y-reglas-compartidas--aprobadas-pendientes-de-implementación): excepciones de última hora, reasignación aceptada, historial sin borrado habitual, cierres y límites de atención. Aprobadas, no implementadas.
 - [Demo](business-rules.md#demo--implementación-local-de-e1): cuenta ficticia completa y motivos de ejemplo sin texto libre. Implementación local de E1, sin despliegue confirmado. El registro normal conserva sus requisitos.
-- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — etapa 1 implementada localmente: cuentas individuales, inicio restringido y recuperación por administración. Pacientes y reservas corresponden a la etapa 2; llegadas y cuenta demo, a la etapa 3. No hay despliegue confirmado.
+- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — etapas 1 y 2A implementadas localmente: cuentas individuales y búsqueda, identificación y alta de pacientes. La agenda y las reservas corresponden al resto de la etapa 2; llegadas y cuenta demo, a la etapa 3. No hay despliegue confirmado.
 - [Prestaciones e indicaciones](business-rules.md#prestaciones-e-indicaciones--decisiones-aprobadas-pendientes-de-implementación), [historial](business-rules.md#historial-de-operaciones--aprobado-pendiente-de-implementación) y [avisos](business-rules.md#avisos-al-paciente--aprobados-pendientes-de-implementación): duraciones variables, próximos turnos indicados, autoría de los cambios y correos simulados. Aprobados, no implementados.
 - [Imágenes de perfil](business-rules.md#imágenes-de-perfil) — aprobado, no implementado. Galería opcional para pacientes, retratos individuales para odontólogos e ilustraciones por función para recepción y administración. Sin carga de archivos en la primera versión.
 - Ver también las [decisiones de producto pendientes](business-rules.md#decisiones-de-producto-pendientes).

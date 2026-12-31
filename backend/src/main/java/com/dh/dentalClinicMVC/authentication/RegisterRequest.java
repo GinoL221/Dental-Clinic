@@ -1,6 +1,7 @@
 package com.dh.dentalClinicMVC.authentication;
 
 import com.dh.dentalClinicMVC.entity.Role;
+import com.dh.dentalClinicMVC.validation.Phone;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
 @Builder
@@ -38,6 +40,11 @@ public class RegisterRequest {
   private String password;
 
   private Role role;
+
+  @NotBlank(message = Phone.MESSAGE)
+  @Phone
+  @ToString.Exclude
+  private String phone;
 
   // Campos específicos para Patient
   @NotNull(message = "El DNI (cardIdentity) es requerido")

@@ -20,6 +20,8 @@ public class PatientResponseDTO {
   private Boolean mustChangePassword;
   private String temporaryPassword;
 
+  @ToString.Exclude private String phone;
+
   public PatientResponseDTO(
       Long id,
       String firstName,
@@ -28,6 +30,6 @@ public class PatientResponseDTO {
       Integer cardIdentity,
       LocalDate admissionDate,
       Address address) {
-    this(id, firstName, lastName, email, cardIdentity, admissionDate, address, null, null);
+    this(id, firstName, lastName, email, cardIdentity, admissionDate, address, null, null, null);
   }
 }

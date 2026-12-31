@@ -11,7 +11,9 @@ import com.dh.dentalClinicMVC.configuration.JwtService;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
+import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -26,15 +28,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-/** A receptionist gets a session and nothing else (REC-01, stage 1). */
+/** What a receptionist reaches: a session and the reception patient endpoints (REC-01, 08-10). */
 @SpringBootTest(properties = "app.rate-limit.auth.enabled=false")
 @AutoConfigureMockMvc
 @Transactional
@@ -47,7 +53,7 @@ class ReceptionistAccessTest {
       "{\"dentistId\":1,\"patientId\":1,\"date\":\"2030-01-07\",\"time\":\"10:00\"}";
   private static final String PATIENT =
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
-          + "\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\"}";
+          + "\"phone\":\"1112345678\",\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\"}";
   private static final String DENTIST =
       "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
           + "\"registrationNumber\":123}";
@@ -65,6 +71,59 @@ class ReceptionistAccessTest {
           "POST /auth/register",
           "POST /auth/register/demo",
           "GET /auth/demo-config");
+
+  /** Reception patient endpoints: RECEPTIONIST and ADMIN only, with the status each one gets. */
+  static Stream<Arguments> receptionEndpoints() {
+    return Stream.of(
+        Arguments.of(
+            "POST",
+            "/reception/patients",
+            "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
+                + "\"phone\":\"1112345678\",\"cardIdentity\":123}",
+            201),
+        Arguments.of("POST", "/reception/patients/search", "{\"cardIdentity\":123}", 200),
+        Arguments.of(
+            "POST",
+            "/reception/patients/identify",
+            "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"cardIdentity\":123,"
+                + "\"email\":\"ana@test.com\"}",
+            404));
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("receptionEndpoints")
+  void onlyReceptionAndAdministrationUseTheReceptionEndpoints(
+      String method, String path, String body, int allowed) throws Exception {
+    for (Role role : Role.values()) {
+      boolean permitted = role == Role.RECEPTIONIST || role == Role.ADMIN;
+      // A forbidden role is refused before its body is looked at.
+      for (String content : permitted ? List.of(body) : List.of(body, "{}")) {
+        mockMvc
+            .perform(
+                request(HttpMethod.valueOf(method), path)
+                    .with(authAs(role))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(content))
+            .andExpect(status().is(permitted ? allowed : 403));
+      }
+      // Lets the next permitted role register the same patient again.
+      userRepository.findByEmail("ana@test.com").ifPresent(userRepository::delete);
+      userRepository.flush();
+    }
+
+    mockMvc
+        .perform(
+            request(HttpMethod.valueOf(method), path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isUnauthorized());
+  }
+
+  private static RequestPostProcessor authAs(Role role) {
+    SecurityContext context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(AppUserAuthentication.of("role@test.com", role));
+    return SecurityMockMvcRequestPostProcessors.securityContext(context);
+  }
 
   @Autowired private MockMvc mockMvc;
   @Autowired private IUserRepository userRepository;
@@ -156,6 +215,7 @@ class ReceptionistAccessTest {
             .filter(e -> !e.contains("/admin/") && !e.startsWith("HEAD "))
             .collect(Collectors.toCollection(TreeSet::new));
     classified.addAll(OPEN_ENDPOINTS);
+    receptionEndpoints().forEach(a -> classified.add(a.get()[0] + " " + a.get()[1]));
 
     assertEquals(mapped, classified);
   }
@@ -202,7 +262,7 @@ class ReceptionistAccessTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"firstName\":\"Rita\",\"lastName\":\"Sol\",\"email\":\"rita@test.com\","
-                        + "\"password\":\"Secret123!\",\"cardIdentity\":4567,"
+                        + "\"password\":\"Secret123!\",\"phone\":\"1112345678\",\"cardIdentity\":4567,"
                         + "\"role\":\"RECEPTIONIST\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(

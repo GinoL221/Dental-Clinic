@@ -14,6 +14,8 @@ import org.springframework.stereotype.Repository;
 public interface IUserRepository extends JpaRepository<User, Long> {
   Optional<User> findByEmail(String email);
 
+  boolean existsByEmailIgnoreCase(String email);
+
   List<User> findByRoleOrderByLastNameAscFirstNameAscIdAsc(Role role);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)

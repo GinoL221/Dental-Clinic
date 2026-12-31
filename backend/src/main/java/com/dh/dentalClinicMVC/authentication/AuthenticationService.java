@@ -12,6 +12,7 @@ import com.dh.dentalClinicMVC.repository.IAddressRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.impl.UserPasswordPolicy;
+import com.dh.dentalClinicMVC.validation.PhoneValidator;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -75,6 +76,9 @@ public class AuthenticationService {
     this.demoModePolicy = demoModePolicy;
     this.userPasswordPolicy = userPasswordPolicy;
   }
+
+  // Clearly fictitious: the visitor never provides data.
+  private static final String DEMO_REGISTRATION_PHONE = "+54 11 0000-0000";
 
   private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
 
@@ -145,6 +149,7 @@ public class AuthenticationService {
                 .email("demo-" + UUID.randomUUID() + "@demo.invalid")
                 .password(password)
                 .cardIdentity(unusedFictitiousCardIdentity())
+                .phone(DEMO_REGISTRATION_PHONE)
                 .address(
                     RegisterAddressRequest.builder()
                         .street("Calle Ficticia")
@@ -195,6 +200,7 @@ public class AuthenticationService {
 
     // Setear campos específicos de Patient
     patient.setCardIdentity(request.getCardIdentity());
+    patient.setPhone(PhoneValidator.toStored(request.getPhone()));
     patient.setAdmissionDate(
         request.getAdmissionDate() != null ? request.getAdmissionDate() : LocalDate.now());
 

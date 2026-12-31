@@ -32,6 +32,7 @@ export const actions = {
     const lastName = String(data.get("lastName") || "");
     const email = String(data.get("email") || "");
     const cardIdentity = String(data.get("cardIdentity") || "");
+    const phone = String(data.get("phone") || "").trim();
     const street = String(data.get("street") || "");
     const number = String(data.get("number") || "");
     const location = String(data.get("location") || "");
@@ -44,6 +45,7 @@ export const actions = {
       lastName,
       email,
       cardIdentity: cardIdentity ? parseInt(cardIdentity) : null,
+      phone,
       admissionDate: new Date().toISOString().split("T")[0],
       ...(password ? { password } : {}),
       address:
@@ -109,6 +111,7 @@ export const actions = {
           lastName,
           email,
           cardIdentity,
+          phone,
           street,
           number,
           location,

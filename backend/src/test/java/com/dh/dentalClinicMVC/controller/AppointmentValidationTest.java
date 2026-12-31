@@ -55,7 +55,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":5555,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v1patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":5555,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v1patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -116,7 +116,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":5556,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v2patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":5556,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v2patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -195,7 +195,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":6655,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v3patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":6655,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v3patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -252,7 +252,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":6656,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v4patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":6656,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v4patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -313,7 +313,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":7755,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v5patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":7755,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v5patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -385,7 +385,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":7756,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v6patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":7756,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v6patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc
@@ -463,7 +463,7 @@ public class AppointmentValidationTest {
     String admissionDate = LocalDate.now().toString();
     String patientJson =
         String.format(
-            "{\"cardIdentity\":7757,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v7patient@example.com\",\"admissionDate\":\"%s\"}",
+            "{\"phone\":\"1112345678\",\"cardIdentity\":7757,\"firstName\":\"Pa\",\"lastName\":\"Qu\",\"email\":\"v7patient@example.com\",\"admissionDate\":\"%s\"}",
             admissionDate);
     String patientResponse =
         mockMvc

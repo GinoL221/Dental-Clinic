@@ -1,6 +1,7 @@
 package com.dh.dentalClinicMVC.exception;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -71,6 +72,16 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
       DataIntegrityViolationException e, WebRequest request) {
     String databaseMessage = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
+    // Codes and names only: the database message quotes the rejected value.
+    SQLException sql = e.getMostSpecificCause() instanceof SQLException cause ? cause : null;
+    log.warn(
+        "Integrity violation at [{}]: constraint {}, SQL state {}, vendor code {}",
+        request.getDescription(false),
+        e.getCause() instanceof org.hibernate.exception.ConstraintViolationException violation
+            ? violation.getConstraintName()
+            : "unknown",
+        sql == null ? "unknown" : sql.getSQLState(),
+        sql == null ? "unknown" : sql.getErrorCode());
 
     String message = "Error de datos duplicados";
     boolean uniquenessViolation = false;
@@ -204,10 +215,9 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(
       HttpMessageNotReadableException e, WebRequest request) {
-    log.warn(
-        "Malformed request body at [{}]: {}",
-        request.getDescription(false),
-        e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage());
+    // Parser messages may quote personal data or credentials on any route.
+    String cause = e.getMostSpecificCause().getClass().getSimpleName();
+    log.warn("Malformed request body at [{}]: {}", request.getDescription(false), cause);
     ErrorResponse error =
         ErrorResponse.builder()
             .error("Cuerpo de solicitud inválido")

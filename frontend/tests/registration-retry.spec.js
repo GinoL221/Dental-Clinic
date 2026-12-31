@@ -145,6 +145,7 @@ test("a configuration outage keeps the normal draft without registering", async 
     lastName: "Paz",
     email: "ana@example.invalid",
     cardIdentity: "41234567",
+    phone: "11 1234-5678",
     street: "Calle Falsa",
     number: "123",
     location: "Ciudad",

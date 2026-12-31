@@ -368,6 +368,8 @@ class AppointmentAvailabilityControllerTest {
             "Availability",
             "email",
             "patient" + number + "@availability.test",
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             number,
             "admissionDate",

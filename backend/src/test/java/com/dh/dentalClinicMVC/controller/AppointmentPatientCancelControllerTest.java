@@ -343,6 +343,8 @@ class AppointmentPatientCancelControllerTest {
             "Cancel",
             "email",
             "patient" + number + "@cancel.test",
+            "phone",
+            "11 1234-5678",
             "cardIdentity",
             number,
             "admissionDate",

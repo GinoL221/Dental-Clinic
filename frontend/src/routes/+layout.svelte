@@ -213,6 +213,17 @@
                   Inicio
                 </a>
               </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="/reception/patients"
+                  aria-current={pathname.startsWith("/reception/patients")
+                    ? "page"
+                    : undefined}
+                >
+                  Pacientes
+                </a>
+              </li>
             {/if}
           </ul>
           <ul class="navbar-nav">
@@ -273,6 +284,20 @@
                     >
                       <i class="bi bi-person-lines-fill me-2" aria-hidden="true"
                       ></i>Mi perfil
+                    </a>
+                  </li>
+                {:else if user.role === "ADMIN"}
+                  <!-- Here, not in the bar: six links already fill it at 992px. -->
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/reception/patients"
+                      aria-current={pathname.startsWith("/reception/patients")
+                        ? "page"
+                        : undefined}
+                    >
+                      <i class="bi bi-headset me-2" aria-hidden="true"
+                      ></i>Atención en recepción
                     </a>
                   </li>
                 {/if}

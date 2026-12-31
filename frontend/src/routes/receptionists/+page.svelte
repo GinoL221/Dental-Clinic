@@ -4,7 +4,7 @@
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
   import ListPageHeader from "#lib/components/ListPageHeader.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
-  import TemporaryPasswordPanel from "./TemporaryPasswordPanel.svelte";
+  import TemporaryPasswordPanel from "#lib/components/TemporaryPasswordPanel.svelte";
   import { UNCONFIRMED_RESET_MESSAGE } from "./resetMessages.js";
 
   /** @type {import('./$types').PageData} */

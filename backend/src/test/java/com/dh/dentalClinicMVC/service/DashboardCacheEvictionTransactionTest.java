@@ -80,7 +80,8 @@ class DashboardCacheEvictionTransactionTest {
             99887766,
             LocalDate.now(),
             new AddressRequestDTO("Calle Falsa", 123, "Centro", "Cordoba"),
-            null);
+            null,
+            "11 1234-5678");
 
     PatientResponseDTO saved = patientService.save(validDto);
     assertNotNull(saved);
@@ -104,7 +105,8 @@ class DashboardCacheEvictionTransactionTest {
             99887767,
             LocalDate.now(),
             new AddressRequestDTO("Calle Falsa", 124, "Centro", "Cordoba"),
-            null);
+            null,
+            "11 1234-5678");
 
     assertThrows(DuplicateResourceException.class, () -> patientService.save(duplicateEmailDto));
 

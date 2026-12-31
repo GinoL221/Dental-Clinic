@@ -58,6 +58,7 @@ public class AppointmentConflictTest {
   private Long createPatient(int cardId, String email) throws Exception {
     Map<String, Object> patient = new HashMap<>();
     patient.put("cardIdentity", cardId);
+    patient.put("phone", "11 1234-5678");
     patient.put("firstName", "Patient");
     patient.put("lastName", "ConflictTest");
     patient.put("email", email);

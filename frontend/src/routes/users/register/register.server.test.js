@@ -61,6 +61,7 @@ describe("Register Route Server Actions & Loader", () => {
       formData.append("password", "Jane123!");
       formData.append("confirmPassword", "Jane123!");
       formData.append("cardIdentity", "98765432");
+      formData.append("phone", "\u00a011 1234-5678 ");
       formData.append("street", "Oak St");
       formData.append("number", "456");
       formData.append("location", "Metropolis");
@@ -97,6 +98,7 @@ describe("Register Route Server Actions & Loader", () => {
           password: "Jane123!",
           role: "PATIENT",
           cardIdentity: 98765432,
+          phone: "11 1234-5678",
           address: {
             street: "Oak St",
             number: 456,
@@ -114,6 +116,8 @@ describe("Register Route Server Actions & Loader", () => {
       formData.append("email", "existing@email.com");
       formData.append("password", "Jane123!");
       formData.append("confirmPassword", "Jane123!");
+
+      formData.append("phone", "11 1234-5678");
 
       const request = {
         formData: vi.fn().mockResolvedValue(formData),
@@ -139,6 +143,7 @@ describe("Register Route Server Actions & Loader", () => {
           email: "existing@email.com",
           role: "PATIENT",
           cardIdentity: "",
+          phone: "11 1234-5678",
           street: "",
           number: "",
           location: "",
@@ -154,6 +159,8 @@ describe("Register Route Server Actions & Loader", () => {
       formData.append("email", "jane@email.com");
       formData.append("password", "Jane123!");
       formData.append("confirmPassword", "Jane123!");
+
+      formData.append("phone", "11 1234-5678");
 
       const request = {
         formData: vi.fn().mockResolvedValue(formData),
@@ -179,6 +186,7 @@ describe("Register Route Server Actions & Loader", () => {
           email: "jane@email.com",
           role: "PATIENT",
           cardIdentity: "",
+          phone: "11 1234-5678",
           street: "",
           number: "",
           location: "",
@@ -245,6 +253,8 @@ describe("Register Route Server Actions & Loader", () => {
       formData.append("password", "Jane123!");
       formData.append("confirmPassword", "Different123!");
 
+      formData.append("phone", "11 1234-5678");
+
       const request = {
         formData: vi.fn().mockResolvedValue(formData),
       };
@@ -267,6 +277,7 @@ describe("Register Route Server Actions & Loader", () => {
           email: "jane@email.com",
           role: "PATIENT",
           cardIdentity: "",
+          phone: "11 1234-5678",
           street: "",
           number: "",
           location: "",

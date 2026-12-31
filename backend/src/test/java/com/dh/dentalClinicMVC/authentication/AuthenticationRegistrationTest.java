@@ -89,6 +89,7 @@ class AuthenticationRegistrationTest {
     Map<String, Object> body = validRegistrationBody(email, "short");
     body.put("firstName", "A");
     body.put("cardIdentity", 0);
+    body.put("phone", "11 1234-5678");
 
     mockMvc
         .perform(
@@ -275,6 +276,7 @@ class AuthenticationRegistrationTest {
     body.put("email", email);
     body.put("password", password);
     body.put("cardIdentity", 90123456);
+    body.put("phone", "11 1234-5678");
     return body;
   }
 }

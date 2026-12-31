@@ -45,6 +45,7 @@ export const actions = {
     const email = data.get("email");
     const password = data.get("password");
     const cardIdentity = data.get("cardIdentity");
+    const phone = String(data.get("phone") || "").trim();
     const admissionDate = data.get("admissionDate");
     const street = data.get("street");
     const number = data.get("number");
@@ -59,6 +60,7 @@ export const actions = {
       email,
       role,
       cardIdentity: cardIdentity || "",
+      phone,
       street: street || "",
       number: number || "",
       location: location || "",
@@ -98,6 +100,7 @@ export const actions = {
     };
 
     if (cardIdentity) userData.cardIdentity = parseInt(String(cardIdentity));
+    if (phone) userData.phone = phone;
     if (admissionDate) userData.admissionDate = admissionDate;
 
     const hasAddressData = street || number || location || province;

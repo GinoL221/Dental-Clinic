@@ -87,7 +87,7 @@ Los cuatro primeros profesionales ya existen en los datos de demostración. Los 
 | Etapa | Alcance |
 | --- | --- |
 | 1 | Rol, cuentas, contraseñas y permisos. Implementada localmente, sin despliegue confirmado. |
-| 2A | Búsqueda, identificación y alta de pacientes, con teléfono. |
+| 2A | Búsqueda, identificación y alta de pacientes, con teléfono. Implementada localmente, sin despliegue confirmado. |
 | 2B | Prestaciones y duraciones en la agenda común. |
 | 2C | Jornadas y consultorios. |
 | 2D | Reservas desde recepción. |

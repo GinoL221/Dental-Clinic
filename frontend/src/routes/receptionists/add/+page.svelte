@@ -3,7 +3,7 @@
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
-  import TemporaryPasswordPanel from "../TemporaryPasswordPanel.svelte";
+  import TemporaryPasswordPanel from "#lib/components/TemporaryPasswordPanel.svelte";
 
   /** @type {import('./$types').ActionData} */
   export let form;

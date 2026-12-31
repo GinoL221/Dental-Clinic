@@ -148,7 +148,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 ## Recepción y llegada del paciente
 
-**Etapa 1 implementada localmente:** `RECEPTIONIST` tiene cuenta individual, inicio restringido y credenciales administradas por `ADMIN` (REC-01). El acceso a pacientes y reservas (etapa 2) y las llegadas y cuenta demo (etapa 3) siguen pendientes; no hay despliegue confirmado. Las demás reglas de esta tabla expresan decisiones futuras, no permisos vigentes.
+**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) y la etapa 2A (búsqueda, identificación y alta de pacientes). Las reservas y la agenda (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
 
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |
@@ -161,9 +161,15 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
 
-### Etapa 2 — aprobada, pendiente de implementación
+### Etapa 2 — 2A implementada localmente; el resto, pendiente
 
 Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede permisos nuevos hasta implementarse.
+
+| Reglas | Estado |
+| --- | --- |
+| REC-08 a REC-13 | Implementadas localmente (2A), sin despliegue confirmado. |
+| REC-07 | Pendiente: recepción todavía no ve la agenda ni los turnos de un paciente. |
+| REC-14 en adelante | Pendiente la parte de reservas. |
 
 | ID | Regla | Ejemplo o límite |
 | --- | --- | --- |
@@ -171,10 +177,10 @@ Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede p
 | REC-08 · Búsqueda | Busca por DNI exacto o por nombre y apellido. Las coincidencias por nombre muestran el DNI parcialmente oculto, sin correo ni turnos. | Dos «Juan Pérez» se distinguen por los últimos dígitos. No se leen datos en voz alta para que elija quien llama. |
 | REC-09 · Identidad | Antes de revelar turnos u operar sobre un paciente registrado, quien llama aporta nombre, DNI y correo registrado. | Si algo no coincide no se dan pistas. Es un control básico, no una prueba fuerte de identidad. |
 | REC-10 · Alta | Si no hay ficha ni conflicto de correo, recepción puede registrar al paciente. Correo y teléfono son obligatorios. | Un DNI con otro correo, o un correo de otra ficha, se deriva a administración. Nunca se crea una segunda ficha para resolverlo. |
-| REC-11 · Teléfono | Los pacientes existentes pueden quedar sin teléfono hasta que lo carguen ellos o administración. | Recepción ve a quiénes les falta. Hoy el sistema no guarda teléfonos. |
+| REC-11 · Teléfono | Los pacientes existentes pueden quedar sin teléfono hasta que lo carguen ellos o administración. | Recepción ve a quiénes les falta. El teléfono se exige en toda alta nueva. |
 | REC-12 · Correcciones | Recepción no modifica pacientes existentes. | Las correcciones se derivan a administración. |
 | REC-13 · Terceros | Solo opera a pedido del titular. | A un familiar se le informa disponibilidad general, sin confirmar si existe una reserva, y se lo deriva a administración. |
-| REC-14 · Reservas | Puede reservar o mover un turno a un horario libre a menos de 60 minutos, con aviso previo. Al reprogramar se mantiene el odontólogo. | A las 09:30 puede mover un turno de las 12:00 a las 10:00. Después solo administración cambia o cancela ese turno (REC-05). |
+| REC-14 · Reservas | Puede reservar o mover un turno a un horario libre a menos de 60 minutos. Antes de confirmar le advierte al paciente que después solo administración podrá cambiarlo o cancelarlo. Al reprogramar se mantiene el odontólogo. | A las 09:30 puede mover un turno de las 12:00 a las 10:00. No es una anticipación mínima: el límite se aplica al turno de origen (REC-05). |
 | REC-15 · Sin preferencia | Si el paciente no sabe con quién atenderse, se ofrece una evaluación general con los profesionales que administración habilitó. Si pide una especialidad, se busca entre quienes la tienen. | Recepción no deduce una especialidad a partir de un síntoma. |
 | REC-16 · Horarios ofrecidos | Se muestran los tres primeros horarios con su profesional, dentro de la franja pedida. | Si dos profesionales coinciden, elige el paciente. Nada queda retenido hasta confirmar. |
 | REC-17 · Urgencias | Recepción aclara que la clínica no tiene guardia y orienta a un servicio de urgencias. | No evalúa la gravedad ni promete atención inmediata. |
@@ -193,7 +199,7 @@ Referencia: definición de producto del 2026-12-30. Los avisos se calculan desde
 | ASI-06 · Demora de la clínica | Si el paciente llegó y la atención no empezó a los 15 minutos de la hora prevista, se avisa a recepción. | Llegó a las 09:50: el aviso es a las 10:15, no a las 10:05. |
 | ASI-07 · Reiteración | Se conserva el historial sin sanciones ni bloqueos automáticos. | Administración evalúa cada caso. |
 
-`NO_SHOW` será un estado final con una única salida: la habilitación o rectificación de administración de ASI-04 y ASI-05. Es una excepción acotada a ADM-03. «Llegó», «en espera» y «demora» son indicadores, no estados.
+`NO_SHOW` será un estado final. Solo administración puede revertirlo, y en ambos casos el turno vuelve a programado: por ASI-05 no cuenta como falta; por ASI-04 queda como llegada tarde, no como falta. Es una excepción acotada a ADM-03. «Llegó», «en espera» y «demora» son indicadores, no estados.
 
 ## Imágenes de perfil
 
@@ -219,7 +225,7 @@ Referencia: definición de producto del 2026-12-30. El [catálogo de ejemplo](cl
 | DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Hasta entonces sigue vigente la grilla de media hora de DEC-02. |
 | IND-01 · Próximo turno indicado | El odontólogo indica paciente, prestación, duración y profesional. No contiene diagnósticos ni recetas. | Una indicación no ocupa ningún horario hasta que se reserva. |
 | IND-02 · Reserva | Reservan el paciente titular, recepción o administración, sin cambiar lo indicado. | Cada indicación corresponde a una sesión y admite una sola reserva activa. |
-| IND-03 · Cancelación o falta | La indicación vuelve a estar pendiente si sigue vigente. | El turno original conserva la cancelación o la inasistencia. |
+| IND-03 · Cancelación o falta | La indicación vuelve a estar pendiente si sigue vigente. | El turno original conserva la cancelación o la inasistencia. Si después se revierte la falta y ya hay otra reserva para esa sesión, primero se resuelve la nueva: nunca quedan dos activas (IND-02). |
 | IND-04 · Fecha límite | Es opcional y limita el día de la atención. | Con límite el 31 de marzo no se puede reservar para abril, aunque se pida en marzo. |
 | IND-05 · Retiro | Solo el odontólogo retira una indicación. Si ya tiene un turno, ese turno sigue vigente. | Queda señalado para que recepción o administración hable con el paciente. No se cancela solo. |
 
@@ -248,7 +254,7 @@ Referencia: definición de producto del 2026-12-30.
 | Recordatorio | 24 horas antes. Quien reserva con menos margen recibe solo la confirmación. |
 | Ausencia del odontólogo | Se informa que la clínica se va a comunicar, sin explicar el motivo. Recepción llama y ve a quién le falta contactar. |
 
-Una falla del aviso no invalida el turno. No se repiten avisos ni se recuerda un horario anterior. El contenido se limita a fecha, hora, profesional y contacto de la clínica, sin prestación ni motivo.
+Una falla del aviso no invalida el turno. No se repiten avisos ni se recuerda un horario anterior. El contenido se limita a fecha, hora, profesional y contacto de la clínica, sin prestación ni motivo. Una indicación nueva todavía no tiene horario: el aviso dice «Tu odontólogo indicó un próximo turno», con el nombre del profesional, y el detalle se consulta en la cuenta.
 
 ## Clínica de referencia — decisiones aprobadas, pendientes de implementación
 

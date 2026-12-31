@@ -1,6 +1,6 @@
 # Contrato de errores de la API
 
-Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten un único cuerpo JSON: `ErrorResponse` (`backend/src/main/java/com/dh/dentalClinicMVC/exception/ErrorResponse.java`). La misma forma se aplica desde cuatro capas: `GlobalExceptionHandler` (excepciones de la capa MVC, incluye `@PreAuthorize` denegado a nivel método), `RestAccessDeniedHandler` (denegación a nivel regla de URL en `SecurityConfiguration`), `StalePrincipalEntryPoint` (401 para rutas protegidas sin sesión válida) y `AuthRateLimitFilter` (429 por exceso de intentos en auth).
+Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten un único cuerpo JSON: `ErrorResponse` (`backend/src/main/java/com/dh/dentalClinicMVC/exception/ErrorResponse.java`). La misma forma se aplica desde cinco capas: `GlobalExceptionHandler` (excepciones de la capa MVC, incluye `@PreAuthorize` denegado a nivel método), `RestAccessDeniedHandler` (denegación a nivel regla de URL en `SecurityConfiguration`), `StalePrincipalEntryPoint` (401 para rutas protegidas sin sesión válida) `AuthRateLimitFilter` (429 por exceso de intentos en auth) y `ReceptionPatientRateLimitInterceptor` (429 en la búsqueda e identificación de recepción).
 
 ## Forma del cuerpo
 
@@ -34,7 +34,7 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 | `403`  | Rol insuficiente (URL o `@PreAuthorize`) o intento de acceso a un recurso ajeno (IDOR bloqueado).                                                                          | `Acceso denegado`                                                                                   |
 | `404`  | Ruta inexistente o recurso no encontrado.                                                                                                                                  | `Recurso no encontrado`                                                                             |
 | `409`  | **Todo recurso duplicado** (email, DNI, matrícula, especialidad, asignación), recurso en uso al borrar (`ResourceInUseException`), cuentas demo protegidas y conflictos de negocio (turno superpuesto, transición de estado inválida). | `Recurso duplicado`, `Recurso en uso`, `Cuenta demo protegida`, `Transición de estado inválida`     |
-| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
+| `429`  | Rate limit excedido por IP en `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/register/demo`, `POST /api/auth/change-password` o `GET`/`HEAD /api/auth/check-email`; por cuenta en `POST /api/reception/patients/search` e `identify` (incluye header `Retry-After`). | `Demasiadas solicitudes`                                                                            |
 | `500`  | Error no manejado; el cuerpo no incluye stacktrace ni detalles internos.                                                                                                   | `Error interno del servidor`                                                                        |
 
 ### Edición de turnos
@@ -67,6 +67,50 @@ El alta administrativa no usa este registro público. Ante un resultado incierto
 ### Caso especial: duplicados y `DataIntegrityViolationException`
 
 El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceException` → 409). Si la solicitud se cuela hasta la constraint de base de datos, `GlobalExceptionHandler` clasifica el mensaje de la DB: violaciones de unicidad (`uk_appointment_active_dentist_slot`, `uk_user_email`, `uk_patient_card_identity`, `uk_dentist_registration_number` o palabras clave `unique`/`duplicate`) también devuelven **409** con el mismo texto que la capa de servicio; el resto de las violaciones de integridad devuelven **400**.
+
+### Caso especial: teléfono del paciente
+
+`patients.phone` admite dígitos, espacios, `+`, `-`, `(` y `)`, con 8 a 15 dígitos y hasta 30 caracteres; se guarda como se escribió, sin espacios al inicio ni al final. Un rechazo responde **400** (`Datos inválidos`) con `fieldErrors.phone: "Ingresá un teléfono válido, con código de área"` y no guarda nada.
+
+| Solicitud | `phone` |
+| --- | --- |
+| `POST /api/patients` y `POST /api/auth/register` | Obligatorio. Ausente, vacío o mal formado responde `400`. |
+| `PUT /api/patients/{id}` (`ADMIN` o el propio paciente) | Ausente o vacío conserva el guardado; si viene, se valida. |
+| `POST /api/auth/register/demo` | No recibe datos; el servidor guarda un teléfono ficticio. |
+
+Las respuestas de paciente incluyen `phone` solo si está cargado (las fichas anteriores pueden no tenerlo) y solo para `ADMIN` y el propio paciente. `DENTIST` no lo recibe.
+
+### Caso especial: pacientes desde recepción
+
+Tres `POST` bajo `/api/reception/patients`, solo para `RECEPTIONIST` y `ADMIN`. Los datos viajan en el cuerpo, nunca en la URL, y las respuestas exitosas llevan `Cache-Control: no-store`. Los espacios sobrantes de nombres y correo se descartan.
+
+| Solicitud | Cuerpo | Éxito |
+| --- | --- | --- |
+| `POST /api/reception/patients/search` | `{"cardIdentity"}` **o** `{"firstName","lastName"}` (2 caracteres o más cada uno) | `200` `{"results":[{"id","firstName","lastName","maskedCardIdentity","phoneMissing"}],"hasMore"}` |
+| `POST /api/reception/patients/identify` | `{"firstName","lastName","cardIdentity","email"}` | `200` `{"id","firstName","lastName","maskedCardIdentity","phone"}` (`phone` puede ser `null`) |
+| `POST /api/reception/patients` | `{"firstName","lastName","cardIdentity","email","phone","address"?}` (nombre y apellido con 2 letras o más; el correo se guarda en minúsculas) | `201` `{"id","firstName","lastName","email","maskedCardIdentity","temporaryPassword"}` |
+
+- **Búsqueda:** el nombre y el apellido coinciden por prefijo, sin distinguir mayúsculas; `%` y `_` son texto literal. En MySQL tampoco distingue acentos (por la collation); en H2, sí. Hasta 10 resultados ordenados por apellido, nombre e id; `hasMore` indica que hay más.
+- **DNI oculto:** `maskedCardIdentity` muestra los últimos 4 dígitos (`****5678`). Un DNI de 4 dígitos o menos se oculta completo.
+- **Identificación:** el DNI y el correo (sin distinguir mayúsculas) deben ser del mismo paciente; nombre y apellido se comparan sin mayúsculas, acentos ni espacios sobrantes. Puede omitirse un segundo nombre, no el primero ni parte del apellido.
+- **Alta:** `address` es `{"street","number","location","province"}`. El servidor fija rol, fecha de ingreso (reloj de la clínica) y contraseña temporal con cambio obligatorio; `id`, `role`, `password` o `admissionDate` enviados por el cliente se ignoran. La contraseña se devuelve una sola vez.
+
+| Código | Cuándo |
+| ------ | ------ |
+| `400` | Búsqueda sin DNI ni nombre y apellido completos, o que mezcla ambos modos (`Argumento inválido`); datos inválidos (`Datos inválidos`, con `fieldErrors`). |
+| `401` / `403` | Sin sesión / otro rol o cambio de contraseña pendiente. |
+| `404` | Solo en `identify`: cualquier dato que no coincida, incluido un DNI inexistente, con el mismo cuerpo (`No pudimos confirmar la identidad con esos datos`). |
+| `429` | `search` e `identify` comparten 100 solicitudes por hora y por cuenta, sea cual sea el resultado. `Retry-After` indica los segundos; no reintentar antes. |
+| `409` | Solo en el alta: DNI o correo ya usados por cualquier cuenta, también en solicitudes simultáneas. `No se puede completar el alta con estos datos. Derivá a administración`, sin decir cuál. No se guarda nada. |
+
+En cualquier ruta, ante un cuerpo ilegible se registra la ruta y el tipo de error, no el valor rechazado.
+
+**Clave temporal perdida** (por ejemplo, se cortó la respuesta del alta):
+
+1. Recepción busca el DNI para confirmar que la ficha existe. No repetir el alta: respondería `409`.
+2. Administración define una contraseña nueva con `PUT /api/patients/{id}` (datos de la ficha más `password`, 6 caracteres o más).
+
+El paso 2 solo está disponible por API. El `PUT` conserva `mustChangePassword`: si el paciente todavía debía cambiar su clave temporal, seguirá obligado a hacerlo. Si no, el `PUT` no activa esa obligación.
 
 ### Caso especial: turnos superpuestos
 

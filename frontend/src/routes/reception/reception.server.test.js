@@ -31,7 +31,7 @@ describe("Reception home", () => {
     });
   });
 
-  it("greets by name and says the agenda is not available, with no controls", () => {
+  it("greets by name and links to patient care, with the agenda still unavailable", () => {
     render(Page, { props: { data: /** @type {any} */ ({ user }) } });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Hola, Ana",
@@ -41,6 +41,8 @@ describe("Reception home", () => {
       screen.getByText("La agenda del día todavía no está disponible"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Buscar un paciente" }),
+    ).toHaveAttribute("href", "/reception/patients");
   });
 });

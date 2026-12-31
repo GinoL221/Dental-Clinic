@@ -21,6 +21,7 @@ function validRegisterValues(overrides = {}) {
     lastName: "Register",
     email: uniqueEmail(),
     cardIdentity: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
+    phone: "11 1234-5678",
     street: "Calle Falsa",
     number: "123",
     location: "Ciudad",

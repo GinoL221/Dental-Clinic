@@ -78,6 +78,7 @@ test("patient created with blank password gets temporary password, is forced to 
   await adminPage.fill("#firstName", "TempPassword");
   await adminPage.fill("#lastName", "User");
   await adminPage.fill("#email", email);
+  await adminPage.fill("#phone", "11 1234-5678");
   await adminPage.click('.auth-form button[type="submit"]');
 
   const tempPasswordEl = adminPage.locator("#temporary-password-value");

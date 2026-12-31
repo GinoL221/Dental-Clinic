@@ -8,6 +8,7 @@ import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.exception.StalePrincipalException;
 import com.dh.dentalClinicMVC.security.AuthorizationUtils;
 import com.dh.dentalClinicMVC.service.IPatientService;
+import com.dh.dentalClinicMVC.validation.OnCreate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -49,7 +51,8 @@ public class PatientController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping
   @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<PatientResponseDTO> save(@Valid @RequestBody PatientRequestDTO requestDTO) {
+  public ResponseEntity<PatientResponseDTO> save(
+      @Validated(OnCreate.class) @RequestBody PatientRequestDTO requestDTO) {
     PatientResponseDTO saved = patientService.save(requestDTO);
     return ResponseEntity.status(HttpStatus.CREATED).body(saved);
   }
@@ -164,15 +167,31 @@ public class PatientController {
     if (dto == null) {
       throw new ResourceNotFoundException("Paciente no encontrado con ID: " + id);
     }
-    return ResponseEntity.ok(dto);
+    return ResponseEntity.ok(withPhoneForAllowedReader(dto, auth));
   }
 
   // Endpoint que nos permite devolver todos los pacientes (sin datos sensibles)
   @Operation(summary = "Lista todos los pacientes")
   @GetMapping
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
-  public List<PatientResponseDTO> findAll() {
-    return patientService.findAllAsDTO();
+  public List<PatientResponseDTO> findAll(Authentication auth) {
+    return patientService.findAllAsDTO().stream()
+        .map(dto -> withPhoneForAllowedReader(dto, auth))
+        .toList();
+  }
+
+  // Allow-list: only ADMIN and the patient who owns the record read the phone.
+  private static PatientResponseDTO withPhoneForAllowedReader(
+      PatientResponseDTO dto, Authentication auth) {
+    boolean allowed =
+        auth != null
+            && (AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
+                || (AuthorizationUtils.hasRole(auth, "ROLE_PATIENT")
+                    && auth.getName().equalsIgnoreCase(dto.getEmail())));
+    if (!allowed) {
+      dto.setPhone(null);
+    }
+    return dto;
   }
 
   // Endpoint para verificar si un email ya está registrado

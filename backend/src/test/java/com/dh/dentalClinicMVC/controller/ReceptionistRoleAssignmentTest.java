@@ -83,7 +83,7 @@ class ReceptionistRoleAssignmentTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"email\":\"ana@test.com\","
-                        + "\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\","
+                        + "\"phone\":\"1112345678\",\"cardIdentity\":123,\"admissionDate\":\"2025-01-01\","
                         + "\"role\":\"RECEPTIONIST\"}"))
         .andExpect(status().isOk());
     entityManager.flush();

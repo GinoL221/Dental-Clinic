@@ -104,6 +104,16 @@ describe("redirectTo validation", () => {
         );
       }
       expect(isAllowedRedirectForRole("/reception", "ADMIN")).toBe(false);
+      for (const target of [
+        "/reception/patients",
+        "/reception/patients/add",
+        "/reception/patients/identify",
+      ]) {
+        expect(isAllowedRedirectForRole(target, "ADMIN")).toBe(true);
+        expect(isAllowedRedirectForRole(target, "RECEPTIONIST")).toBe(true);
+        expect(isAllowedRedirectForRole(target, "DENTIST")).toBe(false);
+        expect(isAllowedRedirectForRole(target, "PATIENT")).toBe(false);
+      }
       expect(isAllowedRedirectForRole("/receptionists/add", "ADMIN")).toBe(
         true,
       );

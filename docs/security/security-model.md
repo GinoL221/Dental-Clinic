@@ -21,9 +21,15 @@ La API es stateless y tiene desactivado CSRF en Spring. Esa decisión depende de
 | Paciente | Listado y cancelación propios; sin edición general. | Detalle y reprogramación propios con plazo (TUR-07 a TUR-10). |
 | Odontólogo | Agenda propia y directorio general de pacientes. | Directorio vinculado y búsqueda mínima (DEC-11). |
 | Administración | Gestión general, incluido cambio de estado y borrado de turnos. | Correcciones justificadas y conservación del historial (ADM-03, DEC-07a). |
-| Recepción | Cuenta individual; solo sesión, cambio de contraseña, salida e inicio propio. Administración crea, lista y regenera la clave temporal. | Pacientes y reservas en etapa 2; llegada informativa y cuenta demo en etapa 3. REC-05 no concede excepciones. |
+| Recepción | Cuenta individual; sesión, cambio de contraseña, salida e inicio propio. Busca, identifica y registra pacientes, sin modificarlos. Administración crea, lista y regenera la clave temporal. | Agenda y reservas en el resto de la etapa 2; llegada informativa y cuenta demo en etapa 3. REC-05 no concede excepciones. |
 
 [V6](../../backend/src/main/resources/db/migration/V6__add_receptionist_role.sql) amplía la restricción de V4 sin modificarla. El registro público no crea recepción. Al regenerar la clave, la anterior y las sesiones previas dejan de servir; la nueva es temporal y se muestra una sola vez. Una respuesta perdida no confirma el resultado: consultar el listado y generar otra si es necesario, sin registrar claves ni tokens y entregando la clave por un canal seguro.
+
+Los endpoints de `/reception/patients` admiten solo `RECEPTIONIST` y `ADMIN`, por regla de URL y `@PreAuthorize`; `/patients` sigue cerrado para recepción (REC-12). La búsqueda no devuelve correo ni turnos y oculta el DNI; una identificación fallida no indica qué dato falló, y un alta rechazada no dice si chocó el DNI o el correo (ver [contrato](../api-errors.md)). La identificación es un control básico (REC-09).
+
+**Límite de intentos:** búsqueda e identificación comparten 100 solicitudes por hora y por cuenta autenticada (también `ADMIN`), sea cual sea el resultado; después, `429` con `Retry-After` antes de consultar pacientes. El registro en el log lleva la cuenta y el total, nunca lo buscado. Se configura con `app.rate-limit.reception-patients.*`. El alta no está limitada. **No impide** reconstruir un DNI oculto probando números junto a una búsqueda por nombre: lo hace más lento. Tampoco frena a quien use varias cuentas, y el contador vive en memoria: se reinicia con el backend y no se comparte entre instancias.
+
+El manejador general de errores de integridad registra la restricción, el estado SQL y el código del motor cuando están disponibles, sin el valor duplicado. En cambio, el servicio de recepción convierte el conflicto entre altas simultáneas en un `409` genérico antes de llegar a ese manejador, sin registrar esos detalles. El registro de errores SQL de Hibernate, que citaba el valor, está desactivado (`logging.level.org.hibernate.orm.jdbc.error=OFF`).
 
 ## Criterios de exposición para nuevas funciones
 

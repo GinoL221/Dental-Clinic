@@ -33,6 +33,7 @@
     "lastName",
     "email",
     "cardIdentity",
+    "phone",
     "street",
     "number",
     "location",
@@ -50,6 +51,7 @@
     lastName: String(form?.oldData?.lastName || ""),
     email: String(form?.oldData?.email || ""),
     cardIdentity: String(form?.oldData?.cardIdentity || ""),
+    phone: String(form?.oldData?.phone || ""),
     street: String(form?.oldData?.street || ""),
     number: String(form?.oldData?.number || ""),
     location: String(form?.oldData?.location || ""),
@@ -303,6 +305,32 @@
             <p id="cardIdentity-error" class="field-error">
               {fieldErrors.cardIdentity}
             </p>
+          {/if}
+        </div>
+      </div>
+
+      <div class="row mb-3">
+        <div class="col-md-6">
+          <label for="phone" class="form-label"
+            >Teléfono <span aria-hidden="true">*</span></label
+          >
+          <input
+            type="tel"
+            class="form-control auth-input"
+            class:is-invalid={fieldErrors.phone}
+            id="phone"
+            name="phone"
+            autocomplete="tel"
+            placeholder="11 1234-5678"
+            bind:value={values.phone}
+            on:blur={() => handleBlur("phone")}
+            on:input={() => handleInput("phone")}
+            aria-invalid={fieldErrors.phone ? "true" : "false"}
+            aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+            required
+          />
+          {#if fieldErrors.phone}
+            <p id="phone-error" class="field-error">{fieldErrors.phone}</p>
           {/if}
         </div>
       </div>

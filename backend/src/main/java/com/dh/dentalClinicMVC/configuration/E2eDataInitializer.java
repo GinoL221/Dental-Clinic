@@ -92,6 +92,7 @@ public class E2eDataInitializer implements ApplicationRunner {
         properties.nonAdminPassword(),
         Role.PATIENT);
     patient.setCardIdentity(99001);
+    patient.setPhone("+54 11 0000-0099");
     patient.setAdmissionDate(LocalDate.of(2020, 1, 1));
     patient.setAddress(address);
     patientRepository.save(patient);

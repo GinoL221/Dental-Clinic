@@ -69,6 +69,7 @@ public class AppointmentStatusTransitionControllerTest {
   private Long createPatient(int cardId, String email) throws Exception {
     Map<String, Object> patient = new HashMap<>();
     patient.put("cardIdentity", cardId);
+    patient.put("phone", "11 1234-5678");
     patient.put("firstName", "Test");
     patient.put("lastName", "Patient");
     patient.put("email", email);

@@ -27,6 +27,10 @@ public class Patient extends User {
   @Column(name = "admission_date", nullable = false)
   private LocalDate admissionDate;
 
+  // Nullable: patients registered before V7 have none until they or administration load it.
+  @Column(name = "phone", length = 30)
+  private String phone;
+
   @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
   @JoinColumn(name = "address_id")
   private Address address;
