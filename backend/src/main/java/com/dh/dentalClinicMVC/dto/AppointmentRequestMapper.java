@@ -18,6 +18,8 @@ public final class AppointmentRequestMapper {
         .date(dto.getDate())
         .time(dto.getTime())
         .description(dto.getDescription())
+        .treatmentId(dto.getTreatmentId())
+        .durationMinutes(dto.getDurationMinutes())
         .status(null)
         .build();
   }

@@ -14,8 +14,11 @@ public class AppointmentDTO {
   private String time;
   private String description;
   private String status;
+  private Long treatmentId;
+  private String treatmentName;
+  private Integer durationMinutes;
 
   public AppointmentDTO(Long id, Long dentistId, Long patientId, String date) {
-    this(id, dentistId, patientId, date, "", null, "SCHEDULED");
+    this(id, dentistId, patientId, date, "", null, "SCHEDULED", null, null, null);
   }
 }

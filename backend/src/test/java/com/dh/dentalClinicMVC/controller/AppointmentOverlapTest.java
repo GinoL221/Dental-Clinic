@@ -42,6 +42,8 @@ class AppointmentOverlapTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private JdbcTemplate jdbcTemplate;
 
+  private Long treatment;
+
   private final String date = NextWeekday.fromToday().toString();
 
   @Test
@@ -132,6 +134,7 @@ class AppointmentOverlapTest {
             get("/appointments/availability")
                 .param("dentistId", String.valueOf(dentist))
                 .param("patientId", String.valueOf(other))
+                .param("treatmentId", String.valueOf(treatment))
                 .param("date", date))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$", hasItems("09:30", "11:30")))
@@ -145,14 +148,16 @@ class AppointmentOverlapTest {
     long dentist = createDentist(41111);
     long patient = createPatient(51111);
     long moving = insertStored(dentist, patient, "10:00", 90);
+    long ninety =
+        BookingTreatmentFixture.createWithDuration(jdbcTemplate, "Long move", 90, dentist);
     String before = storedRows();
 
-    update(moving, dentist, patient, "17:00")
+    updateWithTreatment(moving, dentist, patient, "17:00", ninety)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 16:30"));
     assertEquals(before, storedRows());
 
-    update(moving, dentist, patient, "16:30").andExpect(status().isOk());
+    updateWithTreatment(moving, dentist, patient, "16:30", ninety).andExpect(status().isOk());
     assertEquals(90, storedDuration(moving));
   }
 
@@ -183,7 +188,7 @@ class AppointmentOverlapTest {
     long moving = insertLegacy(dentist, patient, "10:15");
     insertLegacy(dentist, otherPatient, "11:15");
 
-    update(moving, dentist, patient, "10:30").andExpect(status().isOk());
+    updateWithTreatment(moving, dentist, patient, "10:30", treatment).andExpect(status().isOk());
     update(moving, dentist, patient, "11:00")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value(DENTIST_BUSY));
@@ -275,7 +280,7 @@ class AppointmentOverlapTest {
         post("/appointments")
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
-            .content(body(dentist, patient, time)));
+            .content(bodyWithTreatment(dentist, patient, time, treatment)));
   }
 
   private ResultActions update(long id, long dentist, long patient, String time) throws Exception {
@@ -284,6 +289,23 @@ class AppointmentOverlapTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body(dentist, patient, time)));
+  }
+
+  private ResultActions updateWithTreatment(
+      long id, long dentist, long patient, String time, long selectedTreatment) throws Exception {
+    return mockMvc.perform(
+        put("/appointments/{id}", id)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(bodyWithTreatment(dentist, patient, time, selectedTreatment)));
+  }
+
+  private String bodyWithTreatment(
+      long dentist, long patient, String time, long selectedTreatment) {
+    AppointmentRequestDTO request =
+        new AppointmentRequestDTO(dentist, patient, date, time, "overlap");
+    request.setTreatmentId(selectedTreatment);
+    return objectMapper.writeValueAsString(request);
   }
 
   private String body(long dentist, long patient, String time) {
@@ -298,17 +320,24 @@ class AppointmentOverlapTest {
   }
 
   private long createDentist(int number) throws Exception {
-    return createPerson(
-        "/dentists",
-        Map.of(
-            "firstName",
-            "Dr",
-            "lastName",
-            "Overlap",
-            "email",
-            "dentist" + number + "@overlap.test",
-            "registrationNumber",
-            number));
+    long id =
+        createPerson(
+            "/dentists",
+            Map.of(
+                "firstName",
+                "Dr",
+                "lastName",
+                "Overlap",
+                "email",
+                "dentist" + number + "@overlap.test",
+                "registrationNumber",
+                number));
+    if (treatment == null) {
+      treatment = BookingTreatmentFixture.create(jdbcTemplate, "Overlap booking", id);
+    } else {
+      BookingTreatmentFixture.enable(jdbcTemplate, treatment, id);
+    }
+    return id;
   }
 
   private long createPatient(int number) throws Exception {

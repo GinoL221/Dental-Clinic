@@ -14,6 +14,7 @@ import com.dh.dentalClinicMVC.security.AuthorizationUtils;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import com.dh.dentalClinicMVC.service.IDentistService;
 import com.dh.dentalClinicMVC.service.IPatientService;
+import com.dh.dentalClinicMVC.service.impl.AppointmentAvailabilityQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -54,14 +55,17 @@ public class AppointmentController {
   private final IAppointmentService appointmentService;
   private final IDentistService dentistService;
   private final IPatientService patientService;
+  private final AppointmentAvailabilityQuery availabilityQuery;
 
   public AppointmentController(
       IAppointmentService appointmentService,
       IDentistService dentistService,
-      IPatientService patientService) {
+      IPatientService patientService,
+      AppointmentAvailabilityQuery availabilityQuery) {
     this.appointmentService = appointmentService;
     this.dentistService = dentistService;
     this.patientService = patientService;
+    this.availabilityQuery = availabilityQuery;
   }
 
   // Este endpoint guarda un turno
@@ -76,7 +80,8 @@ public class AppointmentController {
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public ResponseEntity<AppointmentDTO> save(
-      @Valid @RequestBody AppointmentRequestDTO dto, Authentication auth) {
+      @Valid @RequestBody AppointmentRequestDTO dto, Authentication auth)
+      throws ResourceNotFoundException {
     // Fix 1: PATIENT can only create appointments for themselves
     if (AuthorizationUtils.hasRole(auth, "ROLE_PATIENT")) {
       PatientResponseDTO patient =
@@ -115,15 +120,23 @@ public class AppointmentController {
       @RequestParam(required = false) @Nullable Long dentistId,
       @RequestParam(required = false) @Nullable String date,
       @RequestParam(required = false) @Nullable Long patientId,
+      @RequestParam(required = false) @Nullable Long treatmentId,
+      @RequestParam(required = false) @Nullable Integer durationMinutes,
+      @RequestParam(required = false) @Nullable Long appointmentId,
       Authentication auth)
       throws ResourceNotFoundException {
-    boolean isDentist =
-        !AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
-            && AuthorizationUtils.hasRole(auth, "ROLE_DENTIST");
-    boolean isPatient =
-        !AuthorizationUtils.hasRole(auth, "ROLE_ADMIN")
-            && !isDentist
-            && AuthorizationUtils.hasRole(auth, "ROLE_PATIENT");
+    var authorities = auth.getAuthorities().stream().map(a -> a.getAuthority()).distinct().toList();
+    if (authorities.size() != 1) {
+      throw new com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException();
+    }
+    Role role =
+        switch (authorities.get(0)) {
+          case "ROLE_ADMIN" -> Role.ADMIN;
+          case "ROLE_DENTIST" -> Role.DENTIST;
+          case "ROLE_PATIENT" -> Role.PATIENT;
+          default -> throw new com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException();
+        };
+    boolean isDentist = role == Role.DENTIST;
 
     if (date == null || (!isDentist && dentistId == null)) {
       throw new IllegalArgumentException("Los parámetros 'dentistId' y 'date' son obligatorios");
@@ -139,20 +152,9 @@ public class AppointmentController {
       throw new IllegalArgumentException("Fecha inválida: " + date);
     }
 
-    if (isPatient) {
-      return ResponseEntity.ok(
-          appointmentService.findAvailableStarts(
-              auth.getName(), Objects.requireNonNull(dentistId), day));
-    }
-    if (isDentist) {
-      DentistResponseDTO ownDentist =
-          dentistService.findByEmailAsDTO(auth.getName()).orElseThrow(StalePrincipalException::new);
-      return ResponseEntity.ok(
-          appointmentService.findAvailableStartsForStaff(ownDentist.getId(), patientId, day));
-    }
     return ResponseEntity.ok(
-        appointmentService.findAvailableStartsForStaff(
-            Objects.requireNonNull(dentistId), patientId, day));
+        availabilityQuery.find(
+            auth, role, dentistId, patientId, day, treatmentId, durationMinutes, appointmentId));
   }
 
   // Este endpoint busca un turno por ID

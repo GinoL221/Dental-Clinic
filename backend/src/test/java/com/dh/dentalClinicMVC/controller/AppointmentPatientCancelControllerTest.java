@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -48,24 +49,29 @@ class AppointmentPatientCancelControllerTest {
 
   private static final List<String> FULL_DAY =
       List.of(
-          "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30",
-          "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30");
+          "08:00", "08:15", "08:30", "08:45", "09:00", "09:15", "09:30", "09:45", "10:00", "10:15",
+          "10:30", "10:45", "11:00", "11:15", "11:30", "11:45", "12:00", "12:15", "12:30", "12:45",
+          "13:00", "13:15", "13:30", "13:45", "14:00", "14:15", "14:30", "14:45", "15:00", "15:15",
+          "15:30", "15:45", "16:00", "16:15", "16:30", "16:45", "17:00", "17:15", "17:30");
 
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private IAppointmentRepository appointmentRepository;
   @Autowired private IDentistRepository dentistRepository;
   @Autowired private IPatientRepository patientRepository;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private final String futureDate = NextWeekday.fromToday().toString();
 
   private long dentist;
   private long me;
   private long otherPatient;
+  private long treatment;
 
   @BeforeEach
   void createPeople() throws Exception {
     dentist = createDentist(52001);
+    treatment = BookingTreatmentFixture.create(jdbcTemplate, "Cancel booking", dentist);
     me = createPatient(62001);
     otherPatient = createPatient(62002);
   }
@@ -73,7 +79,7 @@ class AppointmentPatientCancelControllerTest {
   @Test
   void patientCancelsOwnFutureScheduledAppointmentAndFreesAvailability() throws Exception {
     long id = book(dentist, me, "10:00");
-    assertStarts(dentist, futureDate, without("10:00"));
+    assertStarts(dentist, futureDate, without("09:45", "10:00", "10:15"));
 
     mockMvc
         .perform(patch("/appointments/{id}/cancel", id).with(as(ME, Role.PATIENT)).with(csrf()))
@@ -298,6 +304,7 @@ class AppointmentPatientCancelControllerTest {
             .perform(
                 get("/appointments/availability")
                     .param("dentistId", String.valueOf(dentistId))
+                    .param("treatmentId", String.valueOf(treatment))
                     .param("date", day)
                     .with(as(ME, Role.PATIENT)))
             .andExpect(status().isOk())
@@ -316,7 +323,8 @@ class AppointmentPatientCancelControllerTest {
   private long book(long dentistId, long patientId, String time) throws Exception {
     return create(
         "/appointments",
-        new AppointmentRequestDTO(dentistId, patientId, futureDate, time, "checkup"));
+        new AppointmentRequestDTO(
+            dentistId, patientId, futureDate, time, "checkup", treatment, null));
   }
 
   private long createDentist(int number) throws Exception {

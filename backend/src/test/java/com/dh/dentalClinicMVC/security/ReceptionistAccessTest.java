@@ -173,6 +173,7 @@ class ReceptionistAccessTest {
         endpoint("DELETE", "/specialties/dentists/{dentistId}/specialties/{specialtyId}", null),
         endpoint("GET", "/specialties/dentists/{dentistId}/specialties", null),
         endpoint("GET", "/treatments", null),
+        endpoint("GET", "/treatments/bookable", null),
         endpoint("POST", "/treatments", TREATMENT),
         endpoint("PUT", "/treatments/{id}", TREATMENT),
         endpoint("PUT", "/treatments/{id}/dentists/{dentistId}", null),

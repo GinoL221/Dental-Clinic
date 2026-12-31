@@ -27,4 +27,12 @@ public class AppointmentRequestDTO {
 
   @Size(max = 500, message = "La descripción no puede exceder 500 caracteres")
   private String description; // optional
+
+  private Long treatmentId;
+  private Integer durationMinutes;
+
+  public AppointmentRequestDTO(
+      Long dentistId, Long patientId, String date, String time, String description) {
+    this(dentistId, patientId, date, time, description, null, null);
+  }
 }

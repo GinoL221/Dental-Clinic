@@ -17,6 +17,9 @@ public final class AppointmentResponseMapper {
         .date(appointment.getDate().toString())
         .time(appointment.getTime().format(DateTimeFormatter.ofPattern("HH:mm")))
         .description(appointment.getDescription())
+        .treatmentId(appointment.getTreatment() == null ? null : appointment.getTreatment().getId())
+        .treatmentName(appointment.getTreatmentName())
+        .durationMinutes(appointment.getDurationMinutes())
         .status(appointment.getStatus().name())
         .build();
   }

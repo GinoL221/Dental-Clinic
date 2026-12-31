@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,8 @@ public class ApiIntegrationTest {
   @Autowired private ObjectMapper objectMapper;
 
   @Autowired private IPatientRepository patientRepository;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   public void dentistCrudFlow() throws Exception {
@@ -160,7 +163,9 @@ public class ApiIntegrationTest {
             .getContentAsString();
     int patientId = objectMapper.readTree(patientResponse).get("id").asInt();
 
-    // Construir cita con IDs correctos
+    long treatment = BookingTreatmentFixture.create(jdbcTemplate, "Integration booking", dentistId);
+
+    // Build an appointment with valid IDs.
     String date =
         LocalDate.now()
             .with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
@@ -172,6 +177,7 @@ public class ApiIntegrationTest {
             new java.util.HashMap<String, Object>() {
               {
                 put("dentistId", dentistId);
+                put("treatmentId", treatment);
                 put("patientId", patientId);
                 put("date", date);
                 put("time", time);

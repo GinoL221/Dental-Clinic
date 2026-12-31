@@ -12,11 +12,14 @@ import com.dh.dentalClinicMVC.support.WithMockAppUser;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,19 @@ public class AppointmentValidationTest {
   @Autowired private MockMvc mockMvc;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
+
+  private final Map<Long, Long> treatments = new HashMap<>();
+
+  private String bookingBody(AppointmentRequestDTO request) {
+    long treatment =
+        treatments.computeIfAbsent(
+            request.getDentistId(),
+            id -> BookingTreatmentFixture.create(jdbcTemplate, "Validation booking " + id, id));
+    request.setTreatmentId(treatment);
+    return objectMapper.writeValueAsString(request);
+  }
 
   @Test
   public void createAppointmentWithPastDateShouldReturnBadRequest() throws Exception {
@@ -82,7 +98,7 @@ public class AppointmentValidationTest {
             date,
             time.substring(0, 5),
             "Past date appointment");
-    String appointmentJson = objectMapper.writeValueAsString(appointmentRequest);
+    String appointmentJson = bookingBody(appointmentRequest);
 
     mockMvc
         .perform(
@@ -147,7 +163,7 @@ public class AppointmentValidationTest {
             date,
             time.substring(0, 5),
             "Past time today appointment");
-    String appointmentJson = objectMapper.writeValueAsString(appointmentRequest);
+    String appointmentJson = bookingBody(appointmentRequest);
 
     boolean isWeekend =
         today.getDayOfWeek() == java.time.DayOfWeek.SATURDAY
@@ -218,7 +234,7 @@ public class AppointmentValidationTest {
 
     AppointmentRequestDTO appointmentRequest =
         new AppointmentRequestDTO((long) dentistId, (long) patientId, date, time, description);
-    String appointmentJson = objectMapper.writeValueAsString(appointmentRequest);
+    String appointmentJson = bookingBody(appointmentRequest);
 
     mockMvc
         .perform(
@@ -275,7 +291,7 @@ public class AppointmentValidationTest {
 
     AppointmentRequestDTO appointmentRequest =
         new AppointmentRequestDTO((long) dentistId, (long) patientId, date, time, description);
-    String appointmentJson = objectMapper.writeValueAsString(appointmentRequest);
+    String appointmentJson = bookingBody(appointmentRequest);
 
     mockMvc
         .perform(
@@ -345,7 +361,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app0759)))
+                .content(bookingBody(app0759)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
 
@@ -358,7 +374,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1731)))
+                .content(bookingBody(app1731)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("La hora debe estar entre 08:00 y 17:30"));
   }
@@ -421,7 +437,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app0800)))
+                .content(bookingBody(app0800)))
         .andExpect(status().isCreated());
 
     // Probar 17:30 -> 201
@@ -437,7 +453,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1730)))
+                .content(bookingBody(app1730)))
         .andExpect(status().isCreated());
   }
 
@@ -498,7 +514,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(appSaturday)))
+                .content(bookingBody(appSaturday)))
         .andExpect(status().isBadRequest())
         .andExpect(
             jsonPath("$.message").value("Solo se pueden programar citas de lunes a viernes"));
@@ -512,7 +528,7 @@ public class AppointmentValidationTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(appSunday)))
+                .content(bookingBody(appSunday)))
         .andExpect(status().isBadRequest())
         .andExpect(
             jsonPath("$.message").value("Solo se pueden programar citas de lunes a viernes"));
