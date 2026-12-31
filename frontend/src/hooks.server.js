@@ -13,6 +13,7 @@ const guardedPrefixes = [
   "/appointments",
   "/reception",
   "/receptionists",
+  "/treatments",
   "/users/change-password",
 ];
 

@@ -20,6 +20,7 @@ import java.util.Set;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 /** A service of the catalogue. It is deactivated, never deleted, and keeps its specialty. */
 @Getter
@@ -56,12 +57,15 @@ public class Treatment {
   @Column(name = "active", nullable = false)
   private boolean active = true;
 
+  // Batched so that listing the catalogue does not run two queries per treatment.
+  @BatchSize(size = 100)
   @ElementCollection
   @CollectionTable(name = "treatment_durations", joinColumns = @JoinColumn(name = "treatment_id"))
   @Column(name = "minutes", nullable = false)
   private Set<Integer> durations = new HashSet<>();
 
   /** Enabled dentists. {@link Dentist} owns the link, so deleting a dentist removes it. */
+  @BatchSize(size = 100)
   @ManyToMany(mappedBy = "treatments")
   private Set<Dentist> dentists = new HashSet<>();
 

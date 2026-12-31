@@ -40,6 +40,7 @@ public class DemoSeedService {
   private final IAppointmentRepository appointmentRepository;
   private final ISpecialtyRepository specialtyRepository;
   private final PasswordEncoder passwordEncoder;
+  private final DemoTreatmentCatalogue treatmentCatalogue;
 
   public DemoSeedService(
       IUserRepository userRepository,
@@ -48,7 +49,8 @@ public class DemoSeedService {
       IAddressRepository addressRepository,
       IAppointmentRepository appointmentRepository,
       ISpecialtyRepository specialtyRepository,
-      PasswordEncoder passwordEncoder) {
+      PasswordEncoder passwordEncoder,
+      DemoTreatmentCatalogue treatmentCatalogue) {
     this.userRepository = userRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
@@ -56,10 +58,17 @@ public class DemoSeedService {
     this.appointmentRepository = appointmentRepository;
     this.specialtyRepository = specialtyRepository;
     this.passwordEncoder = passwordEncoder;
+    this.treatmentCatalogue = treatmentCatalogue;
   }
 
+  /** The catalogue is checked apart: an earlier demo database has its people but no treatments. */
   @Transactional
   public void seedIfEmpty() {
+    seedPeopleIfEmpty();
+    treatmentCatalogue.seedIfEmpty();
+  }
+
+  private void seedPeopleIfEmpty() {
     if (userRepository.findByEmail("admin@dentalclinic.com").isPresent()) {
       log.info("DemoSeedService: datos demo ya presentes, omitiendo seed.");
       return;

@@ -300,6 +300,18 @@
                       ></i>Atención en recepción
                     </a>
                   </li>
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/treatments"
+                      aria-current={pathname.startsWith("/treatments")
+                        ? "page"
+                        : undefined}
+                    >
+                      <i class="bi bi-card-checklist me-2" aria-hidden="true"
+                      ></i>Prestaciones
+                    </a>
+                  </li>
                 {/if}
                 <li>
                   <a

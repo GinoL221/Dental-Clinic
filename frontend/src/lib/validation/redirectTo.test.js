@@ -119,6 +119,19 @@ describe("redirectTo validation", () => {
       );
     });
 
+    it("keeps the treatment catalogue to administration", () => {
+      for (const target of [
+        "/treatments",
+        "/treatments/add",
+        "/treatments/edit/5",
+      ]) {
+        expect(isAllowedRedirectForRole(target, "ADMIN")).toBe(true);
+        for (const role of ["DENTIST", "PATIENT", "RECEPTIONIST", "OTHER"]) {
+          expect(isAllowedRedirectForRole(target, role)).toBe(false);
+        }
+      }
+    });
+
     it("does not give an unknown role another role's destinations", () => {
       expect(isAllowedRedirectForRole("/appointments", "OTHER")).toBe(false);
       expect(isAllowedRedirectForRole("/appointments", undefined)).toBe(false);

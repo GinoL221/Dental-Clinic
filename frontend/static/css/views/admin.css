@@ -769,3 +769,162 @@
     border: var(--b-1) solid GrayText;
   }
 }
+
+/* === Treatment catalogue === */
+.admin-catalogue-group + .admin-catalogue-group {
+  margin-top: var(--s-6);
+}
+
+.admin-catalogue-group h2 {
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Fixed widths keep the columns of every specialty aligned. */
+@media (min-width: 48rem) {
+  .admin-catalogue-table {
+    table-layout: fixed;
+  }
+
+  .admin-catalogue-table th:nth-child(1) {
+    width: 24%;
+  }
+
+  .admin-catalogue-table th:nth-child(2) {
+    width: 12%;
+  }
+
+  .admin-catalogue-table th:nth-child(3) {
+    width: 18%;
+  }
+
+  .admin-catalogue-table th:nth-child(4) {
+    width: 13%;
+  }
+
+  .admin-catalogue-table th:nth-child(6) {
+    width: 7.5rem;
+  }
+}
+
+.admin-catalogue-table td {
+  overflow-wrap: anywhere;
+}
+
+.admin-catalogue-nobody {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.admin-choice-group {
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.admin-choice-group legend {
+  font-size: inherit;
+  margin-bottom: var(--s-1);
+}
+
+/* Four in a row or two by two, never three and an orphan. */
+.admin-duration-options {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: var(--s-1) var(--s-5);
+}
+
+@media (max-width: 30rem) {
+  .admin-duration-options {
+    grid-template-columns: repeat(2, max-content);
+  }
+}
+
+.admin-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-control);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-choice .form-check-input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  border-color: var(--control-line);
+}
+
+.admin-choice .form-check-input:checked {
+  background-color: var(--blue-dark);
+  border-color: var(--blue-dark);
+}
+
+.admin-choice .form-check-input:focus-visible {
+  outline: var(--b-3) solid var(--ink);
+  outline-offset: 2px;
+}
+
+.admin-fixed-field {
+  margin-bottom: var(--s-4);
+}
+
+.admin-fixed-field dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.admin-fixed-field dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.admin-dentist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-dentist-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  padding-block: var(--s-3);
+}
+
+.admin-dentist-list li + li {
+  border-top: var(--b-1) solid var(--line);
+}
+
+.admin-dentist-name {
+  display: grid;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-dentist-state {
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  font-weight: 400;
+}
+
+.admin-dentist-list .btn {
+  min-height: var(--h-control);
+}
+
+/* Every row stacks together, instead of only those with a long name. */
+@media (max-width: 22.5rem) {
+  .admin-dentist-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

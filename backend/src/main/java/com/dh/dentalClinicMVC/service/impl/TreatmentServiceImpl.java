@@ -24,9 +24,10 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Catalogue writes lock the treatment row. Enabling and disabling lock the dentist's user row
- * first, as unassigning a specialty does, and run at READ_COMMITTED so reads made after the locks
- * see the latest committed data.
+ * Catalogue writes lock the treatment row, and creating or editing lock its specialty first so that
+ * names are checked one at a time. Enabling and disabling lock the dentist's user row first, as
+ * unassigning a specialty does. All run at READ_COMMITTED so reads made after the locks see the
+ * latest committed data.
  */
 @Service
 public class TreatmentServiceImpl implements ITreatmentService {
@@ -66,6 +67,7 @@ public class TreatmentServiceImpl implements ITreatmentService {
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public TreatmentResponseDTO save(TreatmentRequestDTO request) throws ResourceNotFoundException {
     Set<Integer> durations = validDurations(request.durations(), request.directBooking());
+    treatmentRepository.lockSpecialtyById(request.specialtyId());
     Specialty specialty =
         specialtyRepository
             .findById(request.specialtyId())
@@ -87,6 +89,8 @@ public class TreatmentServiceImpl implements ITreatmentService {
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public TreatmentResponseDTO update(Long id, TreatmentUpdateDTO request)
       throws ResourceNotFoundException {
+    treatmentRepository.lockSpecialtyById(
+        treatmentRepository.findSpecialtyId(id).orElseThrow(() -> treatmentNotFound(id)));
     Treatment treatment = lockTreatment(id);
     Set<Integer> durations = validDurations(request.durations(), request.directBooking());
     requireFreeName(treatment.getSpecialty().getId(), request.name(), id);

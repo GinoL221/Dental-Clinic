@@ -3,15 +3,22 @@ package com.dh.dentalClinicMVC.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
+import com.dh.dentalClinicMVC.configuration.DemoResetProperties;
+import com.dh.dentalClinicMVC.configuration.DemoResetService;
+import com.dh.dentalClinicMVC.configuration.DemoSeedService;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.Specialty;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.ISpecialtyRepository;
+import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -39,6 +46,7 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   @Autowired private IDentistRepository dentistRepository;
   @Autowired private ISpecialtyRepository specialtyRepository;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private EntityManager entityManager;
 
   private String admin;
   private long specialty;
@@ -70,6 +78,54 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
       jdbcTemplate.update("DELETE FROM treatment_durations");
       jdbcTemplate.update("DELETE FROM treatments");
     }
+  }
+
+  @Test
+  void simultaneousRenamesToOneNameKeepItOnOneTreatment() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      storedTreatment(1, "First");
+      storedTreatment(2, "Second");
+
+      List<MockHttpServletResponse> responses =
+          together(() -> send(rename(1, "Control")), () -> send(rename(2, "control")));
+
+      assertEquals(List.of(200, 409), sortedStatuses(responses));
+      assertDuplicateName(responses);
+      assertEquals(1, countNamed("control"));
+      jdbcTemplate.update("DELETE FROM treatment_durations");
+      jdbcTemplate.update("DELETE FROM treatments");
+    }
+  }
+
+  @Test
+  void renamingAndCreatingWithOneNameTogetherStoreItOnce() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      storedTreatment(1, "First");
+
+      List<MockHttpServletResponse> responses =
+          together(() -> send(rename(1, "Control")), () -> send(create("control")));
+
+      List<Integer> answers = responses.stream().map(MockHttpServletResponse::getStatus).toList();
+      assertTrue(
+          answers.equals(List.of(200, 409)) || answers.equals(List.of(409, 201)),
+          () -> "rename and creation answered " + answers);
+      assertDuplicateName(responses);
+      assertEquals(1, countNamed("control"));
+      jdbcTemplate.update("DELETE FROM treatment_durations");
+      jdbcTemplate.update("DELETE FROM treatments");
+    }
+  }
+
+  @Test
+  void renamingWhileTheNameIsBeingTakenConflicts() throws Exception {
+    storedTreatment(1, "First");
+
+    MockHttpServletResponse response =
+        whileUncommitted(() -> storedTreatment(2, "Control"), () -> send(rename(1, "Control")));
+
+    assertEquals(409, response.getStatus());
+    assertDuplicateName(List.of(response));
+    assertEquals(1, countNamed("control"));
   }
 
   @Test
@@ -154,12 +210,60 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   }
 
   @Test
-  void creatingWhileTheSpecialtyIsBeingDeletedConflicts() throws Exception {
+  void creatingWhileTheSpecialtyIsBeingDeletedNoLongerFindsIt() throws Exception {
     MockHttpServletResponse response =
         whileUncommitted(
             () -> jdbcTemplate.update("DELETE FROM specialties"), () -> send(create("Control")));
 
-    assertSpecialtyRace(response);
+    assertEquals(404, response.getStatus());
+    assertEquals(0, count("treatments"));
+  }
+
+  @Test
+  void creatingAnswersTheSpecialtyNameSavedMeanwhile() throws Exception {
+    MockHttpServletResponse response =
+        whileUncommitted(
+            () -> jdbcTemplate.update("UPDATE specialties SET name = 'Renamed'"),
+            () -> send(create("Control")));
+
+    assertEquals(201, response.getStatus());
+    assertEquals(
+        "Renamed",
+        objectMapper
+            .readTree(response.getContentAsByteArray())
+            .get("specialty")
+            .get("name")
+            .asString());
+  }
+
+  @Test
+  void theDemoResetWaitsForAnEditInsteadOfDeadlocking() throws Exception {
+    storedTreatment();
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    DemoResetService reset =
+        new DemoResetService(entityManager, mock(DemoSeedService.class), policy, properties);
+
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> pending =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  tx -> {
+                    jdbcTemplate.queryForList("SELECT id FROM specialties FOR UPDATE");
+                    Future<?> future =
+                        executor.submit(
+                            () ->
+                                new TransactionTemplate(transactionManager)
+                                    .executeWithoutResult(inner -> reset.resetDemoData()));
+                    assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
+                    // An edit takes the treatment after its specialty.
+                    jdbcTemplate.queryForList("SELECT id FROM treatments FOR UPDATE");
+                    return future;
+                  });
+      pending.get(30, TimeUnit.SECONDS);
+    }
     assertEquals(0, count("treatments"));
   }
 
@@ -181,6 +285,39 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   void theNameIsUniqueWithoutRegardToAccents() throws Exception {
     assertEquals(201, send(create("Extracción")).getStatus());
     assertEquals(409, send(create("extraccion")).getStatus());
+  }
+
+  private void assertDuplicateName(List<MockHttpServletResponse> responses) throws Exception {
+    for (MockHttpServletResponse response : responses) {
+      if (response.getStatus() == 409) {
+        assertEquals(
+            "Ya existe una prestación con ese nombre en la especialidad. Usá otro nombre o editá la"
+                + " existente, aunque esté desactivada",
+            objectMapper.readTree(response.getContentAsByteArray()).get("message").asString());
+      }
+    }
+  }
+
+  private MockHttpServletRequestBuilder rename(long treatment, String name) {
+    return put("/treatments/{id}", treatment)
+        .header(HttpHeaders.AUTHORIZATION, admin)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            "{\"name\":\"%s\",\"durations\":[30],\"directBooking\":false,\"active\":true}"
+                .formatted(name));
+  }
+
+  private void storedTreatment(long id, String name) {
+    jdbcTemplate.update(
+        "INSERT INTO treatments (id, name, specialty_id, direct_booking) VALUES (?, ?, ?, false)",
+        id,
+        name,
+        specialty);
+  }
+
+  private int countNamed(String name) {
+    return jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM treatments WHERE name = ?", Integer.class, name);
   }
 
   private void assertSpecialtyRace(MockHttpServletResponse response) throws Exception {
