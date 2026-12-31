@@ -162,7 +162,7 @@ test.describe("Rol de recepción", () => {
     );
     await expect(
       page.locator("header .navbar-nav").first().getByRole("link"),
-    ).toHaveText(["Inicio"]);
+    ).toHaveText(["Inicio", "Pacientes"]);
 
     for (const path of [
       "/dashboard",

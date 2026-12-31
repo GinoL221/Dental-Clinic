@@ -275,6 +275,120 @@ function receptionUser() {
   };
 }
 
+// Fictitious patients for the reception screens; no test changes them.
+const receptionPatients = [
+  {
+    id: 1,
+    firstName: "Juan",
+    lastName: "Pérez",
+    cardIdentity: 12345678,
+    email: "juan@example.com",
+    phone: "11 5555-0001",
+  },
+  {
+    id: 2,
+    firstName: "Julia",
+    lastName: "Peralta",
+    cardIdentity: 23456789,
+    email: "julia@example.com",
+    phone: null,
+  },
+  ...Array.from({ length: 11 }, (_, index) => ({
+    id: 100 + index,
+    firstName: "Marta",
+    lastName: `Gómez ${index + 1}`,
+    cardIdentity: 30000000 + index,
+    email: `marta${index}@example.com`,
+    phone: "11 5555-0100",
+  })),
+];
+
+// Ignores case and accents, as the MySQL collation does.
+const fold = (/** @type {string} */ value) =>
+  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** @param {number} dni */
+const maskDni = (dni) => `****${String(dni).slice(-4)}`;
+
+/**
+ * Stands in for `/api/reception/patients`. DNI 50000000 breaks the service.
+ *
+ * @param {import('http').ServerResponse} res
+ * @param {string} path
+ * @param {any} payload
+ */
+function receptionPatientsApi(res, path, payload) {
+  const send = (/** @type {number} */ status, /** @type {unknown} */ data) => {
+    res.writeHead(status);
+    res.end(JSON.stringify(data));
+  };
+  if (payload.cardIdentity === 50000000) {
+    return send(500, { message: "boom" });
+  }
+  const byDni = receptionPatients.find(
+    (p) => p.cardIdentity === payload.cardIdentity,
+  );
+
+  if (path === "/api/reception/patients/search") {
+    const startsWith = (
+      /** @type {string} */ value,
+      /** @type {string} */ prefix,
+    ) => fold(value).startsWith(fold(prefix));
+    const found = payload.cardIdentity
+      ? receptionPatients.filter((p) => p === byDni)
+      : receptionPatients.filter(
+          (p) =>
+            startsWith(p.firstName, payload.firstName) &&
+            startsWith(p.lastName, payload.lastName),
+        );
+    return send(200, {
+      results: found.slice(0, 10).map((p) => ({
+        id: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        maskedCardIdentity: maskDni(p.cardIdentity),
+        phoneMissing: !p.phone,
+      })),
+      hasMore: found.length > 10,
+    });
+  }
+
+  if (path === "/api/reception/patients/identify") {
+    const matches =
+      byDni &&
+      byDni.email === payload.email.toLowerCase() &&
+      byDni.firstName.toLowerCase() === payload.firstName.toLowerCase() &&
+      byDni.lastName.toLowerCase() === payload.lastName.toLowerCase();
+    if (!matches) {
+      return send(404, {
+        message: "No pudimos confirmar la identidad con esos datos",
+      });
+    }
+    return send(200, {
+      id: byDni.id,
+      firstName: byDni.firstName,
+      lastName: byDni.lastName,
+      maskedCardIdentity: maskDni(byDni.cardIdentity),
+      phone: byDni.phone,
+    });
+  }
+
+  if (byDni) {
+    return send(409, {
+      message:
+        "No se puede completar el alta con estos datos. Derivá a administración",
+    });
+  }
+  return send(201, {
+    id: 500,
+    firstName: payload.firstName,
+    lastName: payload.lastName,
+    email: payload.email,
+    maskedCardIdentity: maskDni(payload.cardIdentity),
+    temporaryPassword: "TempPass!54321",
+  });
+}
+
 /** @param {string | undefined} authHeader */
 function resolveUserByAuthHeader(authHeader) {
   if (authHeader === "Bearer mock-admin-token") {
@@ -297,6 +411,17 @@ function resolveUserByAuthHeader(authHeader) {
   }
   if (authHeader === "Bearer mock-reception-token") {
     return receptionUser();
+  }
+  // A receptionist that already changed the password; shares no state.
+  if (authHeader === "Bearer mock-frontdesk-token") {
+    return {
+      id: 21,
+      firstName: "Lara",
+      lastName: "Vega",
+      email: "frontdesk@dentalclinic.com",
+      role: "RECEPTIONIST",
+      mustChangePassword: false,
+    };
   }
   if (authHeader === "Bearer mock-temp-token") {
     const tempPatient = patientsState[3];
@@ -374,6 +499,16 @@ const server = http.createServer((req, res) => {
     if (req.method === "POST" && url.pathname === "/api/auth/login") {
       try {
         const payload = JSON.parse(body);
+        if (payload.email === "frontdesk@dentalclinic.com") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              token: "mock-frontdesk-token",
+              ...resolveUserByAuthHeader("Bearer mock-frontdesk-token"),
+            }),
+          );
+          return;
+        }
         if (payload.email === "reception@dentalclinic.com") {
           res.writeHead(200);
           res.end(
@@ -524,6 +659,19 @@ const server = http.createServer((req, res) => {
     if (!user && url.pathname.startsWith("/api/")) {
       res.writeHead(401);
       res.end(JSON.stringify({ message: "Token inválido" }));
+      return;
+    }
+
+    if (
+      req.method === "POST" &&
+      url.pathname.startsWith("/api/reception/patients")
+    ) {
+      if (user?.role !== "RECEPTIONIST" && user?.role !== "ADMIN") {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      receptionPatientsApi(res, url.pathname, JSON.parse(body || "{}"));
       return;
     }
 
