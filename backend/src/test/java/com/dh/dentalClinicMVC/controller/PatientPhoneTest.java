@@ -267,6 +267,7 @@ class PatientPhoneTest {
         .andExpect(jsonPath("$.phone").value("11 1234-5678"));
     mockMvc
         .perform(get("/patients/" + id).with(authAs(EMAIL, Role.PATIENT)))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.phone").value("11 1234-5678"));
   }
 
