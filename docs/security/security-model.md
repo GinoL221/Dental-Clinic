@@ -21,9 +21,13 @@ La API es stateless y tiene desactivado CSRF en Spring. Esa decisión depende de
 | Paciente | Listado y cancelación propios; sin edición general. | Detalle y reprogramación propios con plazo (TUR-07 a TUR-10). |
 | Odontólogo | Agenda propia y directorio general de pacientes. | Directorio vinculado y búsqueda mínima (DEC-11). |
 | Administración | Gestión general, incluido cambio de estado y borrado de turnos. | Correcciones justificadas y conservación del historial (ADM-03, DEC-07a). |
-| Recepción | Cuenta individual; solo sesión, cambio de contraseña, salida e inicio propio. Administración crea, lista y regenera la clave temporal. | Pacientes y reservas en etapa 2; llegada informativa y cuenta demo en etapa 3. REC-05 no concede excepciones. |
+| Recepción | Cuenta individual; sesión, cambio de contraseña, salida e inicio propio. En la API busca, identifica y registra pacientes, sin modificarlos. Administración crea, lista y regenera la clave temporal. | Pantallas de pacientes y reservas en etapa 2; llegada informativa y cuenta demo en etapa 3. REC-05 no concede excepciones. |
 
 [V6](../../backend/src/main/resources/db/migration/V6__add_receptionist_role.sql) amplía la restricción de V4 sin modificarla. El registro público no crea recepción. Al regenerar la clave, la anterior y las sesiones previas dejan de servir; la nueva es temporal y se muestra una sola vez. Una respuesta perdida no confirma el resultado: consultar el listado y generar otra si es necesario, sin registrar claves ni tokens y entregando la clave por un canal seguro.
+
+Los endpoints de `/reception/patients` admiten solo `RECEPTIONIST` y `ADMIN`, por regla de URL y `@PreAuthorize`; `/patients` sigue cerrado para recepción (REC-12). La búsqueda no devuelve correo ni turnos y oculta el DNI; una identificación fallida no indica qué dato falló, y un alta rechazada no dice si chocó el DNI o el correo (ver [contrato](../api-errors.md)). La identificación es un control básico (REC-09), sin límite de intentos propio.
+
+Límite conocido: si dos altas simultáneas chocan en la base, el registro de errores de Hibernate incluye el valor duplicado (DNI o correo), igual que en las demás altas del sistema.
 
 ## Criterios de exposición para nuevas funciones
 

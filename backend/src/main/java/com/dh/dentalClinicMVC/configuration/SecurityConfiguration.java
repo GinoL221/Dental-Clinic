@@ -109,6 +109,24 @@ public class SecurityConfiguration {
                     return new AuthorizationDecision(isAdmin);
                   };
 
+              // URL rule so that other roles get 403 before their body is validated.
+              AuthorizationManager<RequestAuthorizationContext> receptionSessionManager =
+                  (authentication, context) -> {
+                    var active = activeSessionManager.authorize(authentication, context);
+                    if (active == null || !active.isGranted()) {
+                      return new AuthorizationDecision(false);
+                    }
+                    Authentication current = authentication.get();
+                    boolean isReception =
+                        current != null
+                            && current.getAuthorities().stream()
+                                .anyMatch(
+                                    a ->
+                                        "ROLE_RECEPTIONIST".equals(a.getAuthority())
+                                            || "ROLE_ADMIN".equals(a.getAuthority()));
+                    return new AuthorizationDecision(isReception);
+                  };
+
               auth.requestMatchers(HttpMethod.GET, "/auth/me")
                   .authenticated()
                   .requestMatchers(HttpMethod.POST, "/auth/change-password")
@@ -134,6 +152,8 @@ public class SecurityConfiguration {
               }
               auth.requestMatchers("/admin/**")
                   .access(adminActiveSessionManager)
+                  .requestMatchers("/reception/**")
+                  .access(receptionSessionManager)
                   .anyRequest()
                   .access(activeSessionManager);
             })

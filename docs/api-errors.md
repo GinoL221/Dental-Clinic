@@ -80,6 +80,30 @@ El check de duplicado ocurre primero en la capa de servicio (`DuplicateResourceE
 
 Las respuestas de paciente incluyen `phone` solo si está cargado (las fichas anteriores pueden no tenerlo) y solo para `ADMIN` y el propio paciente. `DENTIST` no lo recibe.
 
+### Caso especial: pacientes desde recepción
+
+Tres `POST` bajo `/api/reception/patients`, solo para `RECEPTIONIST` y `ADMIN`. Los datos viajan en el cuerpo, nunca en la URL, y las respuestas exitosas llevan `Cache-Control: no-store`. Los espacios sobrantes de nombres y correo se descartan.
+
+| Solicitud | Cuerpo | Éxito |
+| --- | --- | --- |
+| `POST /api/reception/patients/search` | `{"cardIdentity"}` **o** `{"firstName","lastName"}` (2 caracteres o más cada uno) | `200` `{"results":[{"id","firstName","lastName","maskedCardIdentity","phoneMissing"}],"hasMore"}` |
+| `POST /api/reception/patients/identify` | `{"firstName","lastName","cardIdentity","email"}` | `200` `{"id","firstName","lastName","maskedCardIdentity","phone"}` (`phone` puede ser `null`) |
+| `POST /api/reception/patients` | `{"firstName","lastName","cardIdentity","email","phone","address"?}` (nombre y apellido con 2 letras o más; el correo se guarda en minúsculas) | `201` `{"id","firstName","lastName","email","maskedCardIdentity","temporaryPassword"}` |
+
+- **Búsqueda:** el nombre y el apellido coinciden por prefijo, sin distinguir mayúsculas; `%` y `_` son texto literal. En MySQL tampoco distingue acentos (por la collation); en H2, sí. Hasta 10 resultados ordenados por apellido, nombre e id; `hasMore` indica que hay más.
+- **DNI oculto:** `maskedCardIdentity` muestra los últimos 4 dígitos (`****5678`). Un DNI de 4 dígitos o menos se oculta completo.
+- **Identificación:** el DNI y el correo (sin distinguir mayúsculas) deben ser del mismo paciente; nombre y apellido se comparan sin mayúsculas, acentos ni espacios sobrantes. Puede omitirse un segundo nombre, no el primero ni parte del apellido.
+- **Alta:** `address` es `{"street","number","location","province"}`. El servidor fija rol, fecha de ingreso (reloj de la clínica) y contraseña temporal con cambio obligatorio; `id`, `role`, `password` o `admissionDate` enviados por el cliente se ignoran. La contraseña se devuelve una sola vez.
+
+| Código | Cuándo |
+| ------ | ------ |
+| `400` | Búsqueda sin DNI ni nombre y apellido completos, o que mezcla ambos modos (`Argumento inválido`); datos inválidos (`Datos inválidos`, con `fieldErrors`). |
+| `401` / `403` | Sin sesión / otro rol o cambio de contraseña pendiente. |
+| `404` | Solo en `identify`: cualquier dato que no coincida, incluido un DNI inexistente, con el mismo cuerpo (`No pudimos confirmar la identidad con esos datos`). |
+| `409` | Solo en el alta: DNI o correo ya usados por cualquier cuenta, también en solicitudes simultáneas. `No se puede completar el alta con estos datos. Derivá a administración`, sin decir cuál. No se guarda nada. |
+
+Un cuerpo ilegible bajo `/reception/` registra solo el tipo del error, no el valor rechazado.
+
 ### Caso especial: turnos superpuestos
 
 `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.

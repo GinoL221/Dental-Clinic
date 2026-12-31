@@ -71,6 +71,12 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
       DataIntegrityViolationException e, WebRequest request) {
     String databaseMessage = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
+    log.warn(
+        "Integrity violation at [{}]: constraint {}",
+        request.getDescription(false),
+        e.getCause() instanceof org.hibernate.exception.ConstraintViolationException violation
+            ? violation.getConstraintName()
+            : "unknown");
 
     String message = "Error de datos duplicados";
     boolean uniquenessViolation = false;
@@ -204,10 +210,13 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(
       HttpMessageNotReadableException e, WebRequest request) {
-    log.warn(
-        "Malformed request body at [{}]: {}",
-        request.getDescription(false),
-        e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage());
+    // The parser message quotes the rejected value: under /reception that is a DNI or a name.
+    String path = request.getDescription(false).replace("uri=", "");
+    String cause =
+        path.contains("/reception/")
+            ? e.getMostSpecificCause().getClass().getSimpleName()
+            : e.getMostSpecificCause().getMessage();
+    log.warn("Malformed request body at [{}]: {}", request.getDescription(false), cause);
     ErrorResponse error =
         ErrorResponse.builder()
             .error("Cuerpo de solicitud inválido")
