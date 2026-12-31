@@ -240,6 +240,7 @@
 
   // Navigating to this route again (the top nav "Pedir turno") reuses the
   // component, so the pending answer and the previous choices are dropped.
+  // It also runs after mounting from a link: `bookingUncertain` must survive it.
   afterNavigate(({ type }) => {
     if (type === "enter") return;
     keeping.leave();

@@ -149,6 +149,24 @@ describe.each([
   });
 });
 
+it.each([
+  ["saved", SAVED],
+  ["uncertain", UNCERTAIN],
+  ["lost", { type: "error" }],
+])(
+  "keeps the warning when it was %s before the form was opened again",
+  async (_kind, result) => {
+    await send();
+    cleanup();
+    await answer(result);
+    render(Page, { props: { data: data(), form: null } });
+    // SvelteKit also runs the callback after mounting the page from a link.
+    await reopen();
+    expect(document.body).toHaveTextContent(UNKNOWN);
+    expect(button()).toBeDisabled();
+  },
+);
+
 it("does not carry one patient's booking over to another", async () => {
   await send();
   cleanup();
