@@ -14,12 +14,14 @@ import jakarta.persistence.EntityManager;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class DemoResetGuardTest {
 
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
           .withBean(EntityManager.class, () -> mock(EntityManager.class))
+          .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
           .withBean(DemoSeedService.class, () -> mock(DemoSeedService.class))
           .withBean(DemoModePolicy.class, () -> new DemoModePolicy(true))
           .withUserConfiguration(
@@ -34,7 +36,8 @@ class DemoResetGuardTest {
             entityManager,
             demoSeedService,
             DemoModePolicy.disabled(),
-            new DemoResetProperties(true, "0 0 4 * * *", "America/Argentina/Buenos_Aires"));
+            new DemoResetProperties(true, "0 0 4 * * *", "America/Argentina/Buenos_Aires"),
+            mock(PlatformTransactionManager.class));
 
     assertThrows(IllegalStateException.class, service::resetDemoData);
     verifyNoInteractions(entityManager, demoSeedService);
@@ -49,7 +52,8 @@ class DemoResetGuardTest {
             entityManager,
             demoSeedService,
             new DemoModePolicy(true),
-            new DemoResetProperties(false, "0 0 4 * * *", "America/Argentina/Buenos_Aires"));
+            new DemoResetProperties(false, "0 0 4 * * *", "America/Argentina/Buenos_Aires"),
+            mock(PlatformTransactionManager.class));
 
     assertThrows(IllegalStateException.class, service::resetDemoData);
     verifyNoInteractions(entityManager, demoSeedService);

@@ -115,8 +115,14 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     when(policy.isEnabled()).thenReturn(true);
     DemoResetProperties properties = mock(DemoResetProperties.class);
     when(properties.enabled()).thenReturn(true);
+    CountDownLatch usersQuery = new CountDownLatch(1);
     DemoResetService reset =
-        new DemoResetService(entityManager, mock(DemoSeedService.class), policy, properties);
+        new DemoResetService(
+            signallingUsersSweep(usersQuery),
+            mock(DemoSeedService.class),
+            policy,
+            properties,
+            transactionManager);
     try (var executor = Executors.newSingleThreadExecutor()) {
       Future<?> pending =
           new TransactionTemplate(transactionManager)
@@ -128,6 +134,7 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
                             () ->
                                 resetTransaction()
                                     .executeWithoutResult(inner -> reset.resetDemoData()));
+                    awaitSignal(usersQuery);
                     assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
                     demoCatalogue.seedIfEmpty();
                     return future;
@@ -148,25 +155,14 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     DemoResetProperties properties = mock(DemoResetProperties.class);
     when(properties.enabled()).thenReturn(true);
     CountDownLatch usersQuery = new CountDownLatch(1);
-    EntityManager observedEntityManager = mock(EntityManager.class, delegatesTo(entityManager));
-    doAnswer(
-            invocation -> {
-              Query query = entityManager.createNativeQuery(invocation.getArgument(0));
-              Query observedQuery = mock(Query.class, delegatesTo(query));
-              doAnswer(
-                      ignored -> {
-                        usersQuery.countDown();
-                        return query.getResultList();
-                      })
-                  .when(observedQuery)
-                  .getResultList();
-              return observedQuery;
-            })
-        .when(observedEntityManager)
-        .createNativeQuery("SELECT id FROM users ORDER BY id FOR UPDATE");
+    EntityManager observedEntityManager = signallingUsersSweep(usersQuery);
     DemoResetService reset =
         new DemoResetService(
-            observedEntityManager, mock(DemoSeedService.class), policy, properties);
+            observedEntityManager,
+            mock(DemoSeedService.class),
+            policy,
+            properties,
+            transactionManager);
     try (var executor = Executors.newSingleThreadExecutor()) {
       Future<?> pending =
           new TransactionTemplate(transactionManager)
@@ -179,13 +175,8 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
                             () ->
                                 resetTransaction()
                                     .executeWithoutResult(inner -> reset.resetDemoData()));
-                    try {
-                      assertTrue(usersQuery.await(10, TimeUnit.SECONDS), "reset reached users");
-                      assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
-                    } catch (InterruptedException e) {
-                      Thread.currentThread().interrupt();
-                      throw new IllegalStateException(e);
-                    }
+                    awaitSignal(usersQuery);
+                    assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
                     jdbcTemplate.queryForObject(
                         "SELECT id FROM treatments WHERE id = ? FOR UPDATE", Long.class, treatment);
                     jdbcTemplate.update(
@@ -224,11 +215,51 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     DemoResetProperties properties = mock(DemoResetProperties.class);
     when(properties.enabled()).thenReturn(true);
     DemoResetService reset =
-        new DemoResetService(entityManager, demoSeedService, policy, properties);
+        new DemoResetService(
+            entityManager, demoSeedService, policy, properties, transactionManager);
     resetTransaction().executeWithoutResult(tx -> reset.resetDemoData());
     assertEquals(15, count("users"));
     assertEquals(35, count("appointments"));
     assertTrue(count("treatments") > 0);
+  }
+
+  @Test
+  void resetReseedsWhatAnotherTransactionDeletedWhileItWaited() throws Exception {
+    demoSeedService.seedIfEmpty();
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch usersQuery = new CountDownLatch(1);
+    DemoResetService reset =
+        new DemoResetService(
+            signallingUsersSweep(usersQuery),
+            demoSeedService,
+            policy,
+            properties,
+            transactionManager);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> pending =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  tx -> {
+                    jdbcTemplate.queryForList("SELECT id FROM users ORDER BY id FOR UPDATE");
+                    Future<?> future =
+                        executor.submit(
+                            () ->
+                                resetTransaction()
+                                    .executeWithoutResult(inner -> reset.resetDemoData()));
+                    awaitSignal(usersQuery);
+                    for (String table :
+                        List.of("dentist_treatment", "treatment_durations", "treatments")) {
+                      jdbcTemplate.update("DELETE FROM " + table);
+                    }
+                    return future;
+                  });
+      pending.get(30, TimeUnit.SECONDS);
+    }
+    assertEquals(15, count("users"));
+    assertTrue(count("treatments") > 0, "the catalogue was seeded again");
   }
 
   @Test
@@ -261,6 +292,36 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
         "SELECT COUNT(*) FROM patients p JOIN users u ON p.id = u.id WHERE u.id = 900000");
   }
 
+  /** Entity manager that signals when the reset reaches its users sweep. */
+  private EntityManager signallingUsersSweep(CountDownLatch reached) {
+    EntityManager observed = mock(EntityManager.class, delegatesTo(entityManager));
+    doAnswer(
+            invocation -> {
+              Query query = entityManager.createNativeQuery(invocation.getArgument(0));
+              Query wrapper = mock(Query.class, delegatesTo(query));
+              doAnswer(
+                      ignored -> {
+                        reached.countDown();
+                        return query.getResultList();
+                      })
+                  .when(wrapper)
+                  .getResultList();
+              return wrapper;
+            })
+        .when(observed)
+        .createNativeQuery("SELECT id FROM users ORDER BY id FOR UPDATE");
+    return observed;
+  }
+
+  private static void awaitSignal(CountDownLatch signal) {
+    try {
+      assertTrue(signal.await(10, TimeUnit.SECONDS), "reset reached users");
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
   private void resetWaitsForNewParent(String table, Runnable write, String check) throws Exception {
     DemoModePolicy policy = mock(DemoModePolicy.class);
     when(policy.isEnabled()).thenReturn(true);
@@ -288,7 +349,8 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
         .when(observed)
         .createNativeQuery("DELETE FROM " + table);
     DemoResetService reset =
-        new DemoResetService(observed, mock(DemoSeedService.class), policy, properties);
+        new DemoResetService(
+            observed, mock(DemoSeedService.class), policy, properties, transactionManager);
     try (var executor = Executors.newFixedThreadPool(2)) {
       Future<?> resetting =
           executor.submit(
@@ -530,7 +592,8 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     DemoResetProperties properties = mock(DemoResetProperties.class);
     when(properties.enabled()).thenReturn(true);
     DemoResetService reset =
-        new DemoResetService(entityManager, mock(DemoSeedService.class), policy, properties);
+        new DemoResetService(
+            entityManager, mock(DemoSeedService.class), policy, properties, transactionManager);
 
     try (var executor = Executors.newSingleThreadExecutor()) {
       Future<?> pending =
