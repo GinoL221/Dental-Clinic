@@ -126,7 +126,7 @@ Implementado localmente, sin desplegar. `GET` y `POST /api/treatments`, `PUT /ap
 
 | Estado | Situación y mensaje |
 | --- | --- |
-| `400` | `El nombre de la prestación no puede estar vacío`, `El nombre de la prestación admite hasta 100 caracteres`, `La especialidad es obligatoria`, `Indicá al menos una duración`, `Indicá si admite reserva directa`, `Indicá si la prestación está activa` (con el prefijo `campo: ` y `fieldErrors`); `Las duraciones permitidas son 30, 45, 60 y 90 minutos`, `No repitas duraciones`, `Una prestación con reserva directa admite una sola duración`. |
+| `400` | `El nombre de la prestación no puede estar vacío`, `El nombre de la prestación admite hasta 100 caracteres`, `La especialidad es obligatoria`, `Indicá al menos una duración`, `Indicá si admite reserva directa`, `Indicá si la prestación está activa`, `La especialidad de una prestación no se puede cambiar` (al editar, si se envía `specialtyId`, incluso `null`; no se guarda ningún cambio) (con el prefijo `campo: ` y `fieldErrors`); `Las duraciones permitidas son 30, 45, 60 y 90 minutos`, `No repitas duraciones`, `Una prestación con reserva directa admite una sola duración`. |
 | `404` | `Prestación no encontrada con id: {id}`, `Dentista no encontrado con id: {id}`, `Especialidad no encontrada con id: {id}`. |
 | `409` | Nombre repetido en la especialidad, sin distinguir mayúsculas, acentos (en MySQL) ni espacios de más: `Ya existe una prestación con ese nombre en la especialidad. Usá otro nombre o editá la existente, aunque esté desactivada`. |
 | `409` | Habilitar sin la especialidad: `El odontólogo no tiene la especialidad de esta prestación. Asignásela antes de habilitarlo`. |
