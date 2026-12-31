@@ -80,10 +80,13 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       },
     };
 
+    let taken = false;
     const fetchMock = vi.fn(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("/api/appointments/availability")) {
-        return new Response(JSON.stringify(["10:30", "11:00"]), {
+        const free = taken ? [] : ["10:00"];
+        taken = true;
+        return new Response(JSON.stringify([...free, "10:30", "11:00"]), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -113,8 +116,16 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       initialDentistId: "2",
       initialDate: "2026-12-28",
       fromCover: false,
-      initialSlots: ["10:00", "10:30", "11:00"],
-      initialSlotsError: "",
+      treatments: [
+        {
+          id: 1,
+          name: "Control",
+          specialty: { id: 2, name: "Clínica" },
+          durations: [30],
+          dentists: [{ id: 2, firstName: "María", lastName: "González" }],
+        },
+      ],
+      treatmentsError: "",
       clinicNowIso: "2026-12-25T13:00:00.000Z",
     });
 
@@ -128,6 +139,12 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       await rerender({ data: baseData, form: nextForm });
     };
 
+    await user.click(screen.getByRole("radio", { name: /Control/ }));
+    await waitFor(() =>
+      expect(
+        container.querySelector('input[name="timeChoice"][value="10:00"]'),
+      ).not.toBeNull(),
+    );
     const slot1000 = container.querySelector(
       'input[name="timeChoice"][value="10:00"]',
     );
@@ -181,9 +198,12 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       },
     };
 
-    const fetchMock = vi.fn(
-      async () => new Response("unavailable", { status: 503 }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(["10:00", "10:30", "11:00"])),
+      )
+      .mockResolvedValue(new Response("unavailable", { status: 503 }));
     globalThis.fetch = fetchMock;
 
     const baseData = /** @type {any} */ ({
@@ -207,8 +227,16 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       initialDentistId: "2",
       initialDate: "2026-12-28",
       fromCover: false,
-      initialSlots: ["10:00", "10:30", "11:00"],
-      initialSlotsError: "",
+      treatments: [
+        {
+          id: 1,
+          name: "Control",
+          specialty: { id: 2, name: "Clínica" },
+          durations: [30],
+          dentists: [{ id: 2, firstName: "María", lastName: "González" }],
+        },
+      ],
+      treatmentsError: "",
       clinicNowIso: "2026-12-25T13:00:00.000Z",
     });
 
@@ -222,6 +250,12 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       await rerender({ data: baseData, form: nextForm });
     };
 
+    await user.click(screen.getByRole("radio", { name: /Control/ }));
+    await waitFor(() =>
+      expect(
+        container.querySelector('input[name="timeChoice"][value="10:00"]'),
+      ).not.toBeNull(),
+    );
     const slot1000 = container.querySelector(
       'input[name="timeChoice"][value="10:00"]',
     );
@@ -240,7 +274,9 @@ describe("Patient booking 409 conflict revalidation on confirm (S3)", () => {
       ).toBeInTheDocument();
     });
     const formAlert = container.querySelector("#form-alert");
-    expect(formAlert).toHaveTextContent("Ese horario se acaba de ocupar");
+    expect(formAlert).toHaveTextContent(
+      "El odontólogo ya tiene un turno en esa fecha y hora",
+    );
     expect(formAlert).not.toHaveTextContent("ya está actualizada");
     expect(formAlert).toHaveTextContent(
       "No pudimos actualizar la lista de horarios libres.",

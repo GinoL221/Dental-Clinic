@@ -12,6 +12,15 @@ const demo = {
 const people = {
   patients: [{ id: 10, firstName: "Ana", lastName: "Paz" }],
   dentists: [{ id: 20, firstName: "Eva", lastName: "Ruiz" }],
+  treatments: [
+    {
+      id: 1,
+      name: "Control",
+      specialty: { id: 2, name: "Clínica" },
+      durations: [30],
+      dentists: [{ id: 20, firstName: "Eva", lastName: "Ruiz" }],
+    },
+  ],
 };
 
 /** @param {HTMLElement} el */

@@ -21,7 +21,7 @@ vi.mock("#lib/api.js", async (importOriginal) => {
  */
 function makeEvent({
   locals = { user: { id: 10, role: "PATIENT" }, authToken: "jwt-123" },
-  url = "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28",
+  url = "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3",
 } = {}) {
   return /** @type {any} */ ({
     locals,
@@ -42,7 +42,7 @@ describe("GET /api/appointments/availability", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.json()).toEqual(["09:00", "09:30", "17:30"]);
     expect(api.apiFetch).toHaveBeenCalledWith(
-      "/api/appointments/availability?dentistId=5&date=2026-12-28",
+      "/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3",
       {
         headers: { Authorization: "Bearer jwt-123" },
       },
@@ -113,24 +113,24 @@ describe("GET /api/appointments/availability", () => {
     const adminRes = await GET(
       makeEvent({
         locals: { user: { id: 1, role: "ADMIN" }, authToken: "jwt-admin" },
-        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=9",
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3&patientId=9",
       }),
     );
     expect(adminRes.status).toBe(200);
     expect(api.apiFetch).toHaveBeenCalledWith(
-      "/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=9",
+      "/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3&patientId=9",
       { headers: { Authorization: "Bearer jwt-admin" } },
     );
 
     const dentistRes = await GET(
       makeEvent({
         locals: { user: { id: 5, role: "DENTIST" }, authToken: "jwt-dentist" },
-        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28",
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3",
       }),
     );
     expect(dentistRes.status).toBe(200);
     expect(api.apiFetch).toHaveBeenCalledWith(
-      "/api/appointments/availability?dentistId=5&date=2026-12-28",
+      "/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3",
       { headers: { Authorization: "Bearer jwt-dentist" } },
     );
   });
@@ -141,19 +141,19 @@ describe("GET /api/appointments/availability", () => {
     const patientRes = await GET(
       makeEvent({
         locals: { user: { id: 10, role: "PATIENT" }, authToken: "jwt-patient" },
-        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=99",
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3&patientId=99",
       }),
     );
     expect(patientRes.status).toBe(200);
     expect(api.apiFetch).toHaveBeenCalledWith(
-      "/api/appointments/availability?dentistId=5&date=2026-12-28",
+      "/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3",
       { headers: { Authorization: "Bearer jwt-patient" } },
     );
 
     const badStaffRes = await GET(
       makeEvent({
         locals: { user: { id: 1, role: "ADMIN" }, authToken: "jwt-admin" },
-        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&patientId=abc",
+        url: "http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&treatmentId=3&patientId=abc",
       }),
     );
     expect(badStaffRes.status).toBe(400);
@@ -205,7 +205,7 @@ describe("GET /api/appointments/availability", () => {
     });
   });
 
-  it.each([400, 401, 403, 404])(
+  it.each([400, 401, 403, 404, 409])(
     "preserves HTTP status %i and useful backend message",
     async (status) => {
       vi.mocked(api.apiFetch).mockRejectedValueOnce(
@@ -242,5 +242,47 @@ describe("GET /api/appointments/availability", () => {
     const res418 = await GET(makeEvent());
     expect(res418.status).toBe(503);
     expect(res418.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it.each([
+    [
+      "DENTIST",
+      "appointmentId=7&treatmentId=3&durationMinutes=90",
+      "appointmentId=7&treatmentId=3&durationMinutes=90",
+    ],
+    ["ADMIN", "appointmentId=7", "appointmentId=7"],
+    ["PATIENT", "appointmentId=7&treatmentId=3", "treatmentId=3"],
+  ])("forwards what %s may ask for (%s)", async (role, sent, forwarded) => {
+    vi.mocked(api.apiFetch).mockResolvedValue([]);
+    const res = await GET(
+      makeEvent({
+        locals: { user: { id: 1, role }, authToken: "t" },
+        url: `http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28&${sent}`,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(api.apiFetch).toHaveBeenCalledWith(
+      `/api/appointments/availability?dentistId=5&date=2026-12-28&${forwarded}`,
+      { headers: { Authorization: "Bearer t" } },
+    );
+  });
+
+  it.each([
+    "",
+    "&treatmentId=abc",
+    "&treatmentId=3&durationMinutes=x",
+    "&appointmentId=0",
+  ])("rejects an incomplete or invalid choice (%j)", async (query) => {
+    const res = await GET(
+      makeEvent({
+        locals: { user: { id: 1, role: "ADMIN" }, authToken: "t" },
+        url: `http://localhost/api/appointments/availability?dentistId=5&date=2026-12-28${query}`,
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      message: "Elegí una prestación para ver los horarios.",
+    });
+    expect(api.apiFetch).not.toHaveBeenCalled();
   });
 });

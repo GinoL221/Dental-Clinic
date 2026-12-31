@@ -14,6 +14,16 @@ vi.mock("../../../lib/api.js", async (importOriginal) => {
   };
 });
 
+const TREATMENTS = [
+  {
+    id: 3,
+    name: "Control",
+    specialty: { id: 1, name: "Clínica" },
+    durations: [30],
+    dentists: [{ id: 2, firstName: "Jane", lastName: "Doe" }],
+  },
+];
+
 describe("Appointments Add Route Server Actions & Loader", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -44,7 +54,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       vi.mocked(api.apiFetch)
         .mockResolvedValueOnce(mockPatients)
-        .mockResolvedValueOnce(mockDentists);
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce(TREATMENTS);
 
       const event = /** @type {any} */ ({
         locals: { user: { role: "ADMIN", id: 1 }, authToken: "mock-token" },
@@ -54,9 +65,16 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(result).toEqual({
         patients: mockPatients,
         dentists: mockDentists,
+        treatments: TREATMENTS,
+        treatmentsError: "",
         isPatient: false,
         user: { role: "ADMIN", id: 1 },
       });
+      expect(api.apiFetch).toHaveBeenNthCalledWith(
+        3,
+        "/api/treatments/bookable",
+        { headers: { Authorization: "Bearer mock-token" } },
+      );
       expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/patients", {
         headers: { Authorization: "Bearer mock-token" },
       });
@@ -71,7 +89,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       vi.mocked(api.apiFetch)
         .mockResolvedValueOnce(mockPatients)
-        .mockResolvedValueOnce(mockDentists);
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce(TREATMENTS);
 
       const user = { id: 2, role: "DENTIST", firstName: "María" };
       const event = /** @type {any} */ ({
@@ -82,6 +101,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(result).toEqual({
         patients: mockPatients,
         dentists: mockDentists,
+        treatments: TREATMENTS,
+        treatmentsError: "",
         isPatient: false,
         user,
         initialDentistId: "2",
@@ -91,7 +112,9 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
     it("should not call /api/patients if role is PATIENT and return isPatient=true", async () => {
       const mockDentists = [{ id: 2, firstName: "Dr. Jane" }];
-      vi.mocked(api.apiFetch).mockResolvedValueOnce(mockDentists);
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce(TREATMENTS);
 
       const user = { id: 5, role: "PATIENT", firstName: "Ana" };
       const event = /** @type {any} */ ({
@@ -102,29 +125,28 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(result).toEqual({
         patients: [],
         dentists: mockDentists,
+        treatments: TREATMENTS,
+        treatmentsError: "",
         isPatient: true,
         user,
         initialDentistId: null,
         initialDate: "",
         fromCover: false,
-        initialSlots: null,
-        initialSlotsError: "",
         clinicNowIso: expect.any(String),
       });
-      expect(api.apiFetch).toHaveBeenCalledTimes(1);
+      expect(api.apiFetch).toHaveBeenCalledTimes(2);
       expect(api.apiFetch).toHaveBeenCalledWith("/api/dentists", {
         headers: { Authorization: "Bearer mock-token" },
       });
     });
 
-    it("should preselect dentistId, valid weekday date, fromCover and preload availability for PATIENT", async () => {
+    it("should preselect dentist, day and fromCover for PATIENT without asking for times yet", async () => {
       const futureDate = getUpcomingClinicWeekdays(new Date(), 2)[1].value;
       const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
-      const mockSlots = ["09:00", "09:30", "14:00"];
 
       vi.mocked(api.apiFetch)
         .mockResolvedValueOnce(mockDentists)
-        .mockResolvedValueOnce(mockSlots);
+        .mockResolvedValueOnce(TREATMENTS);
 
       const user = { id: 5, role: "PATIENT", firstName: "Ana" };
       const url = new URL(
@@ -139,25 +161,24 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(result).toEqual({
         patients: [],
         dentists: mockDentists,
+        treatments: TREATMENTS,
+        treatmentsError: "",
         isPatient: true,
         user,
         initialDentistId: "2",
         initialDate: futureDate,
         fromCover: true,
-        initialSlots: mockSlots,
-        initialSlotsError: "",
         clinicNowIso: expect.any(String),
       });
-      expect(api.apiFetch).toHaveBeenNthCalledWith(
-        2,
-        `/api/appointments/availability?dentistId=2&date=${encodeURIComponent(futureDate)}`,
-        { headers: { Authorization: "Bearer mock-token" } },
-      );
+      // Times depend on the treatment, which is chosen on the page.
+      expect(api.apiFetch).toHaveBeenCalledTimes(2);
     });
 
     it("should ignore invalid dentistId and past/invalid date query params without preloading availability", async () => {
       const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
-      vi.mocked(api.apiFetch).mockResolvedValueOnce(mockDentists);
+      vi.mocked(api.apiFetch)
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce(TREATMENTS);
 
       const user = { id: 5, role: "PATIENT", firstName: "Ana" };
       const url = new URL(
@@ -172,52 +193,40 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       expect(result).toEqual({
         patients: [],
         dentists: mockDentists,
+        treatments: TREATMENTS,
+        treatmentsError: "",
         isPatient: true,
         user,
         initialDentistId: null,
         initialDate: "",
         fromCover: false,
-        initialSlots: null,
-        initialSlotsError: "",
         clinicNowIso: expect.any(String),
       });
-      expect(api.apiFetch).toHaveBeenCalledTimes(1);
+      expect(api.apiFetch).toHaveBeenCalledTimes(2);
     });
 
-    it("should surface initialSlotsError when availability preload fails for PATIENT", async () => {
-      const futureDate = getUpcomingClinicWeekdays(new Date(), 2)[1].value;
-      const mockDentists = [{ id: 2, firstName: "Ana", lastName: "García" }];
+    it.each([
+      ["an outage", Object.assign(new Error("boom"), { status: 503 })],
+      ["a lost connection", new TypeError("fetch failed")],
+      ["an unexpected body", null],
+    ])(
+      "tells a catalogue that failed to load apart from an empty one: %s",
+      async (_name, failure) => {
+        const api_ = vi.mocked(api.apiFetch).mockResolvedValueOnce([]);
+        if (failure) api_.mockRejectedValueOnce(failure);
+        else api_.mockResolvedValueOnce({ message: "?" });
 
-      vi.mocked(api.apiFetch)
-        .mockResolvedValueOnce(mockDentists)
-        .mockRejectedValueOnce(
-          Object.assign(new Error("HTTP error! status: 503"), { status: 503 }),
+        const result = await load(
+          /** @type {any} */ ({
+            locals: { user: { id: 5, role: "PATIENT" }, authToken: "t" },
+          }),
         );
-
-      const user = { id: 5, role: "PATIENT", firstName: "Ana" };
-      const url = new URL(
-        `http://localhost/appointments/add?dentistId=2&date=${futureDate}`,
-      );
-      const event = /** @type {any} */ ({
-        locals: { user, authToken: "mock-token" },
-        url,
-      });
-
-      const result = await load(event);
-      expect(result).toEqual({
-        patients: [],
-        dentists: mockDentists,
-        isPatient: true,
-        user,
-        initialDentistId: "2",
-        initialDate: futureDate,
-        fromCover: false,
-        initialSlots: null,
-        initialSlotsError:
-          "No pudimos consultar los horarios libres en este momento.",
-        clinicNowIso: expect.any(String),
-      });
-    });
+        expect(result).toMatchObject({
+          treatments: [],
+          treatmentsError: "No pudimos cargar las prestaciones.",
+        });
+      },
+    );
   });
 
   describe("actions.default", () => {
@@ -225,6 +234,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       const formData = new URLSearchParams();
       formData.append("patientId", "1");
       formData.append("dentistId", "2");
+      formData.append("treatmentId", "3");
+      formData.append("durationMinutes", "30");
       formData.append("appointmentDate", "2026-07-07");
       formData.append("appointmentTime", "10:00");
       formData.append("description", "Routine Checkup");
@@ -257,6 +268,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
           date: "2026-07-07",
           time: "10:00",
           description: "Routine Checkup",
+          treatmentId: 3,
+          durationMinutes: 30,
         }),
       });
     });
@@ -265,6 +278,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       const formData = new URLSearchParams();
       formData.append("patientId", "1");
       formData.append("dentistId", "999");
+      formData.append("treatmentId", "3");
+      formData.append("durationMinutes", "30");
       formData.append("appointmentDate", "2026-12-28");
       formData.append("appointmentTime", "10:00");
       formData.append("description", "Control");
@@ -293,6 +308,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
           date: "2026-12-28",
           time: "10:00",
           description: "Control",
+          treatmentId: 3,
+          durationMinutes: 30,
         }),
       });
     });
@@ -300,6 +317,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
     it("should auto-bind patientId from locals.user.id when user role is PATIENT", async () => {
       const formData = new URLSearchParams();
       formData.append("dentistId", "2");
+      formData.append("treatmentId", "3");
+      formData.append("durationMinutes", "30");
       formData.append("appointmentDate", "2026-07-07");
       formData.append("appointmentTime", "10:00");
       formData.append("description", "Routine Checkup");
@@ -310,6 +329,9 @@ describe("Appointments Add Route Server Actions & Loader", () => {
 
       const created = {
         id: 10,
+        treatmentId: 3,
+        treatmentName: "Control",
+        durationMinutes: 30,
         patientId: 42,
         dentistId: 2,
         date: "2026-07-07",
@@ -345,6 +367,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
           date: "2026-07-07",
           time: "10:00",
           description: "Routine Checkup",
+          treatmentId: 3,
+          durationMinutes: 30,
         }),
       });
     });
@@ -360,6 +384,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       async (_label, receipt) => {
         const formData = new URLSearchParams();
         formData.append("dentistId", "2");
+        formData.append("treatmentId", "3");
+        formData.append("durationMinutes", "30");
         formData.append("appointmentDate", "2026-07-07");
         formData.append("appointmentTime", "10:00");
 
@@ -386,6 +412,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
     it("should set conflict and uncertain flags for PATIENT creation failures", async () => {
       const formData = new URLSearchParams();
       formData.append("dentistId", "2");
+      formData.append("treatmentId", "3");
+      formData.append("durationMinutes", "30");
       formData.append("appointmentDate", "2026-07-07");
       formData.append("appointmentTime", "10:00");
 
@@ -428,6 +456,8 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       const formData = new URLSearchParams();
       formData.append("patientId", "1");
       formData.append("dentistId", "2");
+      formData.append("treatmentId", "3");
+      formData.append("durationMinutes", "30");
       formData.append("appointmentDate", "2026-07-07");
       formData.append("appointmentTime", "10:00");
 
@@ -470,6 +500,7 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       const conflictResult = await actions.default(event);
       expect(conflictResult).toEqual({
         success: false,
+        conflict: true,
         error:
           "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
         oldData: expect.any(Object),
@@ -525,5 +556,73 @@ describe("Appointments Add Route Server Actions & Loader", () => {
         oldData: expect.any(Object),
       });
     });
+
+    it.each([
+      ["ADMIN", "patientId=1&dentistId=2", { patientId: 1, dentistId: 2 }],
+      ["DENTIST", "patientId=1&dentistId=9", { patientId: 1, dentistId: 7 }],
+    ])(
+      "sends the chosen treatment and duration for %s",
+      async (role, people, ids) => {
+        vi.mocked(api.apiFetch).mockResolvedValue({ id: 1 });
+        const formData = new URLSearchParams(
+          `${people}&treatmentId=5&durationMinutes=90&appointmentDate=2030-07-08&appointmentTime=10:15`,
+        );
+        await expect(
+          actions.default(
+            /** @type {any} */ ({
+              request: { formData: async () => formData },
+              locals: { user: { id: 7, role }, authToken: "t" },
+            }),
+          ),
+        ).rejects.toMatchObject({ status: 303 });
+        const [url, options] = vi.mocked(api.apiFetch).mock.calls[0];
+        expect(url).toBe("/api/appointments");
+        expect(JSON.parse(String(options?.body))).toEqual({
+          ...ids,
+          date: "2030-07-08",
+          time: "10:15",
+          description: "",
+          treatmentId: 5,
+          durationMinutes: 90,
+        });
+      },
+    );
+
+    it.each([null, {}, "<!doctype html>", { id: "x" }])(
+      "never announces a staff booking from the answer %j",
+      async (receipt) => {
+        vi.mocked(api.apiFetch).mockResolvedValueOnce(receipt);
+        const result = await actions.default(
+          /** @type {any} */ ({
+            request: {
+              formData: async () => new URLSearchParams("treatmentId=5"),
+            },
+            locals: { user: { id: 1, role: "ADMIN" }, authToken: "t" },
+          }),
+        );
+        expect(result).toMatchObject({
+          success: false,
+          error:
+            "No pudimos confirmar si el turno se guardó. Revisá la lista de turnos antes de volver a intentarlo.",
+          oldData: { treatmentId: "5" },
+        });
+      },
+    );
+
+    it.each([400, 404, 409])(
+      "shows the %i message of the backend as it comes",
+      async (status) => {
+        vi.mocked(api.apiFetch).mockRejectedValueOnce(
+          Object.assign(new Error("Elegí otra prestación."), { status }),
+        );
+        const result = await actions.default(
+          /** @type {any} */ ({
+            request: { formData: async () => new URLSearchParams() },
+            locals: { user: { id: 1, role: "ADMIN" }, authToken: "t" },
+          }),
+        );
+        expect(result).toMatchObject({ error: "Elegí otra prestación." });
+      },
+    );
   });
 });
