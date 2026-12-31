@@ -2,7 +2,7 @@ package com.dh.dentalClinicMVC.dto;
 
 import org.jspecify.annotations.Nullable;
 
-/** Normalises the text reception types, so that extra spaces never change a match or a record. */
+/** Normalises typed text, so that extra or unusual spaces never change a match or a record. */
 public final class ReceptionText {
 
   private ReceptionText() {}

@@ -103,7 +103,7 @@ public class SpecialtyController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(
       responseCode = "409",
-      description = "La especialidad está asignada a odontólogos",
+      description = "La especialidad está asignada a odontólogos o tiene prestaciones",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -144,6 +144,13 @@ public class SpecialtyController {
   @ApiResponse(
       responseCode = "404",
       description = "Odontólogo o especialidad no encontrados",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "El odontólogo tiene prestaciones habilitadas de la especialidad",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,

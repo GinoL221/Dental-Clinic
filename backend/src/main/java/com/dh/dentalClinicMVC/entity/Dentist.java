@@ -38,6 +38,15 @@ public class Dentist extends User {
       inverseJoinColumns = @JoinColumn(name = "specialty_id"))
   private Set<Specialty> specialties = new HashSet<>();
 
+  /** Treatments this dentist is enabled for; each belongs to one of their specialties. */
+  @ManyToMany(fetch = FetchType.LAZY)
+  @JoinTable(
+      name = "dentist_treatment",
+      joinColumns = @JoinColumn(name = "dentist_id"),
+      inverseJoinColumns = @JoinColumn(name = "treatment_id"))
+  @JsonIgnore
+  private Set<Treatment> treatments = new HashSet<>();
+
   // Entities are identified by DB identity; lazy collections must never affect equality.
   @Override
   public boolean equals(Object o) {
