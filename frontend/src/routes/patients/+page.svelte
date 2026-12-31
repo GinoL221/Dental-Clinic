@@ -1,6 +1,7 @@
 <script>
   import { onDestroy, tick } from "svelte";
   import { enhance } from "$app/forms";
+  import { beforeNavigate } from "$app/navigation";
   import TemporaryPasswordPanel from "#lib/components/TemporaryPasswordPanel.svelte";
   import { UNCONFIRMED_RESET_MESSAGE } from "../receptionists/resetMessages.js";
   import ListPageHeader from "#lib/components/ListPageHeader.svelte";
@@ -19,8 +20,25 @@
   /** @type {{ name: string; message: string } | null} */
   let resetFailure = null;
   let resetting = false;
-  let hasLeft = false;
-  onDestroy(() => (hasLeft = true));
+  let leaveWarned = false;
+  let visit = 0;
+  beforeNavigate(({ type, cancel }) => {
+    if (!resetting) return;
+    if (type === "leave") {
+      // The browser may cancel the unload. Keep the response valid if it does.
+      cancel();
+      return;
+    }
+    if (!leaveWarned && type !== "goto") {
+      cancel();
+      leaveWarned = true;
+      return;
+    }
+    visit += 1;
+    resetting = false;
+    pendingReset = null;
+  });
+  onDestroy(() => (visit += 1));
   /**
    * @param {unknown} value
    * @returns {value is { reset: true; resetId: string; temporaryPassword: string; personName: string; personEmail: string }}
@@ -62,9 +80,11 @@
       cancel();
       return;
     }
+    const sentIn = visit;
+    leaveWarned = false;
     resetting = true;
     return async ({ result, update }) => {
-      if (hasLeft) return;
+      if (sentIn !== visit) return;
       const outcome = /** @type {any} */ (
         result.type === "success" || result.type === "failure"
           ? result.data
@@ -441,6 +461,9 @@
     <ConfirmDialog
       open={true}
       busy={resetting}
+      warning={resetting && leaveWarned
+        ? "Esperá a que aparezca la contraseña nueva. Si salís ahora, podés perderla y tener que generar otra. Para salir igual, volvé a intentarlo."
+        : ""}
       variant="primary"
       title="Generar contraseña nueva"
       message={pendingReset

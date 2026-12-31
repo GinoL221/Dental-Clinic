@@ -16,6 +16,8 @@
   /** @type {string} */
   export let message = "";
   /** @type {string} */
+  export let warning = "";
+  /** @type {string} */
   export let confirmLabel = "Confirmar";
   /** @type {string} */
   export let cancelLabel = "Cancelar";
@@ -174,6 +176,9 @@
 >
   <h2 id="confirm-dialog-title">{title}</h2>
   <p id="confirm-dialog-message">{message}</p>
+  {#if warning}
+    <p class="alert alert-warning" role="alert">{warning}</p>
+  {/if}
   <div class="d-flex justify-content-end gap-2">
     <button
       type="button"
