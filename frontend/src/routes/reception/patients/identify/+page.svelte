@@ -13,7 +13,6 @@
   let pending = false;
   let lost = false;
   let visit = 0;
-  let started = 0;
   beforeNavigate(() => {
     visit += 1;
     pending = false;
@@ -26,9 +25,8 @@
   let confirmedHeading;
 
   const submit = createFrontDeskEnhance({
-    isGone: () => visit !== started,
+    visit: () => visit,
     onStart: () => {
-      started = visit;
       pending = true;
       lost = false;
     },

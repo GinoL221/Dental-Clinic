@@ -1,32 +1,34 @@
 /**
  * `use:enhance` handler for forms that carry personal data. One request at a
- * time, typed data is kept, a lost response never replaces the page with an
- * error screen, and an answer arriving after leaving is dropped.
+ * time per visit, typed data is kept, a lost response never replaces the page
+ * with an error screen, and an answer from an earlier visit is dropped.
  *
  * @param {Object} options
- * @param {() => boolean} options.isGone
+ * @param {() => number} options.visit Changes every time the screen is left.
  * @param {() => void} options.onStart
  * @param {(lost: boolean) => void | Promise<void>} options.onDone
  * @returns {import('$app/forms').SubmitFunction}
  */
-export function createFrontDeskEnhance({ isGone, onStart, onDone }) {
-  let busy = false;
+export function createFrontDeskEnhance({ visit, onStart, onDone }) {
+  /** @type {number | null} */
+  let waitingVisit = null;
   return ({ cancel }) => {
-    if (busy) {
+    const sentIn = visit();
+    if (waitingVisit === sentIn) {
       cancel();
       return;
     }
-    busy = true;
+    waitingVisit = sentIn;
     onStart();
     return async ({ result, update }) => {
       // Applying it now would show one person's data over another screen.
-      if (isGone()) return;
+      if (visit() !== sentIn) return;
       try {
         if (result.type !== "error") {
           await update({ reset: false, invalidateAll: false });
         }
       } finally {
-        busy = false;
+        waitingVisit = null;
         await onDone(result.type === "error");
       }
     };
