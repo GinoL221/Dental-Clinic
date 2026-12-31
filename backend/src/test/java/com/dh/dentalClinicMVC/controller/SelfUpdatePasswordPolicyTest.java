@@ -126,7 +126,7 @@ class SelfUpdatePasswordPolicyTest {
         .perform(
             put("/patients/{id}", own.getId())
                 .with(csrf())
-                .with(authAs(email, "PATIENT"))
+                .with(SecurityMockMvcRequestPostProcessors.user(own))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)))
         .andExpect(status().isBadRequest())
@@ -197,7 +197,7 @@ class SelfUpdatePasswordPolicyTest {
         .perform(
             put("/patients/{id}", own.getId())
                 .with(csrf())
-                .with(authAs(email, "PATIENT"))
+                .with(SecurityMockMvcRequestPostProcessors.user(own))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)))
         .andExpect(status().isOk());
@@ -226,7 +226,7 @@ class SelfUpdatePasswordPolicyTest {
         .perform(
             put("/patients/{id}", own.getId())
                 .with(csrf())
-                .with(authAs(email, "PATIENT"))
+                .with(SecurityMockMvcRequestPostProcessors.user(own))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)))
         .andExpect(status().isOk());

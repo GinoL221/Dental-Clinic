@@ -108,9 +108,11 @@ En cualquier ruta, ante un cuerpo ilegible se registra la ruta y el tipo de erro
 **Clave temporal perdida** (por ejemplo, se cortó la respuesta del alta):
 
 1. Recepción busca el DNI para confirmar que la ficha existe. No repetir el alta: respondería `409`.
-2. Administración define una contraseña nueva con `PUT /api/patients/{id}` (datos de la ficha más `password`, 6 caracteres o más).
+2. Administración solicita `POST /api/patients/{id}/temporary-password`, sin cuerpo. Responde `200` y `Cache-Control: no-store` con `id`, `firstName`, `lastName`, `email` y `temporaryPassword`. La clave se muestra una sola vez, exige cambio y revoca la anterior y las sesiones previas. No registrar ni compartir la respuesta fuera de un canal seguro.
 
-El paso 2 solo está disponible por API. El `PUT` conserva `mustChangePassword`: si el paciente todavía debía cambiar su clave temporal, seguirá obligado a hacerlo. Si no, el `PUT` no activa esa obligación.
+Solo `ADMIN` puede hacerlo: sin sesión `401`, rol insuficiente o cuenta demo protegida `403`, paciente inexistente o cuenta de otro tipo `404`, y escritura concurrente obsoleta `409`. Ante respuesta perdida no se conoce el resultado: generar otra clave, sin reintentar automáticamente. El `PUT` administrativo sigue admitiendo una contraseña elegida y conserva `mustChangePassword`; el autorreseteo sigue pasando por `/auth/change-password`.
+
+Un `PUT` de paciente que leyó una versión anterior a la rotación responde `409`; un paciente cuya sesión quedó obsoleta durante su propio `PUT` responde `401`. Ninguno debe restaurar credenciales anteriores.
 
 ### Caso especial: turnos superpuestos
 

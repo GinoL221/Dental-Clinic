@@ -19,6 +19,12 @@
 
 No extrapolar ese protocolo al borrado administrativo ni al reset. En edición y estado, verificar con una prueba concurrente la titularidad si administración reasigna mientras el odontólogo espera: la comprobación del controlador es anterior al bloqueo. Es un escenario a comprobar, no un fallo reproducido.
 
+### Credenciales de pacientes (T6)
+
+El reset administrativo compara `token_version` y actualiza la fila `users` de forma condicional, activando el cambio obligatorio y revocando sesiones. Los `PUT` de paciente toman primero un bloqueo de esa misma fila y rechazan una versión de credenciales que cambió desde su lectura; después vuelven a cargar el estado bajo bloqueo antes de escribir. El auto-`PUT` compara también la identidad y versión del principal autenticado. Una edición solo de perfil no incrementa la versión, pero no puede restaurar un hash anterior. Los cambios de contraseña y logout usan su propio CAS sobre la misma fila. Una respuesta de reset perdida no permite saber si confirmó.
+
+`MySqlPatientPasswordResetTest` ejercita estas carreras en MySQL descartable; su resultado no debe inferirse de H2.
+
 ### Una acción de pantalla puede tener dos resultados
 
 La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page.server.js) envía primero un `PUT` de datos y, si cambia el estado, un `PATCH` posterior. Si el primero confirma y el segundo falla, los datos ya cambiaron. Si se pierde la respuesta del segundo, el estado queda por comprobar. No repetir ambas escrituras a ciegas.

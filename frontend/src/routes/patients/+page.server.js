@@ -3,6 +3,7 @@ import { apiFetch, getAuthHeaders } from "../../lib/api.js";
 import { resolveMutationError } from "../../lib/serverErrors.js";
 import { requireClinicRole, requireSession } from "../../lib/sessionGuard.js";
 import { parseNumericId } from "../../lib/validation/routeId.js";
+import { UNCONFIRMED_RESET_MESSAGE } from "../receptionists/resetMessages.js";
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -26,6 +27,45 @@ export async function load({ locals, url }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
+  resetPassword: async ({ request, locals }) => {
+    if (!locals.user || !locals.authToken) throw redirect(303, "/login");
+    if (locals.user.role !== "ADMIN")
+      throw error(403, "No tenés permisos para generar contraseñas.");
+    const id = parseNumericId((await request.formData()).get("id"));
+    if (!id)
+      return { success: false, error: "Identificador de paciente inválido." };
+    try {
+      const account = await apiFetch(`/api/patients/${id}/temporary-password`, {
+        method: "POST",
+        headers: getAuthHeaders(locals.authToken),
+      });
+      const password = account?.temporaryPassword;
+      if (
+        typeof password !== "string" ||
+        !password ||
+        String(account.id) !== id
+      ) {
+        return { success: false, error: UNCONFIRMED_RESET_MESSAGE };
+      }
+      return {
+        reset: true,
+        resetId: id,
+        temporaryPassword: password,
+        personName: [account.firstName, account.lastName]
+          .filter(Boolean)
+          .join(" "),
+        personEmail: String(account.email ?? ""),
+      };
+    } catch (failure) {
+      return {
+        success: false,
+        error: resolveMutationError(failure, {
+          uncertainMessage: UNCONFIRMED_RESET_MESSAGE,
+          fallbackMessage: "No pudimos generar la contraseña nueva.",
+        }),
+      };
+    }
+  },
   delete: async ({ request, locals }) => {
     if (!locals.user || !locals.authToken) {
       throw redirect(303, "/login");

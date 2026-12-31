@@ -38,7 +38,6 @@ final class FixedWindowLimiter {
   }
 
   Attempt tryAcquire(String key) {
-    long now = clock.millis();
     AtomicLong retryAfterSeconds = new AtomicLong(0L);
 
     WindowState updated =
@@ -47,6 +46,7 @@ final class FixedWindowLimiter {
             .compute(
                 key,
                 (ignored, current) -> {
+                  long now = clock.millis();
                   if (current == null || (now - current.windowStartMillis()) >= windowMillis) {
                     return new WindowState(now, 1);
                   }

@@ -4,19 +4,25 @@ import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.PatientRequestDTO;
 import com.dh.dentalClinicMVC.dto.PatientRequestMapper;
 import com.dh.dentalClinicMVC.dto.PatientResponseDTO;
+import com.dh.dentalClinicMVC.dto.PatientTemporaryPasswordDTO;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
 import com.dh.dentalClinicMVC.exception.ResourceInUseException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
+import com.dh.dentalClinicMVC.exception.StalePrincipalException;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IPatientService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,24 +33,20 @@ public class PatientServiceImpl implements IPatientService {
   private final IAppointmentRepository appointmentRepository;
   private final UserPasswordPolicy passwordPolicy;
   private final DemoModePolicy demoModePolicy;
-
-  public PatientServiceImpl(
-      IPatientRepository patientRepository,
-      IAppointmentRepository appointmentRepository,
-      UserPasswordPolicy passwordPolicy) {
-    this(patientRepository, appointmentRepository, passwordPolicy, DemoModePolicy.disabled());
-  }
+  private final EntityManager entityManager;
 
   @Autowired
   public PatientServiceImpl(
       IPatientRepository patientRepository,
       IAppointmentRepository appointmentRepository,
       UserPasswordPolicy passwordPolicy,
-      DemoModePolicy demoModePolicy) {
+      DemoModePolicy demoModePolicy,
+      EntityManager entityManager) {
     this.patientRepository = patientRepository;
     this.appointmentRepository = appointmentRepository;
     this.passwordPolicy = passwordPolicy;
     this.demoModePolicy = demoModePolicy;
+    this.entityManager = entityManager;
   }
 
   @Override
@@ -121,6 +123,15 @@ public class PatientServiceImpl implements IPatientService {
             .findById(id)
             .orElseThrow(
                 () -> new ResourceNotFoundException("Paciente no encontrado con id: " + id));
+    int observedVersion = patient.getTokenVersion();
+    int currentVersion = lockPatient(id);
+    if (currentVersion != observedVersion) {
+      throw new ResourceInUseException(
+          "La cuenta cambió durante la operación. Volvé a intentarlo.");
+    }
+    // Reload under a current locking read; refresh cascades to the eager address and can
+    // fail inside Hibernate when that address is already in the persistence context.
+    patient = reloadLocked(patient);
 
     if (requestDTO.getEmail() != null
         && !requestDTO.getEmail().equalsIgnoreCase(patient.getEmail())
@@ -135,9 +146,66 @@ public class PatientServiceImpl implements IPatientService {
 
     Patient updatedEntity = PatientRequestMapper.toEntity(requestDTO);
     updatedEntity.setId(id);
-    update(updatedEntity);
+    applyUpdate(patient, updatedEntity);
 
     return findByIdAsDTO(id);
+  }
+
+  @Override
+  @Transactional
+  @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
+  public PatientResponseDTO updateOwn(
+      Long id, PatientRequestDTO requestDTO, Long principalId, int principalTokenVersion)
+      throws ResourceNotFoundException {
+    int currentVersion = lockPatient(id);
+    if ((principalId != null && !principalId.equals(id))
+        || currentVersion != principalTokenVersion) {
+      throw new StalePrincipalException();
+    }
+    return update(id, requestDTO);
+  }
+
+  private int lockPatient(Long id) throws ResourceNotFoundException {
+    return patientRepository
+        .lockTokenVersion(id)
+        .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontrado con id: " + id));
+  }
+
+  @Override
+  @Transactional
+  public PatientTemporaryPasswordDTO resetPassword(Long id) throws ResourceNotFoundException {
+    Patient patient =
+        patientRepository
+            .findById(id)
+            .filter(found -> found.getRole() == Role.PATIENT)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("No se encontró la cuenta de paciente"));
+    if (demoModePolicy.isProtectedDemoAccount(patient.getEmail())) {
+      throw new AccessDeniedException("No se pueden modificar las credenciales de una cuenta demo");
+    }
+    int version = patient.getTokenVersion();
+    PatientTemporaryPasswordDTO response;
+    UserPasswordPolicy.PasswordResolution password =
+        passwordPolicy.resolveForCreate(null, patient.getFirstName(), patient.getLastName(), null);
+    int currentVersion = lockPatient(id);
+    patient = reloadLocked(patient);
+    if (demoModePolicy.isProtectedDemoAccount(patient.getEmail())) {
+      throw new AccessDeniedException("No se pueden modificar las credenciales de una cuenta demo");
+    }
+    response =
+        new PatientTemporaryPasswordDTO(
+            patient.getId(),
+            patient.getFirstName(),
+            patient.getLastName(),
+            patient.getEmail(),
+            password.rawPassword());
+    if (currentVersion != version
+        || patientRepository.replaceWithTemporaryPassword(id, version, password.encodedPassword())
+            != 1) {
+      throw new ResourceInUseException(
+          "La cuenta cambió mientras generábamos la contraseña. Volvé a intentarlo.");
+    }
+    return response;
   }
 
   @Override
@@ -155,7 +223,27 @@ public class PatientServiceImpl implements IPatientService {
                 () ->
                     new IllegalArgumentException(
                         "Paciente no encontrado con id: " + patient.getId()));
+    int observedVersion = existing.getTokenVersion();
+    try {
+      if (lockPatient(patient.getId()) != observedVersion) {
+        throw new ResourceInUseException(
+            "La cuenta cambió durante la operación. Volvé a intentarlo.");
+      }
+    } catch (ResourceNotFoundException ex) {
+      throw new IllegalArgumentException("Paciente no encontrado con id: " + patient.getId());
+    }
+    existing = reloadLocked(existing);
+    applyUpdate(existing, patient);
+  }
 
+  private Patient reloadLocked(Patient patient) {
+    Long id = patient.getId();
+    entityManager.detach(patient);
+    return Objects.requireNonNull(
+        entityManager.find(Patient.class, id, LockModeType.PESSIMISTIC_WRITE));
+  }
+
+  private void applyUpdate(Patient existing, Patient patient) {
     boolean emailChanged =
         patient.getEmail() != null && !patient.getEmail().trim().equals(existing.getEmail());
     boolean passwordProvided = !isBlank(patient.getPassword());

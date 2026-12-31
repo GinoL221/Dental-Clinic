@@ -120,6 +120,20 @@ class DemoModeSeedAndProtectionTest {
   }
 
   @Test
+  @WithMockAppUser(username = "admin@dentalclinic.com", role = Role.ADMIN)
+  void adminCannotResetProtectedDemoPatient() throws Exception {
+    Patient juan = patientRepository.findByEmail("juan.perez@email.com").orElseThrow();
+    String hash = juan.getPassword();
+    int version = juan.getTokenVersion();
+    mockMvc
+        .perform(post("/patients/{id}/temporary-password", juan.getId()))
+        .andExpect(status().isForbidden());
+    Patient stored = patientRepository.findById(juan.getId()).orElseThrow();
+    assertEquals(hash, stored.getPassword());
+    assertEquals(version, stored.getTokenVersion());
+  }
+
+  @Test
   void demoModeAllowsPasswordChangeForNonDemoUsers() throws Exception {
     Patient nonDemo = new Patient();
     nonDemo.setFirstName("Visitor");
