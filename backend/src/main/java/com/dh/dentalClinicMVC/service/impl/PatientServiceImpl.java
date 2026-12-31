@@ -129,15 +129,7 @@ public class PatientServiceImpl implements IPatientService {
             .findById(id)
             .orElseThrow(
                 () -> new ResourceNotFoundException("Paciente no encontrado con id: " + id));
-    int observedVersion = patient.getTokenVersion();
-    int currentVersion = lockPatient(id);
-    if (currentVersion != observedVersion) {
-      throw new ResourceInUseException(
-          "La cuenta cambió durante la operación. Volvé a intentarlo.");
-    }
-    // Reload under a current locking read; refresh cascades to the eager address and can
-    // fail inside Hibernate when that address is already in the persistence context.
-    patient = reloadLocked(patient);
+    patient = lockUnchanged(patient);
 
     if (requestDTO.getEmail() != null
         && !requestDTO.getEmail().equalsIgnoreCase(patient.getEmail())
@@ -164,8 +156,7 @@ public class PatientServiceImpl implements IPatientService {
       Long id, PatientRequestDTO requestDTO, Long principalId, int principalTokenVersion)
       throws ResourceNotFoundException {
     int currentVersion = lockPatient(id);
-    if ((principalId != null && !principalId.equals(id))
-        || currentVersion != principalTokenVersion) {
+    if (!id.equals(principalId) || currentVersion != principalTokenVersion) {
       throw new StalePrincipalException();
     }
     return update(id, requestDTO);
@@ -190,15 +181,16 @@ public class PatientServiceImpl implements IPatientService {
       throw new AccessDeniedException("No se pueden modificar las credenciales de una cuenta demo");
     }
     int version = patient.getTokenVersion();
-    PatientTemporaryPasswordDTO response;
+    // Hashing is slow, so it happens before taking the row lock.
     UserPasswordPolicy.PasswordResolution password =
         passwordPolicy.resolveForCreate(null, patient.getFirstName(), patient.getLastName(), null);
     int currentVersion = lockPatient(id);
     patient = reloadLocked(patient);
+    // The email may have changed before the lock, so the demo protection is checked again.
     if (demoModePolicy.isProtectedDemoAccount(patient.getEmail())) {
       throw new AccessDeniedException("No se pueden modificar las credenciales de una cuenta demo");
     }
-    response =
+    PatientTemporaryPasswordDTO response =
         new PatientTemporaryPasswordDTO(
             patient.getId(),
             patient.getFirstName(),
@@ -238,19 +230,29 @@ public class PatientServiceImpl implements IPatientService {
                 () ->
                     new IllegalArgumentException(
                         "Paciente no encontrado con id: " + patient.getId()));
-    int observedVersion = existing.getTokenVersion();
     try {
-      if (lockPatient(patient.getId()) != observedVersion) {
-        throw new ResourceInUseException(
-            "La cuenta cambió durante la operación. Volvé a intentarlo.");
-      }
+      existing = lockUnchanged(existing);
     } catch (ResourceNotFoundException ex) {
       throw new IllegalArgumentException("Paciente no encontrado con id: " + patient.getId());
     }
-    existing = reloadLocked(existing);
     applyUpdate(existing, patient);
   }
 
+  /**
+   * Locks the account and returns it reloaded, unless its credentials changed since it was read.
+   */
+  private Patient lockUnchanged(Patient patient) throws ResourceNotFoundException {
+    if (lockPatient(patient.getId()) != patient.getTokenVersion()) {
+      throw new ResourceInUseException(
+          "La cuenta cambió durante la operación. Volvé a intentarlo.");
+    }
+    return reloadLocked(patient);
+  }
+
+  /**
+   * Reloads under a current locking read; refresh cascades to the eager address and can fail inside
+   * Hibernate when that address is already in the persistence context.
+   */
   private Patient reloadLocked(Patient patient) {
     Long id = patient.getId();
     entityManager.detach(patient);

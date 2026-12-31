@@ -104,6 +104,17 @@ describe("Failed patient password reset", () => {
     );
   });
 
+  it("shows the server message when a successful action reports a reset error", async () => {
+    const { reject } = await pendingReset();
+    const alert = await reject({
+      type: "success",
+      data: { success: false, error: "La cuenta cambió. Volvé a intentarlo." },
+    });
+    expect(alert).toHaveTextContent(
+      "Ana Ruiz: La cuenta cambió. Volvé a intentarlo.",
+    );
+  });
+
   it("says the result is unconfirmed when the action breaks", async () => {
     const { reject } = await pendingReset();
     const alert = await reject({ type: "error", error: new Error("boom") });
