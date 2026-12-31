@@ -46,6 +46,13 @@ public class Appointment {
   @Column(name = "duration_minutes", nullable = false)
   private int durationMinutes = 30;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "treatment_id", foreignKey = @ForeignKey(name = "fk_appointment_treatment"))
+  private Treatment treatment;
+
+  @Column(name = "treatment_name", length = 100)
+  private String treatmentName;
+
   @Column(name = "description", length = 500)
   private String description;
 
