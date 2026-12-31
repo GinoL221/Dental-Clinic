@@ -18,18 +18,23 @@ import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 @Transactional
 class PatientTemporaryPasswordTest {
   @Autowired private MockMvc mockMvc;
@@ -109,7 +114,7 @@ class PatientTemporaryPasswordTest {
   }
 
   @Test
-  void staleResetDoesNotExposePassword() throws Exception {
+  void staleResetDoesNotExposePassword(CapturedOutput output) throws Exception {
     Patient patient = new Patient();
     patient.setFirstName("Eva");
     patient.setLastName("Test");
@@ -128,5 +133,49 @@ class PatientTemporaryPasswordTest {
                         AppUserAuthentication.of("admin@example.test", Role.ADMIN))))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.temporaryPassword").doesNotExist());
+    assertTrue(
+        output
+            .getAll()
+            .contains("Temporary password rejected for patient id " + patient.getId() + ":"));
+    assertFalse(output.getAll().contains("eva.temp@example.test"));
+  }
+
+  @Test
+  void resetIsLoggedOnlyOnceCommittedAndWithoutPersonalData(CapturedOutput output)
+      throws Exception {
+    Patient patient = new Patient();
+    patient.setFirstName("Iris");
+    patient.setLastName("Test");
+    patient.setEmail("iris.temp@example.test");
+    patient.setPassword("old-hash");
+    patient.setRole(Role.PATIENT);
+    patient.setCardIdentity(76543212);
+    patient.setAdmissionDate(LocalDate.of(2025, 1, 1));
+    patients.saveAndFlush(patient);
+    String line = "Temporary password generated for patient id " + patient.getId();
+    try {
+      String body =
+          mockMvc
+              .perform(
+                  post("/patients/{id}/temporary-password", patient.getId())
+                      .with(
+                          SecurityMockMvcRequestPostProcessors.authentication(
+                              AppUserAuthentication.of("admin@example.test", Role.ADMIN))))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertFalse(output.getAll().contains(line));
+
+      TestTransaction.flagForCommit();
+      TestTransaction.end();
+
+      assertTrue(output.getAll().contains(line));
+      assertFalse(
+          output.getAll().contains(mapper.readTree(body).get("temporaryPassword").asString()));
+      assertFalse(output.getAll().contains("iris.temp@example.test"));
+    } finally {
+      if (!TestTransaction.isActive()) patients.deleteById(patient.getId());
+    }
   }
 }

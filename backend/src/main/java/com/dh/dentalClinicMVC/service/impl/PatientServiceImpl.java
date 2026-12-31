@@ -20,14 +20,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class PatientServiceImpl implements IPatientService {
+
+  private static final Logger log = LoggerFactory.getLogger(PatientServiceImpl.class);
 
   private final IPatientRepository patientRepository;
   private final IAppointmentRepository appointmentRepository;
@@ -202,9 +208,18 @@ public class PatientServiceImpl implements IPatientService {
     if (currentVersion != version
         || patientRepository.replaceWithTemporaryPassword(id, version, password.encodedPassword())
             != 1) {
+      log.warn("Temporary password rejected for patient id {}: the account changed", id);
       throw new ResourceInUseException(
           "La cuenta cambió mientras generábamos la contraseña. Volvé a intentarlo.");
     }
+    // A lost response leaves the outcome unknown to the administrator, so only a commit is logged.
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            log.info("Temporary password generated for patient id {}", id);
+          }
+        });
     return response;
   }
 

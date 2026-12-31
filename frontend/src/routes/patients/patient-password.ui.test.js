@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { tick } from "svelte";
 import { enhance } from "$app/forms";
 import { beforeNavigate } from "$app/navigation";
+import { UNCONFIRMED_RESET_MESSAGE } from "../receptionists/resetMessages.js";
 import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn() }));
@@ -63,7 +64,14 @@ async function pendingReset() {
     await tick();
     expect(screen.getByText(data.temporaryPassword)).toBeInTheDocument();
   }
-  return { navigate, deliver };
+  async function reject(/** @type {any} */ result) {
+    await finish({ result, update: vi.fn() });
+    await tick();
+    expect(dialog).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    return screen.getByRole("alert");
+  }
+  return { navigate, deliver, reject };
 }
 
 describe("Pending patient reset navigation", () => {
@@ -80,6 +88,27 @@ describe("Pending patient reset navigation", () => {
     expect(await navigate("popstate")).not.toHaveBeenCalled();
     // The router supersedes the exit: the patient list remains mounted.
     await deliver();
+  });
+});
+
+describe("Failed patient password reset", () => {
+  it("names the patient and shows the server message", async () => {
+    const { reject } = await pendingReset();
+    const alert = await reject({
+      type: "failure",
+      status: 409,
+      data: { error: "La cuenta cambió. Volvé a intentarlo." },
+    });
+    expect(alert).toHaveTextContent(
+      "Ana Ruiz: La cuenta cambió. Volvé a intentarlo.",
+    );
+  });
+
+  it("says the result is unconfirmed when the action breaks", async () => {
+    const { reject } = await pendingReset();
+    const alert = await reject({ type: "error", error: new Error("boom") });
+    expect(alert).toHaveTextContent(`Ana Ruiz: ${UNCONFIRMED_RESET_MESSAGE}`);
+    expect(alert).not.toHaveTextContent("boom");
   });
 });
 
