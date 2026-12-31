@@ -95,6 +95,31 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
   }
 
   @Test
+  void competingMovesOfLongAppointmentsWithDifferentStartsReserveOnlyOnce() throws Exception {
+    long dentist = dentist(1);
+    long first = patient(1);
+    long second = patient(2);
+
+    for (int round = 0; round < ROUNDS; round++) {
+      // Different starts, so the unique slot key cannot decide: only the stored durations collide.
+      long early = save(dentist, first, "08:00").getId();
+      long late = save(dentist, second, "14:00").getId();
+      jdbcTemplate.update("UPDATE appointments SET duration_minutes = 90");
+
+      assertOneWinner(
+          () -> update(early, dentist, first, "10:00"),
+          () -> update(late, dentist, second, "11:00"));
+
+      assertEquals(
+          1,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM appointments WHERE time IN ('10:00:00', '11:00:00')",
+              Integer.class));
+      jdbcTemplate.update("DELETE FROM appointments");
+    }
+  }
+
+  @Test
   void editWaitingOnACancellationDoesNotOverwriteIt() throws Exception {
     long dentist = dentist(1);
     long patient = patient(1);
