@@ -379,6 +379,142 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     }
   }
 
+  @Test
+  void bookingWaitsForDeactivationAndRejectsTheFreshState() throws Exception {
+    long dentist = dentist();
+    long patient = patient(1);
+    long treatment = directTreatment(dentist, 30, "Base");
+    MockHttpServletResponse result =
+        whileUncommitted(
+            () ->
+                jdbcTemplate.update("UPDATE treatments SET active = false WHERE id = ?", treatment),
+            () -> send(book(dentist, patient, treatment, 30, "10:00")));
+    assertEquals(409, result.getStatus());
+    assertEquals(
+        "La prestación está desactivada. Elegí otra prestación.",
+        objectMapper.readTree(result.getContentAsByteArray()).get("message").asString());
+    assertEquals(0, count("appointments"));
+  }
+
+  @Test
+  void bookingWaitsForDurationChangeAndRejectsTheFreshState() throws Exception {
+    long dentist = dentist();
+    long patient = patient(1);
+    long treatment = directTreatment(dentist, 30, "Base");
+    MockHttpServletResponse result =
+        whileUncommitted(
+            () -> {
+              jdbcTemplate.queryForObject(
+                  "SELECT id FROM treatments WHERE id = ? FOR UPDATE", Long.class, treatment);
+              jdbcTemplate.update(
+                  "UPDATE treatment_durations SET minutes = 60 WHERE treatment_id = ?", treatment);
+            },
+            () -> send(book(dentist, patient, treatment, 30, "10:00")));
+    assertEquals(400, result.getStatus());
+    assertEquals(
+        "La duración elegida no está disponible para esta prestación.",
+        objectMapper.readTree(result.getContentAsByteArray()).get("message").asString());
+    assertEquals(0, count("appointments"));
+  }
+
+  @Test
+  void bookingAgainstDeactivationHasOnlyCommittedOutcomes() throws Exception {
+    long dentist = dentist();
+    long patient = patient(1);
+    long treatment = directTreatment(dentist, 30, "Base");
+    for (int round = 0; round < 5; round++) {
+      List<MockHttpServletResponse> results =
+          together(
+              () -> send(book(dentist, patient, treatment, 30, "10:00")),
+              () -> send(editTreatment(treatment, "Base", 30, false)));
+      assertEquals(200, results.get(1).getStatus());
+      int status = results.get(0).getStatus();
+      assertTrue(status == 201 || status == 409, "booking status " + status);
+      if (status == 201) {
+        assertEquals(
+            "Base|30",
+            jdbcTemplate.queryForObject(
+                "SELECT CONCAT(treatment_name, '|', duration_minutes) FROM appointments",
+                String.class));
+      } else {
+        assertEquals(
+            "La prestación está desactivada. Elegí otra prestación.",
+            objectMapper
+                .readTree(results.get(0).getContentAsByteArray())
+                .get("message")
+                .asString());
+        assertEquals(0, count("appointments"));
+      }
+      jdbcTemplate.update("DELETE FROM appointments");
+      jdbcTemplate.update("UPDATE treatments SET active = true WHERE id = ?", treatment);
+    }
+  }
+
+  @Test
+  void bookingAgainstDurationChangeHasOnlyCommittedOutcomes() throws Exception {
+    long dentist = dentist();
+    long patient = patient(1);
+    long treatment = directTreatment(dentist, 30, "Base");
+    for (int round = 0; round < 5; round++) {
+      List<MockHttpServletResponse> results =
+          together(
+              () -> send(book(dentist, patient, treatment, 30, "10:00")),
+              () -> send(editTreatment(treatment, "Base", 60, true)));
+      assertEquals(200, results.get(1).getStatus());
+      int status = results.get(0).getStatus();
+      assertTrue(status == 201 || status == 400, "booking status " + status);
+      if (status == 201) {
+        assertEquals(
+            "Base|30",
+            jdbcTemplate.queryForObject(
+                "SELECT CONCAT(treatment_name, '|', duration_minutes) FROM appointments",
+                String.class));
+      } else {
+        assertEquals(
+            "La duración elegida no está disponible para esta prestación.",
+            objectMapper
+                .readTree(results.get(0).getContentAsByteArray())
+                .get("message")
+                .asString());
+        assertEquals(0, count("appointments"));
+      }
+      jdbcTemplate.update("DELETE FROM appointments");
+      jdbcTemplate.update(
+          "UPDATE treatment_durations SET minutes = 30 WHERE treatment_id = ?", treatment);
+    }
+  }
+
+  @Test
+  void simultaneousDifferentStartsAndDurationsHaveOneIntervalWinner() throws Exception {
+    long dentist = dentist();
+    long firstPatient = patient(1);
+    long secondPatient = patient(2);
+    long longTreatment = directTreatment(dentist, 90, "Long");
+    long shortTreatment = directTreatment(dentist, 45, "Short");
+    for (int round = 0; round < 5; round++) {
+      List<MockHttpServletResponse> results =
+          together(
+              () -> send(book(dentist, firstPatient, longTreatment, 90, "10:00")),
+              () -> send(book(dentist, secondPatient, shortTreatment, 45, "11:00")));
+      assertEquals(List.of(201, 409), sortedStatuses(results));
+      MockHttpServletResponse winner =
+          results.stream().filter(r -> r.getStatus() == 201).findFirst().orElseThrow();
+      MockHttpServletResponse loser =
+          results.stream().filter(r -> r.getStatus() == 409).findFirst().orElseThrow();
+      assertEquals(
+          "El odontólogo ya tiene un turno en esa fecha y hora",
+          objectMapper.readTree(loser.getContentAsByteArray()).get("message").asString());
+      var json = objectMapper.readTree(winner.getContentAsByteArray());
+      assertEquals(
+          json.get("treatmentName").asString() + "|" + json.get("durationMinutes").asInt(),
+          jdbcTemplate.queryForObject(
+              "SELECT CONCAT(treatment_name, '|', duration_minutes) FROM appointments",
+              String.class));
+      assertEquals(1, count("appointments"));
+      jdbcTemplate.update("DELETE FROM appointments");
+    }
+  }
+
   private long patient(int number) {
     Patient patient = new Patient();
     patient.setFirstName("Patient");
@@ -405,6 +541,26 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     jdbcTemplate.update(
         "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, ?)", dentist, id);
     return id;
+  }
+
+  private MockHttpServletRequestBuilder book(
+      long dentist, long patient, long treatment, int duration, String time) {
+    return post("/appointments")
+        .header(HttpHeaders.AUTHORIZATION, admin)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            "{\"dentistId\":%d,\"patientId\":%d,\"treatmentId\":%d,\"durationMinutes\":%d,\"date\":\"%s\",\"time\":\"%s\"}"
+                .formatted(dentist, patient, treatment, duration, nextWeekday(), time));
+  }
+
+  private MockHttpServletRequestBuilder editTreatment(
+      long treatment, String name, int duration, boolean active) {
+    return put("/treatments/{id}", treatment)
+        .header(HttpHeaders.AUTHORIZATION, admin)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            "{\"name\":\"%s\",\"durations\":[%d],\"directBooking\":true,\"active\":%s}"
+                .formatted(name, duration, active));
   }
 
   @Test

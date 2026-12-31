@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -38,6 +39,10 @@ public class AppointmentControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
+
+  private Long treatment;
 
   private String createDentistAsAdmin(int regNum, String email) throws Exception {
     Map<String, Object> dentist = new HashMap<>();
@@ -59,7 +64,14 @@ public class AppointmentControllerTest {
             .getResponse()
             .getContentAsString();
 
-    return objectMapper.readTree(response).get("id").asString();
+    String id = objectMapper.readTree(response).get("id").asString();
+    if (treatment == null) {
+      treatment =
+          BookingTreatmentFixture.create(jdbcTemplate, "Controller booking", Long.parseLong(id));
+    } else {
+      BookingTreatmentFixture.enable(jdbcTemplate, treatment, Long.parseLong(id));
+    }
+    return id;
   }
 
   private String createPatientAsAdmin(int cardId, String email) throws Exception {
@@ -103,6 +115,7 @@ public class AppointmentControllerTest {
                 .toString(),
             "10:00",
             description);
+    appointment.setTreatmentId(treatment);
 
     String response =
         mockMvc
@@ -537,6 +550,7 @@ public class AppointmentControllerTest {
                 .toString(),
             "09:00",
             "Attempt to book for another patient");
+    dto.setTreatmentId(treatment);
 
     mockMvc
         .perform(
@@ -799,6 +813,7 @@ public class AppointmentControllerTest {
             NextWeekday.fromToday().toString(),
             "10:00",
             "Forced own dentist appointment");
+    dto.setTreatmentId(treatment);
 
     mockMvc
         .perform(

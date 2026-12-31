@@ -41,13 +41,13 @@ Reglas de compatibilidad: el frontend consume `message` (para mensajes de domini
 
 | Solicitud | Resultado |
 | --- | --- |
-| `POST /api/appointments` o `PUT /api/appointments/{id}` con un inicio nuevo que no sea `:00` o `:30` | `400`. |
+| `POST /api/appointments` o `PUT /api/appointments/{id}` con un inicio nuevo fuera de la grilla de 15 minutos | `400`: `Los turnos empiezan cada 15 minutos, por ejemplo 10:00 o 10:15`. |
 | `PUT` que cambia odontólogo o paciente conservando un inicio histórico fuera de la grilla | `400`. |
 | `PUT` sobre un turno completado o cancelado, aunque no cambie nada | `409`. |
 | `PUT` que cambia fecha, hora, odontólogo o paciente de un turno en curso | `409`. |
 | `PUT` que solo cambia el motivo de un turno programado con fecha pasada o en fin de semana | `200`. |
 
-Ningún rechazo modifica el turno.
+Al crear es obligatorio `treatmentId`; si la prestación tiene una sola duración, `durationMinutes` puede omitirse. Un turno sin prestación solo permite editar el motivo hasta elegir una. Al mover se conservan nombre y duración registrados, salvo que se elija otra prestación o duración. El odontólogo reasignado debe estar habilitado. Ningún rechazo modifica el turno.
 
 ### Registro y motivos de turno en demo
 
@@ -116,7 +116,7 @@ Un `PUT` de paciente que leyó una versión anterior a la rotación responde `40
 
 ### Caso especial: turnos superpuestos
 
-`POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el inicio solicitado queda a menos de 30 minutos de otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. Un inicio fuera de `08:00`–`17:30` responde **400**.
+Implementado localmente, sin desplegar: `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el intervalo solicitado se superpone con otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. El turno completo debe caber entre las 08:00 y las 18:00.
 
 Las escrituras simultáneas se serializan con bloqueos de fila, porque la constraint única solo cubre inicios idénticos.
 
@@ -136,14 +136,17 @@ Implementado localmente, sin desplegar. `GET` y `POST /api/treatments`, `PUT /ap
 
 ### Caso especial: horarios libres
 
-`GET /api/appointments/availability?dentistId=&date=[&patientId=]` admite `ADMIN`, `DENTIST` y `PATIENT`. Responde **200** con un array JSON ordenado de inicios `HH:mm` (vacío si no hay, si la fecha es pasada o si cae en fin de semana). `PATIENT` queda acotado a su propia agenda e ignora cualquier `patientId`; `DENTIST` queda acotado a su propia matrícula (ignorando otro `dentistId`) y puede enviar `patientId` opcional; `ADMIN` requiere `dentistId` y admite `patientId` opcional.
+Implementado localmente, sin desplegar: `GET /api/appointments/availability?dentistId=&date=&treatmentId=[&durationMinutes=][&patientId=]` admite `ADMIN`, `DENTIST` y `PATIENT`. `ADMIN` y el odontólogo titular pueden enviar `appointmentId` en lugar de `treatmentId`, o ambos para elegir una prestación de reemplazo. El turno se excluye de los conflictos y, si no cambia la elección, se conserva su duración registrada, incluso si cambió el catálogo. En una reasignación, el nuevo odontólogo debe estar habilitado. El paciente no puede enviar `appointmentId`. `PATIENT` usa su propia identidad e ignora `patientId`; `DENTIST` consulta su propia agenda e ignora otro `dentistId`; `ADMIN` requiere `dentistId`. Responde **200** con inicios `HH:mm` cada 15 minutos en los que cabe todo el intervalo hasta las 18:00, sin solaparse con el profesional ni el paciente indicado. La lista es informativa: reservar vuelve a validar. Fechas pasadas y fines de semana devuelven `[]`.
 
 | Código | Cuándo |
 | ------ | ------ |
-| `400`  | Falta `date` (o falta `dentistId` para `ADMIN`/`PATIENT`), `dentistId`/`patientId` no es numérico o `date` no es una fecha `yyyy-MM-dd` válida. |
+| `400`  | Parámetros inválidos, falta fecha, falta odontólogo para `ADMIN`/`PATIENT`, falta tanto `treatmentId` como `appointmentId` (`Elegí una prestación o un turno para consultar horarios.`), o falta/no se admite la duración de la prestación. |
 | `401`  | Sin sesión válida, o la cuenta `PATIENT`/`DENTIST` ya no tiene registro asociado (`StalePrincipalException`). |
-| `403`  | Cambio de contraseña obligatorio pendiente (`mustChangePassword`) o rol sin permiso. |
-| `404`  | El odontólogo no existe. |
+| `403`  | Cambio de contraseña pendiente, rol sin permiso, paciente que envía `appointmentId`, o turno de otro odontólogo. |
+| `404`  | No existe el turno, el odontólogo o la prestación. La propiedad del turno se comprueba antes de consultar la prestación. |
+| `409` | Prestación desactivada, que necesita indicación para el rol o no habilitada para el odontólogo; elegir otra o consultar a un odontólogo. |
+
+`GET /api/treatments/bookable` responde `200` con, por ejemplo, `[{"id":1,"name":"Control","specialty":{"id":2,"name":"Clínica"},"durations":[30],"dentists":[{"id":3,"firstName":"Ana","lastName":"Paz"}]}]`. Solo incluye prestaciones activas con profesionales habilitados: `ADMIN` y `PATIENT` ven las de reserva directa; `DENTIST` ve también las que requieren indicación, solo con sus propios datos. No incluye correo ni matrícula. `RECEPTIONIST` recibe `403`, sin sesión `401`. El catálogo administrativo completo sigue siendo exclusivo de `ADMIN`.
 
 ### Caso especial: cancelación propia de turno
 

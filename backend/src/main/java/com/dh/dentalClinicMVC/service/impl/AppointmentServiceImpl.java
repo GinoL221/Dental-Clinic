@@ -10,6 +10,7 @@ import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
+import com.dh.dentalClinicMVC.entity.Treatment;
 import com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +75,11 @@ public class AppointmentServiceImpl implements IAppointmentService {
   @Override
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
-  public AppointmentDTO save(AppointmentDTO appointmentDTO) {
+  public AppointmentDTO save(AppointmentDTO appointmentDTO) throws ResourceNotFoundException {
+    if (appointmentDTO.getTreatmentId() == null) {
+      throw new IllegalArgumentException("Elegí una prestación para reservar el turno.");
+    }
+    Role role = currentBookingRole();
     demoModePolicy.requireAllowedAppointmentReason(appointmentDTO.getDescription(), null);
 
     Patient patient =
@@ -92,13 +98,24 @@ public class AppointmentServiceImpl implements IAppointmentService {
                     new IllegalArgumentException(
                         "Dentista no encontrado con ID: " + appointmentDTO.getDentistId()));
 
+    // Catalogue assignment writers take the dentist lock before the treatment lock too.
+    // Reset takes appointments and users first, then catalogue rows, preserving this order.
+    scheduleGuard.lockParticipants(dentist.getId(), patient.getId());
+    Treatment treatment = scheduleGuard.lockTreatment(appointmentDTO.getTreatmentId());
+    int duration =
+        scheduleGuard.validateTreatment(
+            treatment, dentist.getId(), role, appointmentDTO.getDurationMinutes());
+
     Appointment appointment = new Appointment();
+    appointment.setTreatment(treatment);
+    appointment.setTreatmentName(treatment.getName());
+    appointment.setDurationMinutes(duration);
     appointment.setPatient(patient);
     appointment.setDentist(dentist);
 
     AppointmentScheduleValidator.ValidatedSchedule schedule =
         scheduleValidator.validateSchedule(
-            appointmentDTO.getDate(), appointmentDTO.getTime(), null);
+            appointmentDTO.getDate(), appointmentDTO.getTime(), null, duration);
 
     appointment.setDate(schedule.date());
     appointment.setTime(schedule.time());
@@ -115,12 +132,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
     }
 
     if (appointment.getStatus() != AppointmentStatus.CANCELLED) {
-      scheduleGuard.reserve(
-          dentist.getId(),
-          patient.getId(),
-          schedule,
-          AppointmentScheduleValidator.DEFAULT_DURATION_MINUTES,
-          null);
+      scheduleGuard.reserveLocked(dentist.getId(), patient.getId(), schedule, duration, null);
     }
     if (appointment.getStatus() == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
       scheduleGuard.ensureSingleInProgress(dentist.getId(), null);
@@ -128,6 +140,24 @@ public class AppointmentServiceImpl implements IAppointmentService {
 
     Appointment savedAppointment = appointmentRepository.save(appointment);
     return AppointmentResponseMapper.toDTO(savedAppointment);
+  }
+
+  private static Role currentBookingRole() {
+    var authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null || !authentication.isAuthenticated()) {
+      throw new InvalidPrincipalRoleException();
+    }
+    var roles =
+        authentication.getAuthorities().stream().map(a -> a.getAuthority()).distinct().toList();
+    if (roles.size() != 1) {
+      throw new InvalidPrincipalRoleException();
+    }
+    return switch (roles.get(0)) {
+      case "ROLE_ADMIN" -> Role.ADMIN;
+      case "ROLE_DENTIST" -> Role.DENTIST;
+      case "ROLE_PATIENT" -> Role.PATIENT;
+      default -> throw new InvalidPrincipalRoleException();
+    };
   }
 
   @Override
@@ -156,6 +186,19 @@ public class AppointmentServiceImpl implements IAppointmentService {
     demoModePolicy.requireAllowedAppointmentReason(
         appointmentDTO.getDescription(), existing.getDescription());
 
+    Role role = currentBookingRole();
+    if (role == Role.DENTIST) {
+      var auth = SecurityContextHolder.getContext().getAuthentication();
+      Dentist actor =
+          dentistRepository.findByEmail(auth.getName()).orElseThrow(StalePrincipalException::new);
+      if (!Objects.equals(existing.getDentist().getId(), actor.getId())
+          || !Objects.equals(appointmentDTO.getDentistId(), actor.getId())) {
+        throw new AccessDeniedException("No tienes permisos para realizar esta acción");
+      }
+    } else if (role != Role.ADMIN) {
+      throw new InvalidPrincipalRoleException();
+    }
+
     Patient patient =
         patientRepository
             .findById(appointmentDTO.getPatientId())
@@ -172,52 +215,73 @@ public class AppointmentServiceImpl implements IAppointmentService {
                     new ResourceNotFoundException(
                         "Dentista no encontrado con ID: " + appointmentDTO.getDentistId()));
 
-    // Keeping the slot and participants adds no new reservation, so no schedule rule applies.
-    boolean keepsReservation =
-        AppointmentScheduleValidator.keepsSchedule(
-                appointmentDTO.getDate(), appointmentDTO.getTime(), existing)
-            && Objects.equals(existing.getDentist(), dentist)
+    Treatment storedTreatment = existing.getTreatment();
+    Long storedId = storedTreatment == null ? null : storedTreatment.getId();
+    Long requestedId = appointmentDTO.getTreatmentId();
+    Integer requestedDuration = appointmentDTO.getDurationMinutes();
+    if (requestedId == null
+        && requestedDuration != null
+        && requestedDuration != existing.getDurationMinutes()) {
+      throw new IllegalArgumentException("Elegí una prestación para cambiar la duración.");
+    }
+    boolean newChoice =
+        requestedId != null
+            && (!Objects.equals(requestedId, storedId)
+                || (requestedDuration != null
+                    && requestedDuration != existing.getDurationMinutes()));
+    boolean sameParticipants =
+        Objects.equals(existing.getDentist(), dentist)
             && Objects.equals(existing.getPatient(), patient);
+    boolean keepsReservation =
+        !newChoice
+            && sameParticipants
+            && AppointmentScheduleValidator.keepsSchedule(
+                appointmentDTO.getDate(), appointmentDTO.getTime(), existing);
     if (existing.getStatus() == AppointmentStatus.IN_PROGRESS && !keepsReservation) {
       throw new InvalidStatusTransitionException(
           "El turno está en curso: solo se puede modificar el motivo");
     }
+    if (storedTreatment == null && requestedId == null && !keepsReservation) {
+      throw new IllegalArgumentException("Elegí una prestación para modificar el turno.");
+    }
 
+    Treatment selected = storedTreatment;
+    int duration = existing.getDurationMinutes();
+    String treatmentName = existing.getTreatmentName();
+    if (!keepsReservation) {
+      scheduleGuard.lockParticipants(dentist.getId(), patient.getId());
+      if (newChoice) {
+        selected = scheduleGuard.lockTreatment(requestedId);
+        duration =
+            scheduleGuard.validateTreatment(selected, dentist.getId(), role, requestedDuration);
+        treatmentName = selected.getName();
+      } else if (!Objects.equals(existing.getDentist(), dentist) && storedTreatment != null) {
+        selected = scheduleGuard.lockTreatment(storedId);
+        scheduleGuard.requireEnabled(selected, dentist.getId());
+      }
+    }
     AppointmentScheduleValidator.ValidatedSchedule schedule =
         keepsReservation
             ? new AppointmentScheduleValidator.ValidatedSchedule(
                 existing.getDate(), existing.getTime())
             : scheduleValidator.validateSchedule(
-                appointmentDTO.getDate(), appointmentDTO.getTime(), existing);
-
-    AppointmentStatus status = existing.getStatus();
-    if (appointmentDTO.getStatus() != null) {
-      try {
-        status = AppointmentStatus.valueOf(appointmentDTO.getStatus());
-      } catch (IllegalArgumentException e) {
-        status = AppointmentStatus.SCHEDULED;
-      }
+                appointmentDTO.getDate(),
+                appointmentDTO.getTime(),
+                newChoice ? null : existing,
+                duration);
+    // Do not mutate the managed row until every lock and validation has succeeded.
+    if (!keepsReservation) {
+      scheduleGuard.reserveLocked(
+          dentist.getId(), patient.getId(), schedule, duration, existing.getId());
     }
-
-    // Reserve before mutating the managed row: a query would otherwise flush it ahead of the locks.
-    if (status != AppointmentStatus.CANCELLED && !keepsReservation) {
-      scheduleGuard.reserve(
-          dentist.getId(),
-          patient.getId(),
-          schedule,
-          existing.getDurationMinutes(),
-          existing.getId());
-    }
-    if (status == AppointmentStatus.IN_PROGRESS && dentist.getId() != null) {
-      scheduleGuard.ensureSingleInProgress(dentist.getId(), existing.getId());
-    }
-
+    existing.setTreatment(selected);
+    existing.setTreatmentName(treatmentName);
+    existing.setDurationMinutes(duration);
     existing.setPatient(patient);
     existing.setDentist(dentist);
     existing.setDate(schedule.date());
     existing.setTime(schedule.time());
     existing.setDescription(appointmentDTO.getDescription());
-    existing.setStatus(status);
 
     appointmentRepository.save(existing);
     return AppointmentResponseMapper.toDTO(existing);
