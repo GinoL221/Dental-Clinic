@@ -3,12 +3,16 @@ package com.dh.dentalClinicMVC.configuration;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Specialty;
 import com.dh.dentalClinicMVC.entity.Treatment;
+import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.ISpecialtyRepository;
 import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
+import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,14 +66,20 @@ public class DemoTreatmentCatalogue {
   private final ITreatmentRepository treatmentRepository;
   private final ISpecialtyRepository specialtyRepository;
   private final IDentistRepository dentistRepository;
+  private final IAppointmentRepository appointmentRepository;
+  private final EntityManager entityManager;
 
   public DemoTreatmentCatalogue(
       ITreatmentRepository treatmentRepository,
       ISpecialtyRepository specialtyRepository,
-      IDentistRepository dentistRepository) {
+      IDentistRepository dentistRepository,
+      IAppointmentRepository appointmentRepository,
+      EntityManager entityManager) {
     this.treatmentRepository = treatmentRepository;
     this.specialtyRepository = specialtyRepository;
     this.dentistRepository = dentistRepository;
+    this.appointmentRepository = appointmentRepository;
+    this.entityManager = entityManager;
   }
 
   /** Runs inside the seeding transaction. Specialties and dentists no longer there are skipped. */
@@ -82,15 +92,39 @@ public class DemoTreatmentCatalogue {
         DEMO_DENTISTS.stream()
             .map(email -> dentistRepository.findByEmail(email).orElse(null))
             .filter(Objects::nonNull)
+            .sorted(java.util.Comparator.comparing(Dentist::getId))
             .toList();
+    // Flush newly seeded people before the current reads. All user locks precede catalogue writes.
+    entityManager.flush();
+    dentists =
+        dentists.stream()
+            .filter(dentist -> appointmentRepository.lockUserById(dentist.getId()).isPresent())
+            .toList();
+    Map<Long, Set<Long>> specialties =
+        dentists.stream()
+            .collect(
+                Collectors.toMap(Dentist::getId, dentist -> currentSpecialties(dentist.getId())));
     for (Entry entry : ENTRIES) {
-      specialtyRepository
-          .findByName(entry.specialty())
-          .ifPresent(specialty -> save(entry, specialty, dentists));
+      var specialty = specialtyRepository.findByName(entry.specialty());
+      if (specialty.isPresent()) {
+        save(entry, specialty.get(), dentists, specialties);
+      }
     }
   }
 
-  private void save(Entry entry, Specialty specialty, List<Dentist> dentists) {
+  private Set<Long> currentSpecialties(Long dentistId) {
+    List<?> rows =
+        entityManager
+            .createNativeQuery(
+                "SELECT specialty_id FROM dentist_specialty WHERE dentist_id = :id FOR UPDATE",
+                Long.class)
+            .setParameter("id", dentistId)
+            .getResultList();
+    return rows.stream().map(value -> ((Number) value).longValue()).collect(Collectors.toSet());
+  }
+
+  private void save(
+      Entry entry, Specialty specialty, List<Dentist> dentists, Map<Long, Set<Long>> specialties) {
     Treatment treatment = new Treatment();
     treatment.setName(entry.name());
     treatment.setSpecialty(specialty);
@@ -98,7 +132,7 @@ public class DemoTreatmentCatalogue {
     treatment.setDirectBooking(entry.directBooking());
     Treatment saved = treatmentRepository.save(treatment);
     dentists.stream()
-        .filter(dentist -> dentist.getSpecialties().contains(specialty))
+        .filter(dentist -> specialties.get(dentist.getId()).contains(specialty.getId()))
         .forEach(dentist -> dentist.getTreatments().add(saved));
   }
 

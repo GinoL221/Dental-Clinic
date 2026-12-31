@@ -84,6 +84,50 @@ class MySqlAppointmentDurationMigrationTest {
       assertThrows(
           SQLException.class,
           () -> statement.executeUpdate("UPDATE appointments SET duration_minutes = NULL"));
+
+      flyway("9").migrate();
+      List<String> beforeV10 =
+          rows(
+              statement,
+              "SELECT id, patient_id, dentist_id, date, time, duration_minutes, description, status FROM appointments ORDER BY id");
+      flyway("10").migrate();
+      assertEquals(
+          beforeV10,
+          rows(
+              statement,
+              "SELECT id, patient_id, dentist_id, date, time, duration_minutes, description, status FROM appointments ORDER BY id"));
+      assertEquals(
+          5,
+          rows(
+                  statement,
+                  "SELECT id FROM appointments WHERE treatment_id IS NULL AND treatment_name IS NULL")
+              .size());
+      statement.executeUpdate(
+          "INSERT INTO appointments (patient_id, dentist_id, date, time, status) VALUES (2, 1, '2025-03-05', '10:00:00', 'SCHEDULED')");
+      assertEquals(
+          List.of("30|null|null"),
+          rows(
+              statement,
+              "SELECT duration_minutes, treatment_id, treatment_name FROM appointments WHERE date = '2025-03-05'"));
+      SQLException fk =
+          assertThrows(
+              SQLException.class,
+              () ->
+                  statement.executeUpdate(
+                      "UPDATE appointments SET treatment_id = 999999 WHERE date = '2025-03-05'"));
+      assertEquals(1452, fk.getErrorCode());
+      statement.executeUpdate("INSERT INTO specialties (id, name) VALUES (1, 'Migration')");
+      statement.executeUpdate(
+          "INSERT INTO treatments (id, name, specialty_id, direct_booking, active) VALUES (1, 'Control', 1, true, true)");
+      statement.executeUpdate(
+          "UPDATE appointments SET treatment_id = 1, treatment_name = 'Control', duration_minutes = 45 WHERE date = '2025-03-05'");
+      assertEquals(
+          List.of("1|Control|45"),
+          rows(
+              statement,
+              "SELECT treatment_id, treatment_name, duration_minutes FROM appointments WHERE date = '2025-03-05'"));
+      assertThrows(
+          SQLException.class, () -> statement.executeUpdate("DELETE FROM treatments WHERE id = 1"));
     }
   }
 

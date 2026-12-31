@@ -37,6 +37,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,6 +77,29 @@ class DemoResetServiceTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private ITreatmentService treatmentService;
+  @Autowired private PlatformTransactionManager transactionManager;
+
+  @Test
+  void resetAndRealReseedRollBackWithTheirOuterTransaction() {
+    jdbcTemplate.update("INSERT INTO specialties (name) VALUES ('Rollback sentinel')");
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+    transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    transaction.executeWithoutResult(
+        status -> {
+          demoResetService.resetDemoData();
+          assertEquals(
+              0,
+              jdbcTemplate.queryForObject(
+                  "SELECT COUNT(*) FROM specialties WHERE name = 'Rollback sentinel'",
+                  Integer.class));
+          assertEquals(35, appointmentRepository.count());
+          status.setRollbackOnly();
+        });
+    assertEquals(
+        1,
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM specialties WHERE name = 'Rollback sentinel'", Integer.class));
+  }
 
   @Test
   void resetRestoresCleanDemoDatasetEvictsDashboardCacheAndPreservesDemoAdminSession()

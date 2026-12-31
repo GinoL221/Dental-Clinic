@@ -3,6 +3,8 @@ package com.dh.dentalClinicMVC.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -13,15 +15,21 @@ import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.configuration.DemoResetProperties;
 import com.dh.dentalClinicMVC.configuration.DemoResetService;
 import com.dh.dentalClinicMVC.configuration.DemoSeedService;
+import com.dh.dentalClinicMVC.configuration.DemoTreatmentCatalogue;
 import com.dh.dentalClinicMVC.entity.Dentist;
+import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.Specialty;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
+import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.repository.ISpecialtyRepository;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -36,6 +44,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionAttribute;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Competing catalogue writes against disposable MySQL 8.4. */
@@ -47,6 +57,9 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   @Autowired private ISpecialtyRepository specialtyRepository;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private EntityManager entityManager;
+  @Autowired private IPatientRepository patientRepository;
+  @Autowired private DemoTreatmentCatalogue demoCatalogue;
+  @Autowired private DemoSeedService demoSeedService;
 
   private String admin;
   private long specialty;
@@ -57,6 +70,341 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     Specialty entity = new Specialty();
     entity.setName("Ortodoncia");
     specialty = specialtyRepository.save(entity).getId();
+  }
+
+  @Test
+  void demoSeedWaitsForSpecialtyRemovalAndDoesNotLinkIt() throws Exception {
+    Dentist demo = new Dentist();
+    demo.setFirstName("Maria");
+    demo.setLastName("Demo");
+    demo.setEmail("maria.gonzalez@dentalclinic.com");
+    demo.setRole(Role.DENTIST);
+    demo.setRegistrationNumber(9876);
+    long id = dentistRepository.save(demo).getId();
+    jdbcTemplate.update(
+        "INSERT INTO dentist_specialty (dentist_id, specialty_id) VALUES (?, ?)", id, specialty);
+    whileUncommitted(
+        () -> {
+          lockUser(id);
+          jdbcTemplate.update(
+              "DELETE FROM dentist_specialty WHERE dentist_id = ? AND specialty_id = ?",
+              id,
+              specialty);
+        },
+        () -> {
+          new TransactionTemplate(transactionManager)
+              .executeWithoutResult(tx -> demoCatalogue.seedIfEmpty());
+          return true;
+        });
+    assertEquals(4, count("treatments"));
+    assertEquals(0, count("dentist_treatment"));
+  }
+
+  @Test
+  void demoResetWaitsForSeedWithoutLockInversion() throws Exception {
+    Dentist demo = new Dentist();
+    demo.setFirstName("Maria");
+    demo.setLastName("Demo");
+    demo.setEmail("maria.gonzalez@dentalclinic.com");
+    demo.setRole(Role.DENTIST);
+    demo.setRegistrationNumber(9876);
+    long id = dentistRepository.save(demo).getId();
+    jdbcTemplate.update(
+        "INSERT INTO dentist_specialty (dentist_id, specialty_id) VALUES (?, ?)", id, specialty);
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch usersQuery = new CountDownLatch(1);
+    DemoResetService reset =
+        new DemoResetService(
+            signallingUsersSweep(usersQuery),
+            mock(DemoSeedService.class),
+            policy,
+            properties,
+            transactionManager);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> pending =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  tx -> {
+                    lockUser(id);
+                    Future<?> future =
+                        executor.submit(
+                            () ->
+                                resetTransaction()
+                                    .executeWithoutResult(inner -> reset.resetDemoData()));
+                    awaitSignal(usersQuery);
+                    assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
+                    demoCatalogue.seedIfEmpty();
+                    return future;
+                  });
+      pending.get(30, TimeUnit.SECONDS);
+    }
+    assertEquals(0, count("dentist_treatment"));
+    assertEquals(0, count("treatments"));
+  }
+
+  @Test
+  void resetWaitingForBookingParticipantsDoesNotBlockItsInsert() throws Exception {
+    long dentist = dentist();
+    long patient = patient(1);
+    long treatment = directTreatment(dentist, 30, "Base");
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch usersQuery = new CountDownLatch(1);
+    EntityManager observedEntityManager = signallingUsersSweep(usersQuery);
+    DemoResetService reset =
+        new DemoResetService(
+            observedEntityManager,
+            mock(DemoSeedService.class),
+            policy,
+            properties,
+            transactionManager);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> pending =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  tx -> {
+                    lockUser(Math.min(dentist, patient));
+                    lockUser(Math.max(dentist, patient));
+                    Future<?> future =
+                        executor.submit(
+                            () ->
+                                resetTransaction()
+                                    .executeWithoutResult(inner -> reset.resetDemoData()));
+                    awaitSignal(usersQuery);
+                    assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
+                    jdbcTemplate.queryForObject(
+                        "SELECT id FROM treatments WHERE id = ? FOR UPDATE", Long.class, treatment);
+                    jdbcTemplate.update(
+                        "INSERT INTO appointments (dentist_id, patient_id, treatment_id,"
+                            + " treatment_name, duration_minutes, date, time, status)"
+                            + " VALUES (?, ?, ?, 'Base', 30, ?, '10:00:00', 'SCHEDULED')",
+                        dentist,
+                        patient,
+                        treatment,
+                        nextWeekday());
+                    return future;
+                  });
+      pending.get(30, TimeUnit.SECONDS);
+    }
+    for (String table :
+        List.of(
+            "appointments",
+            "dentist_treatment",
+            "treatment_durations",
+            "treatments",
+            "dentist_specialty",
+            "patients",
+            "dentists",
+            "users",
+            "addresses",
+            "specialties")) {
+      assertEquals(0, count(table), table);
+    }
+  }
+
+  @Test
+  void resetReseedsRealDemoAfterSnapshot() {
+    demoSeedService.seedIfEmpty();
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    DemoResetService reset =
+        new DemoResetService(
+            entityManager, demoSeedService, policy, properties, transactionManager);
+    resetTransaction().executeWithoutResult(tx -> reset.resetDemoData());
+    assertEquals(15, count("users"));
+    assertEquals(35, count("appointments"));
+    assertTrue(count("treatments") > 0);
+  }
+
+  @Test
+  void resetReseedsWhatAnotherTransactionDeletedWhileItWaited() throws Exception {
+    demoSeedService.seedIfEmpty();
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch usersQuery = new CountDownLatch(1);
+    DemoResetService reset =
+        new DemoResetService(
+            signallingUsersSweep(usersQuery),
+            demoSeedService,
+            policy,
+            properties,
+            transactionManager);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> pending =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  tx -> {
+                    jdbcTemplate.queryForList("SELECT id FROM users ORDER BY id FOR UPDATE");
+                    Future<?> future =
+                        executor.submit(
+                            () ->
+                                resetTransaction()
+                                    .executeWithoutResult(inner -> reset.resetDemoData()));
+                    awaitSignal(usersQuery);
+                    for (String table :
+                        List.of("dentist_treatment", "treatment_durations", "treatments")) {
+                      jdbcTemplate.update("DELETE FROM " + table);
+                    }
+                    return future;
+                  });
+      pending.get(30, TimeUnit.SECONDS);
+    }
+    assertEquals(15, count("users"));
+    assertTrue(count("treatments") > 0, "the catalogue was seeded again");
+  }
+
+  @Test
+  void resetWaitsForNewSpecialtyAndTreatment() throws Exception {
+    resetWaitsForNewParent(
+        "specialties",
+        () -> {
+          jdbcTemplate.update(
+              "INSERT INTO specialties (id, name) VALUES (900000, 'Race specialty')");
+          jdbcTemplate.update(
+              "INSERT INTO treatments (name, specialty_id, direct_booking, active)"
+                  + " VALUES ('Race treatment', 900000, true, true)");
+        },
+        "SELECT COUNT(*) FROM treatments t JOIN specialties s ON t.specialty_id = s.id"
+            + " WHERE s.id = 900000");
+  }
+
+  @Test
+  void resetWaitsForNewUserAndPatient() throws Exception {
+    resetWaitsForNewParent(
+        "users",
+        () -> {
+          jdbcTemplate.update(
+              "INSERT INTO users (id, user_type, email, role)"
+                  + " VALUES (900000, 'Patient', 'race@catalogue.test', 'PATIENT')");
+          jdbcTemplate.update(
+              "INSERT INTO patients (id, card_identity, admission_date)"
+                  + " VALUES (900000, 900000, CURRENT_DATE)");
+        },
+        "SELECT COUNT(*) FROM patients p JOIN users u ON p.id = u.id WHERE u.id = 900000");
+  }
+
+  /** Entity manager that signals when the reset reaches its users sweep. */
+  private EntityManager signallingUsersSweep(CountDownLatch reached) {
+    EntityManager observed = mock(EntityManager.class, delegatesTo(entityManager));
+    doAnswer(
+            invocation -> {
+              Query query = entityManager.createNativeQuery(invocation.getArgument(0));
+              Query wrapper = mock(Query.class, delegatesTo(query));
+              doAnswer(
+                      ignored -> {
+                        reached.countDown();
+                        return query.getResultList();
+                      })
+                  .when(wrapper)
+                  .getResultList();
+              return wrapper;
+            })
+        .when(observed)
+        .createNativeQuery("SELECT id FROM users ORDER BY id FOR UPDATE");
+    return observed;
+  }
+
+  private static void awaitSignal(CountDownLatch signal) {
+    try {
+      assertTrue(signal.await(10, TimeUnit.SECONDS), "reset reached users");
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private void resetWaitsForNewParent(String table, Runnable write, String check) throws Exception {
+    DemoModePolicy policy = mock(DemoModePolicy.class);
+    when(policy.isEnabled()).thenReturn(true);
+    DemoResetProperties properties = mock(DemoResetProperties.class);
+    when(properties.enabled()).thenReturn(true);
+    CountDownLatch reached = new CountDownLatch(1);
+    CountDownLatch resume = new CountDownLatch(1);
+    EntityManager observed = mock(EntityManager.class, delegatesTo(entityManager));
+    doAnswer(
+            invocation -> {
+              Query query = entityManager.createNativeQuery(invocation.getArgument(0));
+              Query wrapper = mock(Query.class, delegatesTo(query));
+              doAnswer(
+                      ignored -> {
+                        reached.countDown();
+                        if (!resume.await(15, TimeUnit.SECONDS)) {
+                          throw new IllegalStateException("Reset pause timed out");
+                        }
+                        return query.executeUpdate();
+                      })
+                  .when(wrapper)
+                  .executeUpdate();
+              return wrapper;
+            })
+        .when(observed)
+        .createNativeQuery("DELETE FROM " + table);
+    DemoResetService reset =
+        new DemoResetService(
+            observed, mock(DemoSeedService.class), policy, properties, transactionManager);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<?> resetting =
+          executor.submit(
+              () -> resetTransaction().executeWithoutResult(tx -> reset.resetDemoData()));
+      try {
+        assertTrue(reached.await(10, TimeUnit.SECONDS), "reset reached parent delete");
+        CountDownLatch started = new CountDownLatch(1);
+        Future<?> writer =
+            executor.submit(
+                () ->
+                    new TransactionTemplate(transactionManager)
+                        .executeWithoutResult(
+                            tx -> {
+                              started.countDown();
+                              write.run();
+                            }));
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+        assertThrows(TimeoutException.class, () -> writer.get(2, TimeUnit.SECONDS));
+        resume.countDown();
+        resetting.get(30, TimeUnit.SECONDS);
+        writer.get(30, TimeUnit.SECONDS);
+        assertEquals(1, jdbcTemplate.queryForObject(check, Integer.class));
+      } finally {
+        resume.countDown();
+      }
+    }
+  }
+
+  private long patient(int number) {
+    Patient patient = new Patient();
+    patient.setFirstName("Patient");
+    patient.setLastName("Race");
+    patient.setEmail("patient" + number + "@catalogue.test");
+    patient.setRole(Role.PATIENT);
+    patient.setCardIdentity(number);
+    patient.setAdmissionDate(LocalDate.now());
+    return patientRepository.save(patient).getId();
+  }
+
+  private long directTreatment(long dentist, int minutes, String name) {
+    jdbcTemplate.update(
+        "INSERT INTO treatments (name, specialty_id, direct_booking, active) VALUES (?, ?, true, true)",
+        name,
+        specialty);
+    Long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM treatments", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, ?)", id, minutes);
+    jdbcTemplate.update(
+        "INSERT IGNORE INTO dentist_specialty (dentist_id, specialty_id) VALUES (?, ?)",
+        dentist,
+        specialty);
+    jdbcTemplate.update(
+        "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, ?)", dentist, id);
+    return id;
   }
 
   @Test
@@ -244,7 +592,8 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     DemoResetProperties properties = mock(DemoResetProperties.class);
     when(properties.enabled()).thenReturn(true);
     DemoResetService reset =
-        new DemoResetService(entityManager, mock(DemoSeedService.class), policy, properties);
+        new DemoResetService(
+            entityManager, mock(DemoSeedService.class), policy, properties, transactionManager);
 
     try (var executor = Executors.newSingleThreadExecutor()) {
       Future<?> pending =
@@ -255,7 +604,7 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
                     Future<?> future =
                         executor.submit(
                             () ->
-                                new TransactionTemplate(transactionManager)
+                                resetTransaction()
                                     .executeWithoutResult(inner -> reset.resetDemoData()));
                     assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
                     // An edit takes the treatment after its specialty.
@@ -389,6 +738,21 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
                     return future;
                   });
       return pending.get(30, TimeUnit.SECONDS);
+    }
+  }
+
+  private TransactionTemplate resetTransaction() {
+    try {
+      TransactionAttribute attribute =
+          new AnnotationTransactionAttributeSource()
+              .getTransactionAttribute(
+                  DemoResetService.class.getMethod("resetDemoData"), DemoResetService.class);
+      if (attribute == null) {
+        throw new IllegalStateException("Reset transaction metadata is missing");
+      }
+      return new TransactionTemplate(transactionManager, attribute);
+    } catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
     }
   }
 
