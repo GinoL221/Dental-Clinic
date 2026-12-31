@@ -361,6 +361,70 @@ function createInitialAppointments() {
   ];
 }
 
+/**
+ * One 45-minute appointment and one from before treatments, today, tomorrow and
+ * in the past, so that every list of every role shows both.
+ */
+function createMixedDurationAppointments() {
+  const today = getClinicNow().isoDate;
+  const days = [
+    [today, "IN_PROGRESS", "SCHEDULED"],
+    [shiftWeekdays(today, 1), "SCHEDULED", "SCHEDULED"],
+    [shiftWeekdays(today, -3), "COMPLETED", "COMPLETED"],
+  ];
+  return days.flatMap(([date, longStatus, oldStatus], index) => [
+    {
+      id: 61 + index * 2,
+      patientId: 4,
+      dentistId: 2,
+      date,
+      time: "10:00",
+      description: "Control semestral",
+      status: longStatus,
+      treatmentId: 202,
+      treatmentName: "Limpieza",
+      durationMinutes: 45,
+    },
+    {
+      id: 62 + index * 2,
+      patientId: 4,
+      dentistId: 2,
+      date,
+      time: "11:00",
+      description: "Consulta de rutina",
+      status: oldStatus,
+      treatmentId: null,
+      treatmentName: null,
+      durationMinutes: 30,
+    },
+  ]);
+}
+
+/** The dashboard is only served for the mixed-duration data. */
+let mixedDurations = false;
+
+function dashboardSnapshot() {
+  /** @type {Array<Record<string, any>>} */
+  const active = appointmentsState
+    .filter((a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS")
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+    .map((a) => ({
+      ...a,
+      patientName: "Lucía Demo",
+      dentistName: "María González",
+    }));
+  return {
+    totalAppointments: appointmentsState.length,
+    totalDentists: 2,
+    totalPatients: 4,
+    todayAppointments: 2,
+    upcomingAppointments: active,
+    inProgressByDentist: active
+      .filter((a) => a.status === "IN_PROGRESS")
+      .map((a) => ({ ...a, appointmentId: a.id })),
+  };
+}
+
 // The temp-password user's state is deliberately left out: only
 // /api/__test/reset-temp restores it, so that specs running in parallel workers
 // cannot undo a password change in progress.
@@ -378,6 +442,7 @@ function resetTestState() {
   nextAppointmentId = 100;
   emptyCatalogue = false;
   rejectNextSave = false;
+  mixedDurations = false;
   lastDentistUpdate = null;
   lastAppointmentUpdate = null;
 }
@@ -789,10 +854,15 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    // `?empty=1` leaves nothing to book; `?reject=1` fails the next save.
+    // `?empty=1` leaves nothing to book; `?reject=1` fails the next save;
+    // `?mixed=1` replaces the appointments with mixed durations.
     if (req.method === "POST" && url.pathname === "/api/__test/booking") {
       emptyCatalogue = url.searchParams.has("empty");
       rejectNextSave = url.searchParams.has("reject");
+      if (url.searchParams.has("mixed")) {
+        mixedDurations = true;
+        appointmentsState = createMixedDurationAppointments();
+      }
       res.writeHead(200);
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -1331,6 +1401,17 @@ const server = http.createServer((req, res) => {
         res.writeHead(400);
         res.end(JSON.stringify({ message: "Bad Request" }));
       }
+      return;
+    }
+
+    if (
+      mixedDurations &&
+      user?.role === "ADMIN" &&
+      req.method === "GET" &&
+      url.pathname === "/api/dashboard/snapshot"
+    ) {
+      res.writeHead(200);
+      res.end(JSON.stringify(dashboardSnapshot()));
       return;
     }
 

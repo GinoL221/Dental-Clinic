@@ -29,6 +29,7 @@
     slotAnnouncement,
   } from "#lib/utils/booking.js";
   import { createKeepingEnhance } from "#lib/utils/keepingEnhance.js";
+  import { unseenBooking } from "#lib/utils/pendingBooking.js";
   import { createSlotLoader, noSlots } from "#lib/utils/slotLoader.js";
   import { formatDurations } from "#lib/utils/treatments.js";
 
@@ -57,6 +58,19 @@
   // leaving this page (e.g. to check "Mis turnos") unlocks a new request.
   let bookingUncertain = Boolean(data.isPatient && form?.uncertain);
   $: if (data.isPatient && form?.uncertain) bookingUncertain = true;
+
+  // A booking sent from a form that was left behind. While it is unanswered, or
+  // unless it was clearly rejected, another one could book twice.
+  let sentFromThisForm = false;
+  $: unseen =
+    data.isPatient && $unseenBooking?.userId === data.user?.id
+      ? $unseenBooking
+      : null;
+  $: waitingForEarlier = Boolean(unseen?.waiting) && !sentFromThisForm;
+  $: if (unseen && !unseen.waiting) {
+    bookingUncertain = true;
+    unseenBooking.set(null);
+  }
 
   const clinicNow = data.clinicNowIso
     ? new Date(data.clinicNowIso)
@@ -181,6 +195,7 @@
     selectedTreatmentId = id;
     selectedDuration = "";
     clientTreatmentError = "";
+    clientDurationError = "";
     const next = treatments.find((t) => String(t.id) === id);
     if (
       !isDentistRole &&
@@ -199,6 +214,7 @@
   let clientDentistError = "";
   let clientDayError = "";
   let clientTimeError = "";
+  let clientDurationError = "";
 
   let slotState = noSlots();
   let droppedTime = "";
@@ -227,6 +243,7 @@
   afterNavigate(({ type }) => {
     if (type === "enter") return;
     keeping.leave();
+    sentFromThisForm = false;
     if (!data.isPatient) return;
 
     slotLoader.sync("");
@@ -244,7 +261,21 @@
     clientDentistError = "";
     clientDayError = "";
     clientTimeError = "";
+    clientDurationError = "";
   });
+
+  /** @param {string} minutes */
+  function chooseDuration(minutes) {
+    selectedDuration = minutes;
+    clientDurationError = "";
+  }
+
+  /** @param {string} start */
+  function pickTime(start) {
+    selectedTime = start;
+    droppedTime = "";
+    clientTimeError = "";
+  }
 
   /**
    * @param {string} nextDate
@@ -292,7 +323,8 @@
   }
 
   function validatePatientForm() {
-    clientTreatmentError = duration ? "" : "Elegí qué necesitás.";
+    clientTreatmentError = treatment ? "" : "Elegí qué necesitás.";
+    clientDurationError = treatment && !duration ? "Elegí la duración." : "";
     clientDentistError = selectedDentistId
       ? ""
       : "Elegí con quién querés atenderte.";
@@ -305,6 +337,9 @@
     if (clientTreatmentError) {
       return focusChoice('input[name="treatmentId"]');
     }
+    if (clientDurationError) {
+      return focusChoice('input[name="durationChoice"]');
+    }
     if (clientDentistError) return focusChoice('input[name="dentistId"]');
     if (clientDayError) return focusChoice('input[name="dayChoice"]');
     if (clientTimeError) return focusChoice('input[name="timeChoice"]');
@@ -316,10 +351,15 @@
       isSubmitting = true;
       lost = false;
       stale = true;
+      if (data.isPatient) {
+        sentFromThisForm = true;
+        unseenBooking.set({ userId: data.user?.id, waiting: true });
+      }
     },
     onAnswer: async (result) => {
       const payload = result.data;
       stale = false;
+      if (data.isPatient) unseenBooking.set(null);
       if (data.isPatient && payload?.uncertain) bookingUncertain = true;
       if (payload?.conflict) {
         if (data.isPatient) selectedTime = "";
@@ -342,16 +382,30 @@
       lost = wasLost;
       stale = wasLost;
       if (!wasLost) return;
+      if (data.isPatient) unseenBooking.set(null);
       // The booking may exist: reloading or resending could mislead.
       if (data.isPatient) bookingUncertain = true;
       await tick();
       (data.isPatient ? formAlertEl : errorBanner)?.focus();
     },
+    onIgnored: (result) => {
+      if (!data.isPatient) return;
+      const rejected =
+        result.data?.success === false && !result.data?.uncertain;
+      unseenBooking.set(
+        rejected ? null : { userId: data.user?.id, waiting: false },
+      );
+    },
   });
 
   /** @type {import('$app/forms').SubmitFunction} */
   function handlePatientSubmit(input) {
-    if (bookingUncertain || isSubmitting || !validatePatientForm()) {
+    if (
+      bookingUncertain ||
+      isSubmitting ||
+      waitingForEarlier ||
+      !validatePatientForm()
+    ) {
       input.cancel();
       return;
     }
@@ -560,7 +614,8 @@
                   <DurationChoice
                     options={treatment.durations}
                     value={duration}
-                    onchoose={(minutes) => (selectedDuration = minutes)}
+                    onchoose={chooseDuration}
+                    error={clientDurationError}
                   />
                 {/if}
                 <p class="patient-help" id="treatment-note">
@@ -723,10 +778,7 @@
                             name="timeChoice"
                             value={slot}
                             checked={selectedTime === slot}
-                            on:change={() => {
-                              selectedTime = slot;
-                              clientTimeError = "";
-                            }}
+                            on:change={() => pickTime(slot)}
                           />
                           {formatTimeRange(slot, duration)}
                         </label>
@@ -743,10 +795,7 @@
                             name="timeChoice"
                             value={slot}
                             checked={selectedTime === slot}
-                            on:change={() => {
-                              selectedTime = slot;
-                              clientTimeError = "";
-                            }}
+                            on:change={() => pickTime(slot)}
                           />
                           {formatTimeRange(slot, duration)}
                         </label>
@@ -817,6 +866,11 @@
                       Revisar Mis turnos
                     </a>
                   </div>
+                {:else if waitingForEarlier}
+                  <div class="alert alert-info mb-0" role="status">
+                    Todavía estamos esperando la respuesta del turno que
+                    enviaste.
+                  </div>
                 {:else if feedback?.conflict}
                   <div class="alert alert-warning mb-0" role="alert">
                     <strong>{feedback.error}</strong>
@@ -868,9 +922,11 @@
               <button
                 type="submit"
                 class="btn btn-primary poster-btn-lg"
-                disabled={isSubmitting || bookingUncertain}
+                disabled={isSubmitting || bookingUncertain || waitingForEarlier}
               >
-                {isSubmitting ? "Confirmando…" : "Confirmar turno"}
+                {isSubmitting && sentFromThisForm
+                  ? "Confirmando…"
+                  : "Confirmar turno"}
               </button>
             </aside>
           </form>

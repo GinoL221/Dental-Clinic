@@ -176,6 +176,10 @@ class DemoResetServiceTest {
     assertEquals(15, userRepository.count());
     assertEquals(10, addressRepository.count());
     assertEquals(35, appointmentRepository.count());
+    // All but the two old demo appointments name their treatment again.
+    assertEquals(
+        33,
+        appointmentRepository.findAll().stream().filter(a -> a.getTreatmentName() != null).count());
     // The visitor's treatment is gone and the demo catalogue is back.
     assertEquals(DemoCatalogueExpectation.ROWS, DemoCatalogueExpectation.rows(treatmentService));
     assertNull(cache.get(DEFAULT_CACHE_KEY), "dashboardSnapshot cache must be evicted after reset");

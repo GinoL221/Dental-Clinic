@@ -70,7 +70,11 @@ export async function load({ params, locals, url }) {
 
     let { treatmentsError } = catalogue;
     let storedDentistIds = null;
-    if (user.role === "ADMIN" && appointment?.treatmentId) {
+    if (
+      user.role === "ADMIN" &&
+      appointment?.status === "SCHEDULED" &&
+      appointment.treatmentId
+    ) {
       storedDentistIds = await enabledDentistIds(
         appointment.treatmentId,
         token,
@@ -217,7 +221,8 @@ export const actions = {
           }
         } catch (statusError) {
           const statusErr = /** @type {any} */ (statusError);
-          const errorMessage = isUncertainBackendError(statusErr)
+          const uncertain = isUncertainBackendError(statusErr);
+          const errorMessage = uncertain
             ? "Los datos del turno se actualizaron, pero no pudimos confirmar si el cambio de estado se aplicó. Revisá la lista de turnos antes de volver a intentarlo."
             : `Los datos del turno se actualizaron, pero no se pudo cambiar el estado: ${
                 usefulErrorMessage(statusErr.message, statusErr)
@@ -227,7 +232,8 @@ export const actions = {
           return {
             success: false,
             error: errorMessage,
-            reload: true,
+            // Reloading during an outage would replace the warning.
+            ...(uncertain ? {} : { reload: true }),
             oldData,
           };
         }

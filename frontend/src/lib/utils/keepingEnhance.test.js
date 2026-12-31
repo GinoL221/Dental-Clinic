@@ -110,4 +110,18 @@ describe("createKeepingEnhance", () => {
     await after({ result, update: vi.fn() });
     expect(onAnswer).toHaveBeenCalledTimes(1);
   });
+
+  it("hands over an ignored answer so that its outcome is not forgotten", async () => {
+    const onIgnored = vi.fn();
+    const handler = /** @type {any} */ (
+      createKeepingEnhance({ onStart: vi.fn(), onDone: vi.fn(), onIgnored })
+    );
+    const result = { type: "success", data: { success: true } };
+    const update = vi.fn();
+    const after = handler({ cancel: vi.fn(), submitter: null });
+    handler.leave();
+    await after({ result, update });
+    expect(update).not.toHaveBeenCalled();
+    expect(onIgnored).toHaveBeenCalledWith(result);
+  });
 });

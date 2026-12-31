@@ -145,6 +145,8 @@ class DemoTreatmentCatalogueTest {
   }
 
   private void deleteCatalogue() {
+    // Seeded appointments point at their treatment.
+    jdbcTemplate.update("UPDATE appointments SET treatment_id = NULL");
     for (String table : List.of("dentist_treatment", "treatment_durations", "treatments")) {
       jdbcTemplate.update("DELETE FROM " + table);
     }

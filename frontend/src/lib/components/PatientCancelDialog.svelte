@@ -1,6 +1,10 @@
 <script>
   import { enhance } from "$app/forms";
   import { onDestroy, tick } from "svelte";
+  import {
+    appointmentRange,
+    appointmentTreatment,
+  } from "#lib/utils/booking.js";
 
   /**
    * @typedef {{
@@ -8,6 +12,8 @@
    *   date: string;
    *   time: string;
    *   dentistName: string;
+   *   treatmentName?: string | null;
+   *   durationMinutes?: number | null;
    * }} CancelAppointment
    */
 
@@ -161,10 +167,10 @@
   <h2 id="patient-cancel-title">¿Cancelar este turno?</h2>
   {#if appointment}
     <p id="patient-cancel-desc">
-      El turno del <strong>{formattedDate}</strong> a las
-      <strong>{appointment.time}</strong> con
-      <strong>{appointment.dentistName}</strong> va a quedar cancelado y liberaremos
-      el horario.
+      El turno del <strong>{formattedDate}</strong>,
+      <strong>{appointmentRange(appointment)}</strong>, con
+      <strong>{appointment.dentistName}</strong> va a quedar cancelado y
+      liberaremos el horario. Prestación: {appointmentTreatment(appointment)}.
     </p>
   {:else}
     <p id="patient-cancel-desc">

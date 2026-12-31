@@ -8,6 +8,8 @@
   import FormCard from "#lib/components/FormCard.svelte";
   import StaffSlots from "#lib/components/StaffSlots.svelte";
   import {
+    appointmentRange,
+    appointmentTreatment,
     availabilityUrl,
     DEFAULT_DURATION_MINUTES,
     durationFor,
@@ -60,13 +62,14 @@
   /** Empty while the stored treatment is kept. */
   let selectedTreatmentId = "";
   let selectedDuration = "";
+  let durationError = "";
   /** @type {string} */
   let selectedStatus = data.appointment?.status || "";
 
   $: storedId = data.appointment?.treatmentId ?? null;
   $: storedDuration =
     data.appointment?.durationMinutes ?? DEFAULT_DURATION_MINUTES;
-  $: storedLabel = `${data.appointment?.treatmentName || "Sin prestación registrada"} (${storedDuration} min)`;
+  $: storedLabel = `${appointmentTreatment(data.appointment ?? {})} (${storedDuration} min)`;
   // Once stored, a choice is the current treatment and leaves the other options.
   $: if (selectedTreatmentId && Number(selectedTreatmentId) === storedId) {
     selectedTreatmentId = "";
@@ -132,6 +135,7 @@
   function chooseTreatment(id) {
     selectedTreatmentId = id;
     selectedDuration = "";
+    durationError = "";
     if (
       !dentistsFor(id).some((d) => String(d.id) === String(selectedDentistId))
     ) {
@@ -228,6 +232,21 @@
       errorBanner?.focus();
     },
   });
+
+  /** @type {import('$app/forms').SubmitFunction} */
+  function handleSubmit(input) {
+    if (selectedTreatmentId && !duration) {
+      input.cancel();
+      durationError = "Elegí la duración.";
+      void tick().then(() =>
+        /** @type {HTMLElement | null} */ (
+          document.querySelector('input[name="durationChoice"]')
+        )?.focus(),
+      );
+      return;
+    }
+    return keeping(input);
+  }
 
   // A page rendered with a rejected answer brings the sent values back.
   /** @type {any} */
@@ -347,7 +366,7 @@
       </div>
     </div>
   {:else}
-    <form method="POST" class="auth-form" use:enhance={keeping}>
+    <form method="POST" class="auth-form" use:enhance={handleSubmit}>
       {#if isInProgress}
         <p id="in-progress-note" class="auth-help-text">
           El turno está en curso: podés cambiar el motivo o el estado, pero no
@@ -355,6 +374,11 @@
         </p>
         <input type="hidden" name="patientId" value={selectedPatientId} />
       {/if}
+      <p class="auth-help-text">
+        Reservado: {formatLocalDate(data.appointment.date)}, {appointmentRange(
+          data.appointment,
+        )}
+      </p>
       <p class="auth-required-legend">
         Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
       </p>
@@ -476,7 +500,11 @@
           <DurationChoice
             options={durationOptions}
             value={duration}
-            onchoose={(minutes) => (selectedDuration = minutes)}
+            onchoose={(minutes) => {
+              selectedDuration = minutes;
+              durationError = "";
+            }}
+            error={durationError}
           />
         {/if}
         {#if durationOnly}

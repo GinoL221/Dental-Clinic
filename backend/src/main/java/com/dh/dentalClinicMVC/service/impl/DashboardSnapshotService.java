@@ -114,6 +114,10 @@ public class DashboardSnapshotService implements IDashboardSnapshotService {
         dto.setDate(extractString(appointment.get("date")));
         dto.setTime(extractString(appointment.get("time")));
         dto.setStatus(extractString(appointment.get("status")));
+        Long duration = extractNullableLong(appointment.get("durationMinutes"));
+        dto.setDurationMinutes(duration == null ? null : duration.intValue());
+        Object treatmentName = appointment.get("treatmentName");
+        dto.setTreatmentName(treatmentName == null ? null : treatmentName.toString());
         appointments.add(dto);
       }
 
