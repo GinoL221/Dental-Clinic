@@ -8,6 +8,7 @@ import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import java.time.LocalDate;
+import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -147,9 +148,15 @@ class MySqlPatientPutLockTest extends AbstractMySqlIntegrationTest {
             + "JOIN performance_schema.threads r ON r.THREAD_ID = w.REQUESTING_THREAD_ID "
             + "WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = 'users' "
             + "AND b.PROCESSLIST_ID = ? AND r.PROCESSLIST_ID = ?";
-    JdbcTemplate observer =
-        new JdbcTemplate(
-            new DriverManagerDataSource(container.getJdbcUrl(), "root", container.getPassword()));
+    // The polling deadline is only checked between calls, so each call is bounded as well.
+    Properties limits = new Properties();
+    limits.setProperty("connectTimeout", "5000");
+    limits.setProperty("socketTimeout", "5000");
+    DriverManagerDataSource source =
+        new DriverManagerDataSource(container.getJdbcUrl(), "root", container.getPassword());
+    source.setConnectionProperties(limits);
+    JdbcTemplate observer = new JdbcTemplate(source);
+    observer.setQueryTimeout(3);
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     int count;
     do {

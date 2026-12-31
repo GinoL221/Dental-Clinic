@@ -111,6 +111,41 @@ test("S1 deliberate back exit discards an answer delivered after leaving", async
   }
 });
 
+test("S8 an answer arriving during the exit does not bring the list back", async ({
+  page,
+}) => {
+  const held = await startPendingReset(page);
+  let openDashboard = () => {};
+  const dashboardGate = new Promise(
+    (resolve) => (openDashboard = () => resolve(undefined)),
+  );
+  try {
+    // Hold the destination's data so the exit is allowed but not finished.
+    await page.route("**/dashboard/__data.json*", async (route) => {
+      await dashboardGate;
+      await route.continue();
+    });
+    await page.evaluate(() => history.back());
+    await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+    const dashboardRequested = page.waitForRequest("**/dashboard/__data.json*");
+    await page.evaluate(() => history.back());
+    await dashboardRequested;
+    held.release();
+    await held.answerDelivered;
+    // The list is still mounted and has handled the answer before the exit ends.
+    await expect(page.locator("#temporary-password-value")).toBeVisible();
+    openDashboard();
+    await expect(
+      page.getByRole("heading", { name: "Dashboard", level: 1, exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.locator("#temporary-password-value")).toHaveCount(0);
+  } finally {
+    openDashboard();
+    held.release();
+  }
+});
+
 test("S1 pending reset requests the browser unload confirmation", async ({
   page,
 }) => {
