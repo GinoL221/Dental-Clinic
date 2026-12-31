@@ -267,6 +267,25 @@ describe("Dentist Edit Route Server Actions & Loader", () => {
       );
     });
 
+    it("removeSpecialty shows the conflict of enabled treatments as it comes", async () => {
+      const message =
+        "El odontólogo tiene prestaciones habilitadas de esta especialidad. Deshabilitalas antes de quitársela";
+      const formData = new URLSearchParams({ specialtyId: "2" });
+      vi.mocked(api.apiFetch).mockRejectedValue(
+        Object.assign(new Error(message), { kind: "http", status: 409 }),
+      );
+
+      const result = await actions.removeSpecialty(
+        createMockEvent({
+          params: { id: "1" },
+          request: { formData: vi.fn().mockResolvedValue(formData) },
+          locals: { user: { id: 1, role: "ADMIN" }, authToken: "mock-token" },
+        }),
+      );
+
+      expect(result).toEqual({ specialtyError: message });
+    });
+
     it("createSpecialty creates specialty and assigns it to dentist", async () => {
       const formData = new URLSearchParams();
       formData.append("name", "Implantología");

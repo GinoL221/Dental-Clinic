@@ -513,17 +513,20 @@ describe("hooks: reception routes", () => {
     });
   }
 
-  it.each(["/reception", "/receptionists", "/receptionists/add"])(
-    "guards %s against visitors",
-    async (path) => {
-      await expect(
-        handle({ event: eventFor(path, false), resolve: vi.fn() }),
-      ).rejects.toMatchObject({
-        status: 303,
-        location: `/login?redirectTo=${encodeURIComponent(path)}`,
-      });
-    },
-  );
+  it.each([
+    "/reception",
+    "/receptionists",
+    "/receptionists/add",
+    "/treatments",
+    "/treatments/add",
+  ])("guards %s against visitors", async (path) => {
+    await expect(
+      handle({ event: eventFor(path, false), resolve: vi.fn() }),
+    ).rejects.toMatchObject({
+      status: 303,
+      location: `/login?redirectTo=${encodeURIComponent(path)}`,
+    });
+  });
 
   it("forces the password change on a receptionist's first visit", async () => {
     vi.mocked(api.apiFetch).mockResolvedValue({

@@ -1,7 +1,9 @@
 package com.dh.dentalClinicMVC.configuration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,8 @@ class DataInitializerProfileTest {
 
   @Autowired private IUserRepository userRepository;
 
+  @Autowired private ITreatmentRepository treatmentRepository;
+
   @Test
   void productionProfileDisablesDemoInitializerAndDoesNotSeedAdmin() {
     assertTrue(
@@ -51,5 +55,6 @@ class DataInitializerProfileTest {
     assertTrue(
         userRepository.findByEmail(SEEDED_ADMIN_EMAIL).isEmpty(),
         "The dev-only seeded admin must not exist under the prod profile");
+    assertEquals(0, treatmentRepository.count(), "No catalogue may be seeded outside demo");
   }
 }

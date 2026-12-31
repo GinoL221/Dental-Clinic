@@ -89,6 +89,9 @@ export function isAllowedRedirectForRole(target, role) {
   if (matchesSegmentPrefix(pathname, "/receptionists")) {
     return role === "ADMIN";
   }
+  if (matchesSegmentPrefix(pathname, "/treatments")) {
+    return role === "ADMIN";
+  }
   if (matchesSegmentPrefix(pathname, "/dashboard")) {
     return role === "ADMIN";
   }

@@ -405,6 +405,16 @@ function resolveUserByAuthHeader(authHeader) {
       role: "ADMIN",
     };
   }
+  // An administrator whose dentists and specialties serve the catalogue specs.
+  if (authHeader === "Bearer mock-catalogue-token") {
+    return {
+      id: 30,
+      firstName: "Admin",
+      lastName: "Catálogo",
+      email: "catalogue@dentalclinic.com",
+      role: "ADMIN",
+    };
+  }
   if (authHeader === "Bearer mock-dentist-token") {
     return {
       id: 2,
@@ -453,6 +463,154 @@ function resolveUserByAuthHeader(authHeader) {
   return null;
 }
 
+const catalogueSpecialties = [
+  { id: 1, name: "Cirugía Oral" },
+  { id: 3, name: "Ortodoncia" },
+  { id: 4, name: "Periodoncia" },
+];
+const catalogueDentists = [
+  {
+    id: 31,
+    firstName: "María",
+    lastName: "González",
+    specialties: [catalogueSpecialties[1]],
+  },
+  {
+    id: 32,
+    firstName: "Nicolás",
+    lastName: "Romero",
+    specialties: [catalogueSpecialties[1]],
+  },
+  {
+    id: 33,
+    firstName: "Carlos",
+    lastName: "Rodríguez",
+    specialties: [catalogueSpecialties[0]],
+  },
+];
+/** @type {Array<Record<string, any>>} */
+let treatmentsState = [];
+
+function seededTreatments() {
+  return [
+    [1, "Consulta de evaluación", [30], true, true, [33]],
+    [1, "Extracción compleja", [60, 90], false, true, [33]],
+    [3, "Colocación de aparatología", [90], false, true, [31, 32]],
+    [3, "Consulta inicial", [30], true, true, [31]],
+    [3, "Retiro de aparatología", [60], false, false, [31]],
+    [4, "Tratamiento periodontal", [60], false, true, []],
+  ].map(([specialty, name, durations, directBooking, active, ids], index) => ({
+    id: index + 1,
+    name,
+    specialtyId: specialty,
+    durations,
+    directBooking,
+    active,
+    dentistIds: ids,
+  }));
+}
+
+/** @param {any} treatment */
+function treatmentResponse({ specialtyId, dentistIds, ...treatment }) {
+  return {
+    ...treatment,
+    specialty: catalogueSpecialties.find((s) => s.id === specialtyId),
+    dentists: catalogueDentists
+      .filter((d) => dentistIds.includes(d.id))
+      .map(({ id, firstName, lastName }) => ({ id, firstName, lastName })),
+  };
+}
+
+/**
+ * Stands in for the treatment catalogue and the reads its screens make, for the
+ * catalogue administrator only. A treatment named "Falla" breaks the service.
+ *
+ * @param {import('http').ServerResponse} res
+ * @param {string} method
+ * @param {string} path
+ * @param {string} body
+ * @returns {boolean} whether it answered
+ */
+function catalogueApi(res, method, path, body) {
+  const send = (
+    /** @type {number} */ status,
+    /** @type {unknown} */ data = undefined,
+  ) => {
+    res.writeHead(status);
+    res.end(data === undefined ? "" : JSON.stringify(data));
+    return true;
+  };
+  if (method === "GET" && path === "/api/dentists") {
+    return send(200, catalogueDentists);
+  }
+  if (method === "GET" && path === "/api/specialties") {
+    return send(200, catalogueSpecialties);
+  }
+
+  const link = /^\/api\/treatments\/(\d+)\/dentists\/(\d+)$/.exec(path);
+  if (link) {
+    const treatment = treatmentsState.find((t) => t.id === Number(link[1]));
+    if (!treatment) return send(404, { message: "Prestación no encontrada" });
+    const dentistId = Number(link[2]);
+    treatment.dentistIds = treatment.dentistIds.filter(
+      (/** @type {number} */ id) => id !== dentistId,
+    );
+    if (method === "PUT") treatment.dentistIds.push(dentistId);
+    return send(204);
+  }
+
+  const one = /^\/api\/treatments\/(\d+)$/.exec(path);
+  if (path !== "/api/treatments" && !one) return false;
+  if (method === "GET") {
+    return send(
+      200,
+      [...treatmentsState]
+        .map(treatmentResponse)
+        .sort(
+          (a, b) =>
+            String(a.specialty?.name).localeCompare(
+              String(b.specialty?.name),
+              "es",
+            ) || a.name.localeCompare(b.name, "es"),
+        ),
+    );
+  }
+
+  const payload = JSON.parse(body);
+  if (payload.name === "Falla") return send(500, { message: "boom" });
+  if (payload.directBooking && payload.durations.length > 1) {
+    return send(400, {
+      message: "Una prestación con reserva directa admite una sola duración",
+    });
+  }
+  const current = one && treatmentsState.find((t) => t.id === Number(one[1]));
+  const specialtyId = current ? current.specialtyId : payload.specialtyId;
+  const repeated = treatmentsState.some(
+    (t) =>
+      t !== current &&
+      t.specialtyId === specialtyId &&
+      fold(t.name) === fold(payload.name),
+  );
+  if (repeated) {
+    return send(409, {
+      message:
+        "Ya existe una prestación con ese nombre en la especialidad. Usá otro nombre o editá la existente, aunque esté desactivada",
+    });
+  }
+  if (current) {
+    Object.assign(current, payload);
+    return send(200, treatmentResponse(current));
+  }
+  const created = {
+    ...payload,
+    id: treatmentsState.length + 1,
+    active: true,
+    dentistIds: [],
+  };
+  treatmentsState.push(created);
+  return send(201, treatmentResponse(created));
+}
+
 const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (chunk) => {
@@ -495,6 +653,17 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    // `?seed=1` starts with a filled catalogue.
+    if (
+      req.method === "POST" &&
+      url.pathname === "/api/__test/reset-catalogue"
+    ) {
+      treatmentsState = url.searchParams.has("seed") ? seededTreatments() : [];
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/__test/last-requests") {
       res.writeHead(200);
       res.end(JSON.stringify({ lastDentistUpdate, lastAppointmentUpdate }));
@@ -504,6 +673,16 @@ const server = http.createServer((req, res) => {
     if (req.method === "POST" && url.pathname === "/api/auth/login") {
       try {
         const payload = JSON.parse(body);
+        if (payload.email === "catalogue@dentalclinic.com") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              token: "mock-catalogue-token",
+              ...resolveUserByAuthHeader("Bearer mock-catalogue-token"),
+            }),
+          );
+          return;
+        }
         if (payload.email === "frontdesk@dentalclinic.com") {
           res.writeHead(200);
           res.end(
@@ -664,6 +843,13 @@ const server = http.createServer((req, res) => {
     if (!user && url.pathname.startsWith("/api/")) {
       res.writeHead(401);
       res.end(JSON.stringify({ message: "Token inválido" }));
+      return;
+    }
+
+    if (
+      req.headers.authorization === "Bearer mock-catalogue-token" &&
+      catalogueApi(res, req.method ?? "GET", url.pathname, body)
+    ) {
       return;
     }
 

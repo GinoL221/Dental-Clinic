@@ -132,7 +132,7 @@ Implementado localmente, sin desplegar. `GET` y `POST /api/treatments`, `PUT /ap
 | `409` | Habilitar sin la especialidad: `El odontólogo no tiene la especialidad de esta prestación. Asignásela antes de habilitarlo`. |
 | `409` | `DELETE /api/specialties/dentists/{dentistId}/specialties/{specialtyId}` con prestaciones habilitadas: `El odontólogo tiene prestaciones habilitadas de esta especialidad. Deshabilitalas antes de quitársela`. |
 | `409` | `DELETE /api/specialties/{id}` con prestaciones: `No se puede eliminar la especialidad porque tiene prestaciones. Conservala y desactivá las prestaciones que ya no se ofrezcan`. Si además está asignada a odontólogos, se informa primero esa asignación. |
-| `409` | Creación y borrado de la especialidad simultáneos: `La especialidad y sus prestaciones cambiaron mientras se guardaba. Actualizá la pantalla y volvé a intentar`. |
+| `409` | Borrar la especialidad mientras se crea una de sus prestaciones (si el borrado termina antes, el alta responde `404`): `La especialidad y sus prestaciones cambiaron mientras se guardaba. Actualizá la pantalla y volvé a intentar`. |
 
 ### Caso especial: horarios libres
 

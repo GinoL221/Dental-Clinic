@@ -38,6 +38,11 @@ public class DemoResetService {
           "addresses",
           "specialties");
 
+  // Taken before deleting, in the order of the writers (appointment, participants, specialty), so
+  // that a request in progress is waited for instead of deadlocking with the reset.
+  private static final List<String> TABLES_IN_LOCK_ORDER =
+      List.of("appointments", "users", "specialties");
+
   private final EntityManager entityManager;
   private final DemoSeedService demoSeedService;
   private final DemoModePolicy demoModePolicy;
@@ -63,6 +68,11 @@ public class DemoResetService {
     }
 
     log.info("DemoResetService: starting scheduled demo dataset reset");
+    for (String table : TABLES_IN_LOCK_ORDER) {
+      entityManager
+          .createNativeQuery("SELECT id FROM " + table + " ORDER BY id FOR UPDATE")
+          .getResultList();
+    }
     for (String table : TABLES_IN_DELETE_ORDER) {
       entityManager.createNativeQuery("DELETE FROM " + table).executeUpdate();
     }
