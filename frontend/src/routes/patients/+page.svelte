@@ -21,7 +21,7 @@
   let resetFailure = null;
   let resetting = false;
   let leaveWarned = false;
-  let visit = 0;
+  let destroyed = false;
   beforeNavigate(({ type, cancel }) => {
     if (!resetting) return;
     if (type === "leave") {
@@ -29,16 +29,13 @@
       cancel();
       return;
     }
-    if (!leaveWarned && type !== "goto") {
+    if (!leaveWarned) {
       cancel();
       leaveWarned = true;
-      return;
     }
-    visit += 1;
-    resetting = false;
-    pendingReset = null;
   });
-  onDestroy(() => (visit += 1));
+  // A permitted navigation can still be superseded before leaving the list.
+  onDestroy(() => (destroyed = true));
   /**
    * @param {unknown} value
    * @returns {value is { reset: true; resetId: string; temporaryPassword: string; personName: string; personEmail: string }}
@@ -80,11 +77,10 @@
       cancel();
       return;
     }
-    const sentIn = visit;
     leaveWarned = false;
     resetting = true;
     return async ({ result, update }) => {
-      if (sentIn !== visit) return;
+      if (destroyed) return;
       const outcome = /** @type {any} */ (
         result.type === "success" || result.type === "failure"
           ? result.data
@@ -93,10 +89,13 @@
       pendingReset = null;
       resetting = false;
       await tick();
+      if (destroyed) return;
       if (result.type === "redirect") await update();
-      else if (outcome?.reset)
-        await update({ reset: false, invalidateAll: false });
-      else {
+      else if (isResetForm(outcome)) {
+        // Keep the credential on this instance. A router update can navigate
+        // back to the action URL while a history traversal is still pending.
+        form = outcome;
+      } else {
         resetFailure = {
           name: target.name,
           message: outcome?.error ?? UNCONFIRMED_RESET_MESSAGE,

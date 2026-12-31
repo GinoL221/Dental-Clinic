@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { tick } from "svelte";
+import { enhance } from "$app/forms";
+import { beforeNavigate } from "$app/navigation";
 import Page from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn() }));
@@ -22,6 +25,63 @@ function renderPage(role) {
     },
   });
 }
+
+async function pendingReset() {
+  vi.clearAllMocks();
+  const user = userEvent.setup();
+  const view = renderPage("ADMIN");
+  const opener = screen.getByRole("button", {
+    name: "Generar contraseña nueva para Ana Ruiz",
+  });
+  await user.click(opener);
+  // jsdom lacks showModal(); mirror its open state for accessibility queries.
+  const dialog = view.container.querySelector("dialog");
+  if (dialog && typeof dialog.showModal !== "function") dialog.open = true;
+  const [, submit] = /** @type {any} */ (
+    vi.mocked(enhance).mock.calls.find(([form]) => form.contains(opener))
+  );
+  const finish = submit({ cancel: vi.fn() });
+  const guard = vi.mocked(beforeNavigate).mock.calls[0][0];
+  async function navigate(/** @type {string} */ type) {
+    const cancel = vi.fn();
+    guard(/** @type {any} */ ({ type, cancel }));
+    await tick();
+    return cancel;
+  }
+  const data = {
+    reset: true,
+    resetId: "7",
+    temporaryPassword: "Temp-abc",
+    personName: "Ana Ruiz",
+    personEmail: patient.email,
+  };
+  async function deliver() {
+    // Applying a successful action through the router can undo a pending Back.
+    const update = vi.fn();
+    await finish({ result: { type: "success", data }, update });
+    expect(update).not.toHaveBeenCalled();
+    await tick();
+    expect(screen.getByText(data.temporaryPassword)).toBeInTheDocument();
+  }
+  return { navigate, deliver };
+}
+
+describe("Pending patient reset navigation", () => {
+  it("warns before programmatic navigation and keeps the response", async () => {
+    const { navigate, deliver } = await pendingReset();
+    expect(await navigate("goto")).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert")).toHaveTextContent(/contraseña nueva/);
+    await deliver();
+  });
+
+  it("keeps the answer if a second navigation never commits", async () => {
+    const { navigate, deliver } = await pendingReset();
+    expect(await navigate("popstate")).toHaveBeenCalledOnce();
+    expect(await navigate("popstate")).not.toHaveBeenCalled();
+    // The router supersedes the exit: the patient list remains mounted.
+    await deliver();
+  });
+});
 
 describe("Patient password reset UI (S7)", () => {
   it("offers administration a named action and confirms its consequences", async () => {
