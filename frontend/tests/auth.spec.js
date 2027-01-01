@@ -27,6 +27,7 @@ test.describe("Autenticación E2E", () => {
     page,
   }) => {
     await page.goto("/login");
+    await page.locator('html[data-hydrated="true"]').waitFor();
     await page.fill("#email", "wrong@dentalclinic.com");
     await page.fill("#password", "wrongpassword");
     await page.click('button[type="submit"]');
