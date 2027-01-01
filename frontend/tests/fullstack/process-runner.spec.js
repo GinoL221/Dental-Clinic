@@ -372,12 +372,17 @@ test("runner-fix-3 a cleanup failure during an early child-exit is reported, not
 
 // Every booking journey shares one seeded patient, one seeded dentist, one
 // date and one database across projects, so slots are assigned explicitly:
-// 30-minute appointments must never overlap, including the seeded 10:00 one.
+// 45-minute appointments must never overlap, including the seeded 10:00 one.
 const BOOKING_RUNS = [
   ["ui-booking", "fullstack-chromium"],
   ["ui-booking", "fullstack-firefox"],
   ["status-transition", "fullstack-chromium"],
   ["delete-flow", "fullstack-chromium"],
+  ["patient-journey", "fullstack-chromium"],
+  ["patient-journey", "fullstack-firefox"],
+  ["patient-long-list", "fullstack-chromium"],
+  ["patient-long-list", "fullstack-firefox"],
+  ["patient-long-list", "fullstack-webkit"],
 ];
 
 /** @param {string} time */
@@ -393,14 +398,14 @@ test("bookableTime assigns non-overlapping in-hours slots to every booking run",
   for (const time of times) {
     assert.match(time, /^\d{2}:\d{2}$/);
     assert.ok(
-      time >= "08:00" && time <= "17:30",
-      `${time} must start within 08:00-17:30`,
+      time >= "08:00" && time <= "17:15",
+      `${time} must start within 08:00-17:15`,
     );
   }
   const starts = ["10:00", ...times].map(toMinutes).sort((a, b) => a - b);
   for (let i = 1; i < starts.length; i++) {
     assert.ok(
-      starts[i] - starts[i - 1] >= 30,
+      starts[i] - starts[i - 1] >= 45,
       `starts ${starts.join(", ")} (minutes) must not overlap`,
     );
   }

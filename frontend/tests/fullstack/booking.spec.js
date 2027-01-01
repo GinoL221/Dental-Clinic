@@ -11,6 +11,8 @@ import {
   bookableTime,
   backendUrl,
   readAuthToken,
+  bookableTreatment,
+  DIRECT_TREATMENT,
 } from "./fixtures/e2e.js";
 import { BookingPage } from "./pages/booking.js";
 import { AppointmentsPage } from "./pages/appointments.js";
@@ -50,6 +52,7 @@ test("UI booking proves persistence and rendering, not just a heading", async ({
   const booking = new BookingPage(adminPage);
   await booking.goto();
   await booking.selectPatientContaining("E2E Patient");
+  await booking.selectTreatmentContaining(DIRECT_TREATMENT);
   await booking.selectDentistContaining("E2E Dentist");
   await booking.fillSlot({ date, time, description });
   try {
@@ -77,6 +80,10 @@ test("UI booking proves persistence and rendering, not just a heading", async ({
     expect(persisted.id).toBe(row.id);
     expect(persisted.date).toBe(date);
     expect(persisted.time).toBe(time);
+    const treatment = await bookableTreatment(adminPage, DIRECT_TREATMENT);
+    expect(persisted.treatmentId).toBe(treatment.id);
+    expect(persisted.treatmentName).toBe(DIRECT_TREATMENT);
+    expect(persisted.durationMinutes).toBe(45);
     expect(persisted.description).toBe(description);
     expect(persisted.status).toBe("SCHEDULED");
   } finally {

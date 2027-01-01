@@ -1,4 +1,11 @@
-import { test, expect, backendUrl, readAuthToken } from "./fixtures/e2e.js";
+import {
+  test,
+  expect,
+  backendUrl,
+  readAuthToken,
+  bookableTreatment,
+  DIRECT_TREATMENT,
+} from "./fixtures/e2e.js";
 import {
   addClinicDays,
   getClinicTodayIso,
@@ -9,29 +16,29 @@ import {
  * Picks a free weekday starting at `startDate` so tests never collide with
  * seeded appointments or fail when executed on weekends.
  * @param {string} startDate
- * @param {Array<{ date: string; time: string; status: string }>} existing
+ * @param {Array<{ date: string; time: string; status: string; durationMinutes: number }>} existing
  */
 function findFreeWeekdayDate(startDate, existing) {
+  /** @param {string} time */
+  const minutes = (time) => Number(time.slice(0, 2)) * 60 + +time.slice(3);
+  // Two 45-minute appointments, from 16:00 to 17:30.
+  const from = minutes("16:00");
+  const to = minutes("17:30");
   let cursor = startDate;
   for (let i = 0; i < 40; i += 1) {
     if (!isClinicWeekend(cursor)) {
-      const busyTimes = new Set(
-        existing
-          .filter(
-            (a) =>
-              a.date === cursor &&
-              a.status !== "CANCELLED" &&
-              a.status !== "CANCELED",
-          )
-          .map((a) => a.time),
+      const busy = existing.some(
+        (a) =>
+          a.date === cursor &&
+          a.status !== "CANCELLED" &&
+          minutes(a.time) < to &&
+          minutes(a.time) + a.durationMinutes > from,
       );
-      if (!busyTimes.has("16:00") && !busyTimes.has("16:30")) {
-        return cursor;
-      }
+      if (!busy) return cursor;
     }
     cursor = addClinicDays(cursor, 1);
   }
-  throw new Error("Could not find a free weekday with 16:00 and 16:30 open");
+  throw new Error("Could not find a free weekday from 16:00 to 17:30");
 }
 
 test("DENTIST navigation is flat without Odontólogos and home/profile match Operate design", async ({
@@ -95,6 +102,10 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
 
   /** @type {number[]} */
   const createdIds = [];
+  const { id: treatmentId } = await bookableTreatment(
+    dentistPage,
+    DIRECT_TREATMENT,
+  );
 
   try {
     // Ensure no pre-existing IN_PROGRESS turn interferes with the single-IN_PROGRESS test.
@@ -118,6 +129,7 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
           data: {
             patientId: patient.id,
             dentistId: me.id,
+            treatmentId,
             date: targetDate,
             time,
             description: desc,
@@ -131,7 +143,7 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
     };
 
     const first = await createOne("16:00", "Prueba odontólogo turno 1");
-    const second = await createOne("16:30", "Prueba odontólogo turno 2");
+    const second = await createOne("16:45", "Prueba odontólogo turno 2");
 
     await dentistPage.goto("/appointments");
     await expect(dentistPage.locator("h1")).toHaveText("Agenda");
