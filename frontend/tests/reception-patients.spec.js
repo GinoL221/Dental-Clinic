@@ -369,6 +369,11 @@ test.describe("Recepción: pacientes", () => {
       await expect(
         page.getByRole("form", { name: "Confirmar el turno" }),
       ).toHaveCount(0);
+      const original = page.url();
+      await page.getByRole("button", { name: "Buscar horarios" }).click();
+      await expect(page.getByRole("group", { name: /08:30/ })).toBeVisible();
+      await expect(page).toHaveURL(original);
+      await expect(rejection).toHaveCount(0);
     });
   }
 

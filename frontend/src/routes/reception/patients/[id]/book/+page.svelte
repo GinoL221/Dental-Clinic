@@ -247,16 +247,35 @@
           filtersChanged = true;
           slot = "";
         }}
-        onsubmit={(event) => {
-          rejectionMessage = "";
+        onsubmit={async (event) => {
           const fields = new FormData(event.currentTarget);
-          if (
+          const sameSearch =
             !shown.search.after &&
             Object.entries(shown.search).every(
               ([name, value]) => name === "after" || fields.get(name) === value,
-            )
+            );
+          if (!sameSearch) return;
+          // Navigating to the same URL would reuse the previous availability.
+          event.preventDefault();
+          filtersChanged = true;
+          slot = "";
+          const searchForm = event.currentTarget;
+          try {
+            await invalidateAll();
+          } catch {
+            // If client navigation fails, retry with the native GET.
+            if (searchForm.isConnected) searchForm.submit();
+            return;
+          }
+          const current = new FormData(searchForm);
+          if (
+            !searchForm.isConnected ||
+            [...fields].some(([name, value]) => current.get(name) !== value)
           )
-            filtersChanged = false;
+            return;
+          filtersChanged = false;
+          rejectionMessage = "";
+          errors = {};
         }}
       >
         <div class="wide">
