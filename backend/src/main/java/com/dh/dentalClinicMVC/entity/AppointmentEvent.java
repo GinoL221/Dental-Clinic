@@ -5,11 +5,12 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import org.hibernate.annotations.EmbeddedColumnNaming;
 import org.hibernate.annotations.Immutable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One operation on an appointment. There are no foreign keys, so the event outlives the appointment
- * and the accounts it names. Staff screens do not ask who requested a change, so the requester and
- * the channel are only known for the patient's own operations.
+ * and the accounts it names. The requester and the channel are known for the patient's own
+ * operations and for the bookings reception makes; other staff screens do not ask.
  */
 @Entity
 @Immutable
@@ -31,7 +32,9 @@ public class AppointmentEvent {
   }
 
   public enum Channel {
-    ONLINE
+    ONLINE,
+    PHONE,
+    COUNTER
   }
 
   @Id
@@ -85,6 +88,7 @@ public class AppointmentEvent {
       Long actorUserId,
       String actorEmail,
       Role actorRole,
+      @Nullable Channel channel,
       boolean reasonChanged,
       AppointmentSnapshot oldSnapshot,
       AppointmentSnapshot newSnapshot) {
@@ -94,8 +98,9 @@ public class AppointmentEvent {
     this.actorUserId = actorUserId;
     this.actorEmail = actorEmail;
     this.actorRole = actorRole;
-    this.requestedBy = actorRole == Role.PATIENT ? Requester.PATIENT : null;
-    this.channel = actorRole == Role.PATIENT ? Channel.ONLINE : null;
+    // A known channel means the patient asked; nobody else can (REC-13).
+    this.requestedBy = channel == null ? null : Requester.PATIENT;
+    this.channel = channel;
     this.reasonChanged = reasonChanged;
     this.oldSnapshot = oldSnapshot;
     this.newSnapshot = newSnapshot;

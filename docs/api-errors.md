@@ -123,6 +123,14 @@ Dos `GET` de solo lectura para `RECEPTIONIST` y `ADMIN`, con `Cache-Control: no-
 | `GET /api/reception/agenda?date=AAAA-MM-DD` (sin fecha, hoy) | `200` `{"date","appointments":[{"id","time","durationMinutes","treatmentName","status","dentistFirstName","dentistLastName","patientFirstName","patientLastName"}]}`, sin turnos cancelados | `400` si la fecha es inválida o anterior a hoy |
 | `GET /api/reception/patients/{id}/appointments` | `200` `{"firstName","lastName","maskedCardIdentity","identifiedUntil","secondsLeft","appointments":[{"id","date","time","durationMinutes","treatmentName","dentistFirstName","dentistLastName"}]}` | `403` `Identidad sin confirmar` si esa cuenta no identificó al paciente en los últimos 30 minutos, o si no existe |
 
+Para reservar, los mismos roles usan estas rutas. Las dos de un paciente responden el mismo `403` sin identidad vigente.
+
+| Endpoint | Éxito | Rechazos propios |
+| --- | --- | --- |
+| `GET /api/reception/treatments` | `200` `[{"id","name","specialty":{"id","name"},"durationMinutes","dentists":[{"id","firstName","lastName"}]}]`: activas, de reserva directa, con una sola duración y algún profesional | — |
+| `GET /api/reception/patients/{id}/slots?treatmentId=&dentistId=&from=&after=&period=` (solo `treatmentId` es obligatorio; `period` es `MORNING` o `AFTERNOON`; `after=HH:mm` saltea los inicios de `from` hasta esa hora) | `200` `{"durationMinutes","searchedUntil","options":[{"date","time","lateNotice","dentists"}]}`, hasta tres inicios | `400` sin prestación, fecha pasada o valor inválido; `409` si recepción no puede reservar la prestación |
+| `POST /api/reception/patients/{id}/appointments` con `{"treatmentId","dentistId","date","time","channel","lateNoticeGiven"?}` (`channel` es `PHONE` o `COUNTER`) | `201` `{"id"}` | `400` datos inválidos; `409` horario ocupado o prestación no disponible; `409` con `fieldErrors.lateNoticeGiven` si faltan menos de 60 minutos y no se confirmó el aviso |
+
 ### Caso especial: turnos superpuestos
 
 Implementado localmente, sin desplegar: `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el intervalo solicitado se superpone con otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. El turno completo debe caber entre las 08:00 y las 18:00.

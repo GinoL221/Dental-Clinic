@@ -5,6 +5,7 @@ import com.dh.dentalClinicMVC.dto.ReceptionPatientAppointmentsDTO;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
+import com.dh.dentalClinicMVC.entity.BusyInterval;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -61,6 +62,20 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
       @Param("dentistId") Long dentistId, @Param("excludedId") @Nullable Long excludedId);
 
   List<Appointment> findByPatient_Id(Long patientId);
+
+  // Everything that may block a start, in one query for the whole search.
+  @Query(
+      "SELECT new com.dh.dentalClinicMVC.entity.BusyInterval("
+          + "a.dentist.id, a.patient.id, a.date, a.time, a.durationMinutes) "
+          + "FROM Appointment a "
+          + "WHERE a.date BETWEEN :from AND :to "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
+          + "AND (a.dentist.id IN :dentistIds OR a.patient.id = :patientId)")
+  List<BusyInterval> findBusyIntervals(
+      @Param("dentistIds") List<Long> dentistIds,
+      @Param("patientId") Long patientId,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to);
 
   // Reception reads only these columns: the visit reason and contact data never leave the database.
   @Query(

@@ -172,6 +172,23 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
   }
 
+  // 409 - Falta avisarle al paciente lo que implica un turno tan próximo
+  @ExceptionHandler(LateNoticeRequiredException.class)
+  public ResponseEntity<ErrorResponse> handleLateNoticeRequired(
+      LateNoticeRequiredException e, WebRequest request) {
+    ErrorResponse error =
+        ErrorResponse.builder()
+            .error("Falta avisar al paciente")
+            .message(e.getMessage())
+            .path(request.getDescription(false).replace("uri=", ""))
+            .status(HttpStatus.CONFLICT.value())
+            .timestamp(LocalDateTime.now())
+            .fieldErrors(Map.of("lateNoticeGiven", String.valueOf(e.getMessage())))
+            .build();
+
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+  }
+
   // 403 - Recepción no confirmó la identidad del paciente, o ya venció
   @ExceptionHandler(IdentificationRequiredException.class)
   public ResponseEntity<ErrorResponse> handleIdentificationRequired(

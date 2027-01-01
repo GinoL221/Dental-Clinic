@@ -31,6 +31,20 @@ public class AppointmentEventRecorder {
       @Nullable AppointmentSnapshot oldSnapshot,
       @Nullable AppointmentSnapshot newSnapshot,
       boolean reasonChanged) {
+    record(id, action, oldSnapshot, newSnapshot, reasonChanged, null);
+  }
+
+  /**
+   * {@code channel}: how the patient asked staff; the patient's own operations are always online.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void record(
+      Long id,
+      AppointmentEvent.Action action,
+      @Nullable AppointmentSnapshot oldSnapshot,
+      @Nullable AppointmentSnapshot newSnapshot,
+      boolean reasonChanged,
+      AppointmentEvent.@Nullable Channel channel) {
     var auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth == null
         || !auth.isAuthenticated()
@@ -57,6 +71,7 @@ public class AppointmentEventRecorder {
             actorId,
             auth.getName(),
             role,
+            role == Role.PATIENT ? AppointmentEvent.Channel.ONLINE : channel,
             reasonChanged,
             oldSnapshot,
             newSnapshot));
