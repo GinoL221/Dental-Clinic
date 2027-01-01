@@ -256,7 +256,13 @@ Referencia: definición de producto del 2026-12-30.
 | IND-04 · Fecha límite | Es opcional y limita el día de la atención. | Con límite el 31 de marzo no se puede reservar para abril, aunque se pida en marzo. |
 | IND-05 · Retiro | Solo el odontólogo retira una indicación. Si ya tiene un turno, ese turno sigue vigente. | Queda señalado para que recepción o administración hable con el paciente. No se cancela solo. |
 
-## Historial de operaciones — aprobado, pendiente de implementación
+## Historial de operaciones
+
+**Implementación local parcial (2D).** Cada alta, edición, cambio de estado, cancelación o borrado de un turno guarda un evento en la misma transacción. Si falla el registro, se revierte la operación. Los rechazos y las operaciones sin cambios no generan eventos. No se reconstruye el pasado de los turnos existentes.
+
+Se registran la cuenta y el rol de quien actuó, la hora de Buenos Aires, la acción y los valores anteriores y nuevos de estado, profesional, paciente, fecha, hora, duración y prestación. Del motivo de consulta solo se registra si cambió, no el texto. En autoservicio el solicitante es el paciente y el canal es web. Para el personal ambos datos quedan vacíos porque aún no se preguntan.
+
+Los eventos sobreviven al borrado del turno o de la cuenta. Solo el reinicio de la demo limpia su historial. Quedan pendientes las demás operaciones, las categorías y explicaciones de AUD-03 y la consulta por rol de AUD-04. No hay un endpoint de lectura.
 
 Referencia: definición de producto del 2026-12-30.
 

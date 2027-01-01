@@ -40,6 +40,7 @@ class AppointmentServiceImplTest {
   @Mock private AppointmentScheduleValidator scheduleValidator;
   @Mock private AppointmentScheduleGuard scheduleGuard;
   @Mock private ClinicClock clinicClock;
+  @Mock private AppointmentEventRecorder eventRecorder;
 
   private AppointmentServiceImpl service;
 
@@ -54,7 +55,8 @@ class AppointmentServiceImplTest {
             scheduleValidator,
             scheduleGuard,
             clinicClock,
-            DemoModePolicy.disabled());
+            DemoModePolicy.disabled(),
+            eventRecorder);
   }
 
   private static Appointment buildAppointment(Long id, Long patientId, Long dentistId) {

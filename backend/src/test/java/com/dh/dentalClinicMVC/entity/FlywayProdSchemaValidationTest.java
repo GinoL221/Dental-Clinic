@@ -26,6 +26,13 @@ class FlywayProdSchemaValidationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
+  void appointmentHistoryStartsEmpty() {
+    Integer count =
+        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class);
+    assertTrue(count != null && count == 0);
+  }
+
+  @Test
   void flywayV1ToV6PassesHibernateValidate() {
     Integer applied =
         jdbcTemplate.queryForObject(

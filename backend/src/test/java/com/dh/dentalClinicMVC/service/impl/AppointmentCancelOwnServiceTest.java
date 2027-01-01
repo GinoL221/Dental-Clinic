@@ -275,7 +275,8 @@ class AppointmentCancelOwnServiceTest {
         new AppointmentScheduleValidator(clock),
         guard,
         clock,
-        DemoModePolicy.disabled());
+        DemoModePolicy.disabled(),
+        mock(AppointmentEventRecorder.class));
   }
 
   private static Appointment appointment(

@@ -1,6 +1,9 @@
 package com.dh.dentalClinicMVC.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -64,6 +67,68 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     treatment = jdbcTemplate.queryForObject("SELECT MAX(id) FROM treatments", Long.class);
     jdbcTemplate.update(
         "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, 30)", treatment);
+  }
+
+  @Test
+  void failedEventInsertRollsBackBooking() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    // Force a real SQL error on the event insert after the appointment ID was allocated.
+    String oversizedActor = "a".repeat(256) + "@race.test";
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () ->
+            as(
+                oversizedActor,
+                Role.ADMIN,
+                () -> appointmentService.save(dto(null, dentist, patient, "10:00"))));
+    assertEquals(
+        0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointments", Integer.class));
+    assertEquals(
+        0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+  }
+
+  @Test
+  void historySurvivesDeletionAndSkipsUnchangedEdits() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    long id = save(dentist, patient, "10:00").getId();
+    update(id, dentist, patient, "10:00");
+    update(id, dentist, patient, "11:00");
+    AppointmentDTO edit = dto(id, dentist, patient, "11:00");
+    edit.setDescription("private reason");
+    as("admin@race.test", Role.ADMIN, () -> appointmentService.update(edit));
+    as(
+        "admin@race.test",
+        Role.ADMIN,
+        () -> appointmentService.updateStatus(id, AppointmentStatus.IN_PROGRESS));
+    as("admin@race.test", Role.ADMIN, () -> appointmentService.delete(id));
+    var events =
+        jdbcTemplate.queryForList(
+            "SELECT * FROM appointment_events WHERE appointment_id = ? ORDER BY id", id);
+    assertEquals(
+        List.of("CREATED", "UPDATED", "UPDATED", "STATUS_CHANGED", "DELETED"),
+        events.stream().map(e -> e.get("action")).toList());
+    var created = events.getFirst();
+    assertEquals("admin@race.test", created.get("actor_email"));
+    assertEquals("ADMIN", created.get("actor_role"));
+    assertNull(created.get("requested_by"));
+    assertNull(created.get("channel"));
+    assertNotNull(created.get("occurred_at"));
+    assertNull(created.get("old_status"));
+    assertEquals("SCHEDULED", created.get("new_status"));
+    assertEquals(dentist, created.get("new_dentist_id"));
+    assertEquals(patient, created.get("new_patient_id"));
+    assertEquals(date, created.get("new_date").toString());
+    assertEquals(treatment, created.get("new_treatment_id"));
+    assertEquals("Control", created.get("new_treatment_name"));
+    assertEquals(30, created.get("new_duration_minutes"));
+    assertEquals("10:00:00", events.get(1).get("old_time").toString());
+    assertEquals("11:00:00", events.get(1).get("new_time").toString());
+    assertEquals(true, events.get(2).get("reason_changed"));
+    assertFalse(events.toString().contains("private reason"));
+    assertEquals("IN_PROGRESS", events.getLast().get("old_status"));
+    assertNull(events.getLast().get("new_status"));
   }
 
   @Test
@@ -223,9 +288,17 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
       long id = save(dentist, patient1, "10:00").getId();
       assertOneLoser(
           InvalidStatusTransitionException.class,
-          () -> appointmentService.cancelOwn(patientEmail, id),
-          () -> appointmentService.cancelOwn(patientEmail, id));
+          () ->
+              as(patientEmail, Role.PATIENT, () -> appointmentService.cancelOwn(patientEmail, id)),
+          () ->
+              as(patientEmail, Role.PATIENT, () -> appointmentService.cancelOwn(patientEmail, id)));
       assertEquals("CANCELLED", statusOf(id));
+      assertEquals(
+          List.of("CREATED", "CANCELLED"),
+          jdbcTemplate.queryForList(
+              "SELECT action FROM appointment_events WHERE appointment_id = ? ORDER BY id",
+              String.class,
+              id));
       jdbcTemplate.update("DELETE FROM appointments");
     }
   }
@@ -241,8 +314,16 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
       long second = save(dentist, secondPatient, "11:00").getId();
       assertOneLoser(
           InvalidStatusTransitionException.class,
-          () -> appointmentService.updateStatus(first, AppointmentStatus.IN_PROGRESS),
-          () -> appointmentService.updateStatus(second, AppointmentStatus.IN_PROGRESS));
+          () ->
+              as(
+                  "admin@race.test",
+                  Role.ADMIN,
+                  () -> appointmentService.updateStatus(first, AppointmentStatus.IN_PROGRESS)),
+          () ->
+              as(
+                  "admin@race.test",
+                  Role.ADMIN,
+                  () -> appointmentService.updateStatus(second, AppointmentStatus.IN_PROGRESS)));
       assertEquals(
           1,
           jdbcTemplate.queryForObject(
@@ -305,24 +386,27 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     assertEquals(expectedFailure, failures.getFirst().getClass());
   }
 
-  private AppointmentDTO save(long dentist, long patient, String time) throws Exception {
-    SecurityContextHolder.getContext()
-        .setAuthentication(AppUserAuthentication.of("admin@race.test", Role.ADMIN));
+  private static <T> T as(String email, Role role, Callable<T> operation) throws Exception {
+    SecurityContextHolder.getContext().setAuthentication(AppUserAuthentication.of(email, role));
     try {
-      return appointmentService.save(dto(null, dentist, patient, time));
+      return operation.call();
     } finally {
       SecurityContextHolder.clearContext();
     }
   }
 
+  private AppointmentDTO save(long dentist, long patient, String time) throws Exception {
+    return as(
+        "admin@race.test",
+        Role.ADMIN,
+        () -> appointmentService.save(dto(null, dentist, patient, time)));
+  }
+
   private AppointmentDTO update(long id, long dentist, long patient, String time) throws Exception {
-    SecurityContextHolder.getContext()
-        .setAuthentication(AppUserAuthentication.of("admin@race.test", Role.ADMIN));
-    try {
-      return appointmentService.update(dto(id, dentist, patient, time));
-    } finally {
-      SecurityContextHolder.clearContext();
-    }
+    return as(
+        "admin@race.test",
+        Role.ADMIN,
+        () -> appointmentService.update(dto(id, dentist, patient, time)));
   }
 
   private AppointmentDTO dto(Long id, long dentist, long patient, String time) {
