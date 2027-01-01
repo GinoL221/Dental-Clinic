@@ -76,21 +76,22 @@ export function toIsoDate(date) {
 }
 
 // Every booking journey shares the seeded patient, dentist and in-memory
-// database across projects (the seeded appointment owns 10:00 on the next
-// weekday), so each scenario/project run gets its own fixed, non-overlapping
-// 30-minute slot; bookingDate separates repeats and retries. The database is
-// recreated per runner invocation, so reruns cannot collide. Add a slot here
-// when a new run books an appointment.
+// database across projects, and the seeded appointment owns 10:00-10:45 on the
+// next weekday. The direct treatment lasts 45 minutes, so each scenario/project
+// run gets a start at least 45 minutes away from every other one; bookingDate
+// separates repeats and retries. The database is recreated per runner
+// invocation, so reruns cannot collide. Add a slot here when a new run books an
+// appointment.
 const BOOKING_SLOTS = new Map([
   ["ui-booking/fullstack-chromium", "11:00"],
-  ["ui-booking/fullstack-firefox", "11:30"],
-  ["status-transition/fullstack-chromium", "12:00"],
-  ["delete-flow/fullstack-chromium", "12:30"],
-  ["patient-journey/fullstack-chromium", "13:00"],
-  ["patient-journey/fullstack-firefox", "13:30"],
-  ["patient-long-list/fullstack-chromium", "14:00"],
-  ["patient-long-list/fullstack-firefox", "14:30"],
-  ["patient-long-list/fullstack-webkit", "15:00"],
+  ["ui-booking/fullstack-firefox", "11:45"],
+  ["status-transition/fullstack-chromium", "12:30"],
+  ["delete-flow/fullstack-chromium", "13:15"],
+  ["patient-journey/fullstack-chromium", "14:00"],
+  ["patient-journey/fullstack-firefox", "14:45"],
+  ["patient-long-list/fullstack-chromium", "15:30"],
+  ["patient-long-list/fullstack-firefox", "16:15"],
+  ["patient-long-list/fullstack-webkit", "17:00"],
 ]);
 
 /**
@@ -117,6 +118,40 @@ export async function readAuthToken(page) {
         cookie.name === "authToken",
     )?.value ?? null
   );
+}
+
+// The catalogue seeded by E2eDataInitializer, both performed by the E2E dentist.
+export const DIRECT_TREATMENT = "E2E Consulta";
+export const INDICATED_TREATMENT = "E2E Tratamiento";
+
+/**
+ * Headers of the session the browser page is using.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function authHeaders(page) {
+  const token = await readAuthToken(page);
+  expect(token).toBeTruthy();
+  return { Authorization: `Bearer ${token}` };
+}
+
+/**
+ * A treatment this session can book right now.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+export async function bookableTreatment(page, name) {
+  const response = await page.request.get(
+    `${backendUrl()}/api/treatments/bookable`,
+    { headers: await authHeaders(page) },
+  );
+  expect(response.status()).toBe(200);
+  const found = (await response.json()).find(
+    (/** @type {any} */ t) => t.name === name,
+  );
+  expect(found, `${name} is bookable`).toBeTruthy();
+  return found;
 }
 
 // Role-based sessions created by auth.setup.js via real UI login (never

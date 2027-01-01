@@ -16,6 +16,7 @@ import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
+import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -28,9 +29,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -49,6 +52,19 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
 
   private final String date = nextClinicWeekday().toString();
+  private long treatment;
+
+  @BeforeEach
+  void seedTreatment() {
+    jdbcTemplate.update("INSERT INTO specialties (name) VALUES ('Race')");
+    Long specialty = jdbcTemplate.queryForObject("SELECT MAX(id) FROM specialties", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatments (name, specialty_id, direct_booking, active) VALUES ('Control', ?, true, true)",
+        specialty);
+    treatment = jdbcTemplate.queryForObject("SELECT MAX(id) FROM treatments", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, 30)", treatment);
+  }
 
   @Test
   void competingCreatesForOneDentistReserveOnlyOnce() throws Exception {
@@ -289,18 +305,31 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     assertEquals(expectedFailure, failures.getFirst().getClass());
   }
 
-  private AppointmentDTO save(long dentist, long patient, String time) {
-    return appointmentService.save(dto(null, dentist, patient, time));
+  private AppointmentDTO save(long dentist, long patient, String time) throws Exception {
+    SecurityContextHolder.getContext()
+        .setAuthentication(AppUserAuthentication.of("admin@race.test", Role.ADMIN));
+    try {
+      return appointmentService.save(dto(null, dentist, patient, time));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
   }
 
   private AppointmentDTO update(long id, long dentist, long patient, String time) throws Exception {
-    return appointmentService.update(dto(id, dentist, patient, time));
+    SecurityContextHolder.getContext()
+        .setAuthentication(AppUserAuthentication.of("admin@race.test", Role.ADMIN));
+    try {
+      return appointmentService.update(dto(id, dentist, patient, time));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
   }
 
   private AppointmentDTO dto(Long id, long dentist, long patient, String time) {
     return AppointmentDTO.builder()
         .id(id)
         .dentistId(dentist)
+        .treatmentId(id == null ? treatment : null)
         .patientId(patient)
         .date(date)
         .time(time)
@@ -339,7 +368,15 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
     dentist.setEmail("dentist" + number + "@race.test");
     dentist.setRole(Role.DENTIST);
     dentist.setRegistrationNumber(number);
-    return dentistRepository.save(dentist).getId();
+    Long id = dentistRepository.save(dentist).getId();
+    jdbcTemplate.update(
+        "INSERT INTO dentist_specialty (dentist_id, specialty_id) "
+            + "SELECT ?, specialty_id FROM treatments WHERE id = ?",
+        id,
+        treatment);
+    jdbcTemplate.update(
+        "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, ?)", id, treatment);
+    return id;
   }
 
   private long patient(int number) {

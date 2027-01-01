@@ -54,7 +54,8 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
       vi.mocked(api.apiFetch)
         .mockResolvedValueOnce(mockAppointment)
         .mockResolvedValueOnce(mockPatients)
-        .mockResolvedValueOnce(mockDentists);
+        .mockResolvedValueOnce(mockDentists)
+        .mockResolvedValueOnce([]);
 
       const event = createMockEvent({
         params: { id: "1" },
@@ -66,6 +67,9 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
         appointment: mockAppointment,
         patients: mockPatients,
         dentists: mockDentists,
+        treatments: [],
+        treatmentsError: "",
+        storedDentistIds: null,
       });
 
       expect(api.apiFetch).toHaveBeenNthCalledWith(1, "/api/appointments/1", {
@@ -163,6 +167,7 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
       const conflictResult = await actions.default(event);
       expect(conflictResult).toEqual({
         success: false,
+        conflict: true,
         error:
           "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
         oldData: expect.any(Object),
@@ -325,6 +330,7 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
       expect(result).toEqual({
         success: false,
         error: expect.stringContaining("Transición de estado inválida"),
+        reload: true,
         oldData: expect.any(Object),
       });
     });
@@ -370,6 +376,7 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
 
       expect(result).toEqual({
         success: false,
+        conflict: true,
         error: "Ya existe un turno en ese horario",
         oldData: {
           patientId: "1",
@@ -382,4 +389,126 @@ describe("Appointments Edit Route Server Actions & Loader", () => {
       });
     });
   });
+});
+
+describe("Appointment edit: treatment contract", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const stored = {
+    id: 1,
+    patientId: 10,
+    dentistId: 20,
+    treatmentId: 5,
+    treatmentName: "Control",
+    durationMinutes: 45,
+  };
+  const bookable = [
+    { id: 7, name: "Limpieza", specialty: {}, durations: [30], dentists: [] },
+  ];
+
+  /** @param {string} role @param {any} [catalogue] */
+  async function loadFor(role, catalogue) {
+    vi.mocked(api.apiFetch).mockImplementation(async (url) => {
+      if (url === "/api/appointments/1") return stored;
+      if (url === "/api/treatments/bookable") return bookable;
+      if (url === "/api/treatments") {
+        if (catalogue instanceof Error) throw catalogue;
+        return catalogue;
+      }
+      return [];
+    });
+    return /** @type {any} */ (
+      await load(
+        createMockEvent({
+          params: { id: "1" },
+          locals: { user: { id: 20, role }, authToken: "t" },
+        }),
+      )
+    );
+  }
+
+  it("asks administration's catalogue who performs the stored treatment", async () => {
+    const result = await loadFor("ADMIN", [
+      { id: 5, dentists: [{ id: 20 }, { id: 21 }] },
+    ]);
+    expect(result).toMatchObject({
+      treatments: bookable,
+      treatmentsError: "",
+      storedDentistIds: [20, 21],
+    });
+  });
+
+  it("reports a catalogue failure and keeps the appointment", async () => {
+    const result = await loadFor("ADMIN", new TypeError("fetch failed"));
+    expect(result).toMatchObject({
+      appointment: stored,
+      treatmentsError: "No pudimos cargar las prestaciones.",
+      storedDentistIds: null,
+    });
+  });
+
+  it("never asks the administrative catalogue for a dentist", async () => {
+    const result = await loadFor("DENTIST", new Error("unused"));
+    expect(result.storedDentistIds).toBeNull();
+    expect(api.apiFetch).not.toHaveBeenCalledWith(
+      "/api/treatments",
+      expect.anything(),
+    );
+  });
+
+  /** @param {string} query @param {any} [saved] */
+  async function put(query, saved = { id: 1 }) {
+    vi.mocked(api.apiFetch).mockResolvedValue(saved);
+    const event = createMockEvent({
+      params: { id: "1" },
+      request: {
+        formData: vi.fn().mockResolvedValue(new URLSearchParams(query)),
+      },
+      locals: { user: { id: 1, role: "ADMIN" }, authToken: "t" },
+    });
+    let result;
+    try {
+      result = await actions.default(event);
+    } catch (thrown) {
+      result = thrown;
+    }
+    const call = vi
+      .mocked(api.apiFetch)
+      .mock.calls.find(([, options]) => options?.method === "PUT");
+    return { result, body: JSON.parse(String(call?.[1]?.body)) };
+  }
+
+  const move =
+    "patientId=10&dentistId=21&appointmentDate=2030-07-09&appointmentTime=10:15";
+  const moved = {
+    patientId: 10,
+    dentistId: 21,
+    date: "2030-07-09",
+    time: "10:15",
+    description: "",
+  };
+
+  it("omits the treatment when the stored one is kept", async () => {
+    const { result, body } = await put(`${move}&treatmentId=`);
+    expect(result).toMatchObject({ status: 303 });
+    expect(body).toEqual(moved);
+  });
+
+  it("sends a newly chosen treatment and duration", async () => {
+    const { body } = await put(`${move}&treatmentId=7&durationMinutes=90`);
+    expect(body).toEqual({ ...moved, treatmentId: 7, durationMinutes: 90 });
+  });
+
+  it.each([null, {}, "<!doctype html>", { id: 2 }])(
+    "never announces a change from the answer %j",
+    async (saved) => {
+      const { result } = await put(`${move}&treatmentId=7`, saved);
+      expect(result).toMatchObject({
+        success: false,
+        error:
+          "No pudimos confirmar si los cambios del turno se guardaron. Revisá la lista de turnos antes de volver a intentarlo.",
+        oldData: { treatmentId: "7" },
+      });
+    },
+  );
 });

@@ -109,6 +109,27 @@ public class SecurityConfiguration {
                     return new AuthorizationDecision(isAdmin);
                   };
 
+              AuthorizationManager<RequestAuthorizationContext> bookingActiveSessionManager =
+                  (authentication, context) -> {
+                    var active = activeSessionManager.authorize(authentication, context);
+                    if (active == null || !active.isGranted()) {
+                      return new AuthorizationDecision(false);
+                    }
+                    Authentication current = authentication.get();
+                    if (current == null) {
+                      return new AuthorizationDecision(false);
+                    }
+                    var roles =
+                        current.getAuthorities().stream()
+                            .map(a -> a.getAuthority())
+                            .distinct()
+                            .toList();
+                    return new AuthorizationDecision(
+                        roles.size() == 1
+                            && java.util.Set.of("ROLE_ADMIN", "ROLE_DENTIST", "ROLE_PATIENT")
+                                .contains(roles.get(0)));
+                  };
+
               // URL rule so that other roles get 403 before their body is validated.
               AuthorizationManager<RequestAuthorizationContext> receptionSessionManager =
                   (authentication, context) -> {
@@ -152,6 +173,8 @@ public class SecurityConfiguration {
               }
               auth.requestMatchers("/admin/**")
                   .access(adminActiveSessionManager)
+                  .requestMatchers(HttpMethod.GET, "/treatments/bookable")
+                  .access(bookingActiveSessionManager)
                   .requestMatchers("/treatments", "/treatments/**")
                   .access(adminActiveSessionManager)
                   .requestMatchers("/reception/**")

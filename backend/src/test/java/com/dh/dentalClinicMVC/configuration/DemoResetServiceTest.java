@@ -99,6 +99,7 @@ class DemoResetServiceTest {
         1,
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM specialties WHERE name = 'Rollback sentinel'", Integer.class));
+    jdbcTemplate.update("DELETE FROM specialties WHERE name = 'Rollback sentinel'");
   }
 
   @Test

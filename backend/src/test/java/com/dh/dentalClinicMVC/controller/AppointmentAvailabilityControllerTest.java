@@ -43,9 +43,9 @@ class AppointmentAvailabilityControllerTest {
   private static final String ME = "patient52001@availability.test";
 
   private static final List<String> FULL_DAY =
-      List.of(
-          "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30",
-          "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30");
+      java.util.stream.IntStream.rangeClosed(0, 38)
+          .mapToObj(n -> LocalTime.of(8, 0).plusMinutes(15L * n).toString())
+          .toList();
 
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
@@ -57,6 +57,7 @@ class AppointmentAvailabilityControllerTest {
   private long otherDentist;
   private long me;
   private long otherPatient;
+  private long treatment;
 
   @BeforeEach
   void createPeople() throws Exception {
@@ -64,10 +65,24 @@ class AppointmentAvailabilityControllerTest {
     otherDentist = createDentist(42002);
     me = createPatient(52001);
     otherPatient = createPatient(52002);
+    jdbcTemplate.update("INSERT INTO specialties (name) VALUES ('Availability')");
+    Long specialty = jdbcTemplate.queryForObject("SELECT MAX(id) FROM specialties", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatments (name, specialty_id, direct_booking, active) VALUES ('Availability', ?, true, true)",
+        specialty);
+    treatment = jdbcTemplate.queryForObject("SELECT MAX(id) FROM treatments", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, 30)", treatment);
+    jdbcTemplate.update(
+        "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, ?), (?, ?)",
+        dentist,
+        treatment,
+        otherDentist,
+        treatment);
   }
 
   @Test
-  void aFreeDayOffersEveryHalfHourStartInOrder() throws Exception {
+  void aFreeDayOffersEveryQuarterHourStartInOrder() throws Exception {
     assertStarts(dentist, date, FULL_DAY);
   }
 
@@ -75,7 +90,7 @@ class AppointmentAvailabilityControllerTest {
   void offGridDentistAppointmentBlocksBothNeighbouringStarts() throws Exception {
     insertLegacy(dentist, otherPatient, "10:15");
 
-    assertStarts(dentist, date, without("10:00", "10:30"));
+    assertStarts(dentist, date, without("10:15"));
     assertStarts(otherDentist, date, FULL_DAY);
   }
 
@@ -108,7 +123,7 @@ class AppointmentAvailabilityControllerTest {
   @Test
   void cancellingRestoresTheBlockedStarts() throws Exception {
     long id = insertLegacy(dentist, me, "10:15");
-    assertStarts(dentist, date, without("10:00", "10:30"));
+    assertStarts(dentist, date, without("10:15"));
 
     mockMvc
         .perform(
@@ -124,8 +139,8 @@ class AppointmentAvailabilityControllerTest {
 
   @Test
   void aFullyBookedDayIsAnEmptyArray() throws Exception {
-    for (String start : FULL_DAY) {
-      book(dentist, otherPatient, start);
+    for (int i = 0; i < FULL_DAY.size(); i += 2) {
+      book(dentist, otherPatient, FULL_DAY.get(i));
     }
 
     assertStarts(dentist, date, List.of());
@@ -302,7 +317,8 @@ class AppointmentAvailabilityControllerTest {
       long dentistId, String day) {
     return get("/appointments/availability")
         .param("dentistId", String.valueOf(dentistId))
-        .param("date", day);
+        .param("date", day)
+        .param("treatmentId", String.valueOf(treatment));
   }
 
   private void assertStarts(long dentistId, String day, List<String> expected) throws Exception {
@@ -322,17 +338,23 @@ class AppointmentAvailabilityControllerTest {
 
   private static List<String> without(String... taken) {
     List<String> free = new ArrayList<>(FULL_DAY);
-    free.removeAll(List.of(taken));
+    for (String time : taken) {
+      LocalTime start = LocalTime.parse(time);
+      free.remove(start.minusMinutes(15).toString());
+      free.remove(start.toString());
+      free.remove(start.plusMinutes(15).toString());
+    }
     return free;
   }
 
   private long book(long dentistId, long patientId, String time) throws Exception {
-    return create(
-        "/appointments",
-        new AppointmentRequestDTO(dentistId, patientId, date, time, "private reason"));
+    AppointmentRequestDTO request =
+        new AppointmentRequestDTO(dentistId, patientId, date, time, "private reason");
+    request.setTreatmentId(treatment);
+    return create("/appointments", request);
   }
 
-  /** Off-grid starts can no longer be booked; only rows stored before that rule have them. */
+  /** Inserts an existing appointment independently of the current booking contract. */
   private long insertLegacy(long dentistId, long patientId, String time) {
     jdbcTemplate.update(
         "INSERT INTO appointments (patient_id, dentist_id, date, time, description, status) "

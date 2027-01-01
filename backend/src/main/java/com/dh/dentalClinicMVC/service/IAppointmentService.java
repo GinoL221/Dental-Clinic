@@ -12,7 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface IAppointmentService {
-  AppointmentDTO save(AppointmentDTO appointmentDTO);
+  AppointmentDTO save(AppointmentDTO appointmentDTO) throws ResourceNotFoundException;
 
   Optional<AppointmentDTO> findById(Long id);
 

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public final class AppointmentScheduleValidator {
 
   /** Distance between two offered starts. */
-  public static final Duration SLOT_STEP = Duration.ofMinutes(30);
+  public static final Duration SLOT_STEP = Duration.ofMinutes(15);
 
   public static final int DEFAULT_DURATION_MINUTES = 30;
   public static final LocalTime FIRST_START = LocalTime.of(8, 0);
@@ -46,7 +46,7 @@ public final class AppointmentScheduleValidator {
     }
     if (Duration.between(FIRST_START, time).toSeconds() % SLOT_STEP.toSeconds() != 0) {
       throw new IllegalArgumentException(
-          "Los turnos empiezan en punto o y media, por ejemplo 10:00 o 10:30");
+          "Los turnos empiezan cada 15 minutos, por ejemplo 10:00 o 10:15");
     }
   }
 
@@ -61,6 +61,15 @@ public final class AppointmentScheduleValidator {
   }
 
   public ValidatedSchedule validateSchedule(String dateStr, String timeStr, Appointment existing) {
+    return validateSchedule(
+        dateStr,
+        timeStr,
+        existing,
+        existing == null ? DEFAULT_DURATION_MINUTES : existing.getDurationMinutes());
+  }
+
+  public ValidatedSchedule validateSchedule(
+      String dateStr, String timeStr, Appointment existing, int durationMinutes) {
     DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     LocalDate date;
     try {
@@ -91,8 +100,7 @@ public final class AppointmentScheduleValidator {
     boolean keepsSchedule =
         existing != null && existing.getDate().equals(date) && existing.getTime().equals(time);
     if (!keepsSchedule) {
-      requireReservableStart(
-          time, existing != null ? existing.getDurationMinutes() : DEFAULT_DURATION_MINUTES);
+      requireReservableStart(time, durationMinutes);
       if (date.equals(today) && time.isBefore(now.toLocalTime())) {
         throw new IllegalArgumentException("La hora seleccionada ya pasó");
       }

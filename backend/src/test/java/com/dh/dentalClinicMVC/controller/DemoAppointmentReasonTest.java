@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -50,9 +51,12 @@ class DemoAppointmentReasonTest {
   @Autowired private IAppointmentRepository appointments;
   @Autowired private IDentistRepository dentists;
   @Autowired private IPatientRepository patients;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private Dentist dentist;
   private Patient patient;
+  private long treatment;
+  private long specialty;
 
   @BeforeEach
   void setUp() {
@@ -63,6 +67,10 @@ class DemoAppointmentReasonTest {
     newDentist.setRole(Role.DENTIST);
     newDentist.setRegistrationNumber(8801);
     dentist = dentists.save(newDentist);
+    treatment = BookingTreatmentFixture.create(jdbcTemplate, "Reason booking", dentist.getId());
+    specialty =
+        jdbcTemplate.queryForObject(
+            "SELECT specialty_id FROM treatments WHERE id = ?", Long.class, treatment);
 
     Patient newPatient = new Patient();
     newPatient.setFirstName("Reason");
@@ -79,6 +87,9 @@ class DemoAppointmentReasonTest {
     appointments.deleteAll();
     patients.deleteAll();
     dentists.deleteAll();
+    jdbcTemplate.update("DELETE FROM treatment_durations WHERE treatment_id = ?", treatment);
+    jdbcTemplate.update("DELETE FROM treatments WHERE id = ?", treatment);
+    jdbcTemplate.update("DELETE FROM specialties WHERE id = ?", specialty);
   }
 
   @ParameterizedTest
@@ -96,7 +107,7 @@ class DemoAppointmentReasonTest {
         .perform(
             post("/appointments")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body("09:00", reason)))
+                .content(body("09:00", reason, true)))
         .andExpect(status().isCreated());
   }
 
@@ -107,7 +118,7 @@ class DemoAppointmentReasonTest {
         .perform(
             post("/appointments")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body("09:00", reason)))
+                .content(body("09:00", reason, true)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.status").value(400))
         .andExpect(jsonPath("$.message").isNotEmpty());
@@ -123,7 +134,7 @@ class DemoAppointmentReasonTest {
         .perform(
             put("/appointments/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body("10:00", LEGACY)))
+                .content(body("10:00", LEGACY, true)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value(LEGACY));
 
@@ -156,7 +167,7 @@ class DemoAppointmentReasonTest {
         .perform(
             put("/appointments/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body("10:00", "Otro texto libre")))
+                .content(body("10:00", "Otro texto libre", true)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.status").value(400));
 
@@ -177,12 +188,19 @@ class DemoAppointmentReasonTest {
   }
 
   private String body(String time, String reason) throws Exception {
+    return body(time, reason, false);
+  }
+
+  private String body(String time, String reason, boolean selectTreatment) throws Exception {
     Map<String, Object> body = new HashMap<>();
     body.put("dentistId", dentist.getId());
     body.put("patientId", patient.getId());
     body.put("date", NextWeekday.fromToday().toString());
     body.put("time", time);
     body.put("description", reason);
+    if (selectTreatment) {
+      body.put("treatmentId", treatment);
+    }
     return objectMapper.writeValueAsString(body);
   }
 }

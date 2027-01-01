@@ -632,7 +632,7 @@
 
 .patient-times {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: var(--s-2);
 }
 
@@ -662,6 +662,15 @@
 
 .patient-blank .btn {
   margin-top: var(--s-4);
+}
+
+/* The specialty heads its own radios, under the legend. */
+h2.patient-slot-title {
+  line-height: 1.25;
+}
+
+.patient-times .patient-choice {
+  white-space: nowrap;
 }
 
 .patient-field-error {

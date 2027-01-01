@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,15 @@ public class AppointmentConflictTest {
   @Autowired private MockMvc mockMvc;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
+
+  private Long treatment;
+
+  private String bookingBody(AppointmentRequestDTO request) {
+    request.setTreatmentId(treatment);
+    return objectMapper.writeValueAsString(request);
+  }
 
   private Long createDentist(int regNum, String email) throws Exception {
     Map<String, Object> dentist = new HashMap<>();
@@ -52,7 +62,13 @@ public class AppointmentConflictTest {
             .getResponse()
             .getContentAsString();
 
-    return objectMapper.readTree(response).get("id").asLong();
+    Long id = objectMapper.readTree(response).get("id").asLong();
+    if (treatment == null) {
+      treatment = BookingTreatmentFixture.create(jdbcTemplate, "Conflict booking", id);
+    } else {
+      BookingTreatmentFixture.enable(jdbcTemplate, treatment, id);
+    }
+    return id;
   }
 
   private Long createPatient(int cardId, String email) throws Exception {
@@ -103,7 +119,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1)))
+                .content(bookingBody(app1)))
         .andExpect(status().isCreated());
 
     // Create duplicate appointment -> 409
@@ -114,7 +130,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app2)))
+                .content(bookingBody(app2)))
         .andExpect(status().isConflict());
   }
 
@@ -134,7 +150,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app1)))
+                .content(bookingBody(app1)))
         .andExpect(status().isCreated());
 
     // Different slot, same dentist -> 201
@@ -145,7 +161,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app2)))
+                .content(bookingBody(app2)))
         .andExpect(status().isCreated());
 
     // Same slot, different dentist -> 201
@@ -156,7 +172,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app3)))
+                .content(bookingBody(app3)))
         .andExpect(status().isCreated());
   }
 
@@ -176,7 +192,7 @@ public class AppointmentConflictTest {
                 post("/appointments")
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(app1)))
+                    .content(bookingBody(app1)))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
@@ -202,7 +218,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app2)))
+                .content(bookingBody(app2)))
         .andExpect(status().isCreated());
   }
 
@@ -221,7 +237,7 @@ public class AppointmentConflictTest {
                 post("/appointments")
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(app1)))
+                    .content(bookingBody(app1)))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
@@ -257,7 +273,7 @@ public class AppointmentConflictTest {
                 post("/appointments")
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(app1)))
+                    .content(bookingBody(app1)))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
@@ -272,7 +288,7 @@ public class AppointmentConflictTest {
             post("/appointments")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(app2)))
+                .content(bookingBody(app2)))
         .andExpect(status().isCreated());
 
     // Update App 1 to target Dentist 2 at 10:00 -> 409

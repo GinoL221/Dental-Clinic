@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +35,8 @@ class AppointmentSearchAuthorizationTest {
   @Autowired private MockMvc mockMvc;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   @WithMockAppUser(username = "patient-search-owner@test.com", role = Role.PATIENT)
@@ -202,9 +205,12 @@ class AppointmentSearchAuthorizationTest {
 
   private void createAppointmentAsAdmin(long dentistId, long patientId, String description)
       throws Exception {
+    long treatment =
+        BookingTreatmentFixture.create(jdbcTemplate, "Search booking " + dentistId, dentistId);
     AppointmentRequestDTO request =
         new AppointmentRequestDTO(
             dentistId, patientId, NextWeekday.fromToday().toString(), "10:00", description);
+    request.setTreatmentId(treatment);
 
     mockMvc
         .perform(

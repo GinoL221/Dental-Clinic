@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -35,6 +36,10 @@ public class AppointmentStatusTransitionControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
+
+  private final Map<Long, Long> treatments = new HashMap<>();
 
   private static org.springframework.test.web.servlet.request.RequestPostProcessor
       adminRequestPostProcessor() {
@@ -93,8 +98,13 @@ public class AppointmentStatusTransitionControllerTest {
 
   private Long createAppointment(Long dentistId, Long patientId, String date, String time)
       throws Exception {
+    long treatment =
+        treatments.computeIfAbsent(
+            dentistId,
+            id -> BookingTreatmentFixture.create(jdbcTemplate, "Status booking " + id, id));
     AppointmentRequestDTO dto =
-        new AppointmentRequestDTO(dentistId, patientId, date, time, "Regular checkup");
+        new AppointmentRequestDTO(
+            dentistId, patientId, date, time, "Regular checkup", treatment, null);
 
     String response =
         mockMvc

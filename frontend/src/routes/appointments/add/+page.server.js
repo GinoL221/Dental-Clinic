@@ -9,6 +9,10 @@ import {
   resolveMutationError,
 } from "../../../lib/serverErrors.js";
 import {
+  loadBookableTreatments,
+  readTreatmentChoice,
+} from "../../../lib/server/booking.js";
+import {
   requireClinicRole,
   requireSession,
 } from "../../../lib/sessionGuard.js";
@@ -21,7 +25,12 @@ import { parseNumericId } from "../../../lib/validation/routeId.js";
  * @param {any} receipt
  */
 function isBookingReceipt(receipt) {
-  return Boolean(receipt?.id && receipt.date && receipt.time);
+  return Boolean(
+    receipt?.date &&
+    receipt.time &&
+    receipt.treatmentName &&
+    receipt.durationMinutes,
+  );
 }
 
 /** @type {import('./$types').PageServerLoad} */
@@ -32,11 +41,12 @@ export async function load({ locals, url }) {
   const isDentist = user.role === "DENTIST";
 
   try {
-    const [patients, dentists] = await Promise.all([
+    const [patients, dentists, catalogue] = await Promise.all([
       isPatient
         ? Promise.resolve([])
         : apiFetch("/api/patients", { headers: getAuthHeaders(token) }),
       apiFetch("/api/dentists", { headers: getAuthHeaders(token) }),
+      loadBookableTreatments(token),
     ]);
 
     if (isPatient) {
@@ -53,44 +63,15 @@ export async function load({ locals, url }) {
         rawDate && validateBookingDate(rawDate) === "" ? rawDate : "";
       const fromCover = searchParams?.get("fromCover") === "1";
 
-      /** @type {string[] | null} */
-      let initialSlots = null;
-      let initialSlotsError = "";
-
-      if (initialDentistId && initialDate) {
-        try {
-          const slots = await apiFetch(
-            `/api/appointments/availability?dentistId=${initialDentistId}&date=${encodeURIComponent(initialDate)}`,
-            { headers: getAuthHeaders(token) },
-          );
-          if (
-            Array.isArray(slots) &&
-            slots.every((slot) => typeof slot === "string")
-          ) {
-            initialSlots = slots;
-          } else {
-            initialSlotsError =
-              "No pudimos consultar los horarios libres en este momento.";
-          }
-        } catch (availErr) {
-          initialSlotsError = resolveMutationError(availErr, {
-            uncertainMessage:
-              "No pudimos consultar los horarios libres en este momento.",
-            fallbackMessage: "No pudimos consultar los horarios libres.",
-          });
-        }
-      }
-
       return {
         patients: [],
         dentists,
+        ...catalogue,
         isPatient: true,
         user,
         initialDentistId,
         initialDate,
         fromCover,
-        initialSlots,
-        initialSlotsError,
         clinicNowIso: new Date().toISOString(),
       };
     }
@@ -98,6 +79,7 @@ export async function load({ locals, url }) {
     return {
       patients,
       dentists,
+      ...catalogue,
       isPatient: false,
       user,
       ...(isDentist
@@ -133,6 +115,8 @@ export const actions = {
     const appointmentTime = String(data.get("appointmentTime") || "");
     const description = String(data.get("description") || "");
 
+    const treatment = readTreatmentChoice(data);
+
     let resolvedPatientId = null;
     if (isPatient) {
       resolvedPatientId = locals.user.id;
@@ -153,6 +137,7 @@ export const actions = {
       date: appointmentDate,
       time: appointmentTime,
       description: description || "",
+      ...treatment.body,
     };
 
     try {
@@ -165,11 +150,14 @@ export const actions = {
         body: JSON.stringify(appointmentData),
       });
 
+      // Thrown without a status, so it is reported like a lost response.
+      if (
+        !parseNumericId(created?.id) ||
+        (isPatient && !isBookingReceipt(created))
+      ) {
+        throw new Error("Invalid booking receipt");
+      }
       if (isPatient) {
-        // Thrown without a status, so it is reported like a lost response.
-        if (!isBookingReceipt(created)) {
-          throw new Error("Invalid booking receipt");
-        }
         return {
           success: true,
           confirmedAppointment: created,
@@ -190,7 +178,9 @@ export const actions = {
               conflict: err.status === 409,
               uncertain: isUncertainBackendError(err),
             }
-          : {}),
+          : err.status === 409
+            ? { conflict: true }
+            : {}),
         // A validation 400 carries fieldErrors whose joined message would duplicate
         // what FormCard's list and the inline marks already show — expose the map alone.
         ...(err.fieldErrors && typeof err.fieldErrors === "object"
@@ -209,6 +199,7 @@ export const actions = {
           appointmentDate,
           appointmentTime,
           description,
+          ...treatment.oldData,
         },
       };
     }

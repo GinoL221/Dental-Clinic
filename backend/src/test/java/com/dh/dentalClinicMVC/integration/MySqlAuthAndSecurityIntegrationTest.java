@@ -282,6 +282,7 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
     // IDOR override: PATIENT A creating appointment with patientId = B persists own ID A in MySQL
     AppointmentRequestDTO spoofedAppointment =
         new AppointmentRequestDTO(dentistId, patientB.id(), date, "10:30", "Intento otro paciente");
+    spoofedAppointment.setTreatmentId(treatmentFor(dentistId));
     String createdAppointmentJson =
         mockMvc
             .perform(
@@ -329,6 +330,7 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
 
     AppointmentRequestDTO tamperDentistB =
         new AppointmentRequestDTO(dentistB.id(), patient.id(), date, "11:30", "Modificado por A");
+    tamperDentistB.setTreatmentId(treatmentFor(dentistB.id()));
     mockMvc
         .perform(
             put("/appointments/{id}", dentistBAppointmentId)
@@ -584,6 +586,33 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
         node.get("id").asLong(), email, node.get("temporaryPassword").asString());
   }
 
+  private long treatmentFor(long dentistId) {
+    String name = "Security booking " + dentistId;
+    var existing =
+        jdbcTemplate.queryForList("SELECT id FROM treatments WHERE name = ?", Long.class, name);
+    if (!existing.isEmpty()) {
+      return existing.getFirst();
+    }
+    jdbcTemplate.update("INSERT INTO specialties (name) VALUES (?)", name);
+    Long specialty = jdbcTemplate.queryForObject("SELECT MAX(id) FROM specialties", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO dentist_specialty (dentist_id, specialty_id) VALUES (?, ?)",
+        dentistId,
+        specialty);
+    jdbcTemplate.update(
+        "INSERT INTO treatments (name, specialty_id, direct_booking, active) VALUES (?, ?, true, true)",
+        name,
+        specialty);
+    Long treatment = jdbcTemplate.queryForObject("SELECT MAX(id) FROM treatments", Long.class);
+    jdbcTemplate.update(
+        "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, 30)", treatment);
+    jdbcTemplate.update(
+        "INSERT INTO dentist_treatment (dentist_id, treatment_id) VALUES (?, ?)",
+        dentistId,
+        treatment);
+    return treatment;
+  }
+
   private Long createAppointment(
       String adminAuth,
       Long dentistId,
@@ -594,6 +623,7 @@ class MySqlAuthAndSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
       throws Exception {
     AppointmentRequestDTO dto =
         new AppointmentRequestDTO(dentistId, patientId, date, time, description);
+    dto.setTreatmentId(treatmentFor(dentistId));
     String response =
         mockMvc
             .perform(

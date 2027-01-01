@@ -4,7 +4,7 @@
  * enforced in `backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java`.
  */
 export const APPOINTMENT_HOURS_HELP =
-  "Atención de lunes a viernes. Turnos de 30 minutos, en punto o y media, con inicios de 08:00 a 17:30.";
+  "Atención de lunes a viernes, de 08:00 a 18:00. Los turnos empiezan cada 15 minutos, por ejemplo 10:00 o 10:15.";
 
 /**
  * Formats a YYYY-MM-DD date string as DD/MM/YYYY.

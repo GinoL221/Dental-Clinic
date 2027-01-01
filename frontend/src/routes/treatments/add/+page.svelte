@@ -13,6 +13,8 @@
 
   let isSubmitting = false;
   let lost = false;
+  // From sending until the answer: earlier messages no longer apply.
+  let stale = false;
   /** @type {HTMLElement | null} */
   let banner = null;
 
@@ -20,10 +22,12 @@
     onStart: () => {
       isSubmitting = true;
       lost = false;
+      stale = true;
     },
     onDone: async (wasLost) => {
       isSubmitting = false;
       lost = wasLost;
+      stale = wasLost;
       await tick();
       banner?.focus();
     },
@@ -33,7 +37,8 @@
   $: typed = form?.oldData;
   let specialtyId = "";
   $: if (typed) specialtyId = typed.specialtyId;
-  $: specialtyError = fieldErrorFor(form?.fieldErrors, "specialtyId");
+  $: fieldErrors = stale ? undefined : form?.fieldErrors;
+  $: specialtyError = fieldErrorFor(fieldErrors, "specialtyId");
 </script>
 
 <svelte:head>
@@ -45,8 +50,10 @@
   subtitle="Se crea activa. Después habilitás a quienes la realizan."
   error={lost
     ? "No pudimos confirmar si la prestación se creó. Revisá la lista de prestaciones antes de volver a intentarlo."
-    : form?.error}
-  fieldErrors={lost ? undefined : form?.fieldErrors}
+    : stale
+      ? undefined
+      : form?.error}
+  {fieldErrors}
   bind:errorBannerEl={banner}
   backHref="/treatments"
   backLabel="Volver a las prestaciones"
@@ -62,7 +69,7 @@
         Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
       </p>
 
-      <TreatmentFields values={typed ?? EMPTY} fieldErrors={form?.fieldErrors}>
+      <TreatmentFields values={typed ?? EMPTY} {fieldErrors}>
         <div class="mb-3">
           <label for="specialtyId" class="form-label"
             >Especialidad <span aria-hidden="true">*</span></label

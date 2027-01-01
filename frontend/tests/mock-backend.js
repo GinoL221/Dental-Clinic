@@ -182,6 +182,126 @@ function createInitialPatients() {
   };
 }
 
+// What the booking roles can choose. A treatment with several durations needs
+// an indication, so only a dentist sees it.
+const bookableTreatments = [
+  {
+    id: 201,
+    name: "Control",
+    specialty: 11,
+    durations: [30],
+    dentists: [1, 2],
+  },
+  { id: 202, name: "Limpieza", specialty: 11, durations: [45], dentists: [1] },
+  {
+    id: 203,
+    name: "Extracción",
+    specialty: 12,
+    durations: [60, 90],
+    dentists: [2],
+  },
+];
+const bookingSpecialties = [
+  { id: 11, name: "Odontología general" },
+  { id: 12, name: "Cirugía oral" },
+];
+let emptyCatalogue = false;
+/** The next save of an appointment answers that the start was just taken. */
+let rejectNextSave = false;
+
+/** @param {{ id: number, role: string }} user */
+function bookableFor(user) {
+  if (emptyCatalogue) return [];
+  return bookableTreatments
+    .filter((t) => user.role === "DENTIST" || t.durations.length === 1)
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      specialty: bookingSpecialties.find((s) => s.id === t.specialty),
+      durations: t.durations,
+      dentists: t.dentists
+        .filter((id) => user.role !== "DENTIST" || id === user.id)
+        .map((id) =>
+          id === 2
+            ? {
+                id,
+                firstName: dentist2State.firstName,
+                lastName: dentist2State.lastName,
+              }
+            : { id, firstName: "Carlos", lastName: "Pérez" },
+        ),
+    }))
+    .filter((t) => t.dentists.length > 0);
+}
+
+/**
+ * The rules the real service applies to a chosen treatment.
+ *
+ * @param {any} payload
+ * @param {{ id: number, role: string }} user
+ * @param {number} dentistId
+ * @returns {{ status: number, message: string } | { treatmentId: number, treatmentName: string, durationMinutes: number }}
+ */
+function chooseTreatment(payload, user, dentistId) {
+  const treatment = bookableTreatments.find(
+    (t) => t.id === Number(payload.treatmentId),
+  );
+  if (!treatment) return { status: 404, message: "Prestación no encontrada" };
+  if (user.role !== "DENTIST" && treatment.durations.length > 1) {
+    return {
+      status: 409,
+      message: "Esta prestación requiere indicación. Consultá a un odontólogo.",
+    };
+  }
+  if (!treatment.dentists.includes(dentistId)) {
+    return {
+      status: 409,
+      message:
+        "El odontólogo no está habilitado para esta prestación. Elegí otro.",
+    };
+  }
+  const duration =
+    payload.durationMinutes == null
+      ? treatment.durations.length === 1
+        ? treatment.durations[0]
+        : null
+      : Number(payload.durationMinutes);
+  if (duration === null || !treatment.durations.includes(duration)) {
+    return { status: 400, message: "Indicá una duración permitida." };
+  }
+  return {
+    treatmentId: treatment.id,
+    treatmentName: treatment.name,
+    durationMinutes: duration,
+  };
+}
+
+/**
+ * Whether an active appointment of either participant shares the interval.
+ *
+ * @param {{ date: string, start: number, duration: number, dentistId: number, patientId?: number, except?: number }} wanted
+ */
+function overlapsBooked({
+  date,
+  start,
+  duration,
+  dentistId,
+  patientId,
+  except,
+}) {
+  return appointmentsState.some((appt) => {
+    if (appt.date !== date || appt.id === except) return false;
+    if (appt.status === "CANCELLED") return false;
+    if (appt.dentistId !== dentistId && appt.patientId !== patientId) {
+      return false;
+    }
+    const other = toMinutes(appt.time);
+    return (
+      start < other + (appt.durationMinutes ?? 30) && other < start + duration
+    );
+  });
+}
+
 function createInitialAppointments() {
   const today = getClinicNow().isoDate;
   const nextDay = shiftWeekdays(today, 1);
@@ -207,6 +327,9 @@ function createInitialAppointments() {
       time: "10:30",
       description: "Control semestral",
       status: "SCHEDULED",
+      treatmentId: 201,
+      treatmentName: "Control",
+      durationMinutes: 30,
     },
     {
       id: 12,
@@ -253,6 +376,8 @@ function resetTestState() {
   patientsState = createInitialPatients();
   appointmentsState = createInitialAppointments();
   nextAppointmentId = 100;
+  emptyCatalogue = false;
+  rejectNextSave = false;
   lastDentistUpdate = null;
   lastAppointmentUpdate = null;
 }
@@ -664,6 +789,15 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    // `?empty=1` leaves nothing to book; `?reject=1` fails the next save.
+    if (req.method === "POST" && url.pathname === "/api/__test/booking") {
+      emptyCatalogue = url.searchParams.has("empty");
+      rejectNextSave = url.searchParams.has("reject");
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/__test/last-requests") {
       res.writeHead(200);
       res.end(JSON.stringify({ lastDentistUpdate, lastAppointmentUpdate }));
@@ -850,6 +984,37 @@ const server = http.createServer((req, res) => {
       req.headers.authorization === "Bearer mock-catalogue-token" &&
       catalogueApi(res, req.method ?? "GET", url.pathname, body)
     ) {
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/treatments/bookable") {
+      if (user?.role === "RECEPTIONIST") {
+        res.writeHead(403);
+        res.end(JSON.stringify({ message: "Acceso denegado" }));
+        return;
+      }
+      res.writeHead(200);
+      res.end(JSON.stringify(user ? bookableFor(user) : []));
+      return;
+    }
+
+    // Administration reads who performs a stored treatment.
+    if (
+      req.method === "GET" &&
+      url.pathname === "/api/treatments" &&
+      user?.role === "ADMIN"
+    ) {
+      res.writeHead(200);
+      res.end(
+        JSON.stringify(
+          bookableTreatments.map((t) => ({
+            id: t.id,
+            name: t.name,
+            durations: t.durations,
+            dentists: t.dentists.map((id) => ({ id })),
+          })),
+        ),
+      );
       return;
     }
 
@@ -1204,37 +1369,52 @@ const server = http.createServer((req, res) => {
         );
         return;
       }
+      const excluded = appointmentsState.find(
+        (appt) => appt.id === Number(url.searchParams.get("appointmentId")),
+      );
+      const treatmentId = url.searchParams.get("treatmentId");
+      if (!user || (!treatmentId && !excluded)) {
+        res.writeHead(400);
+        res.end(
+          JSON.stringify({
+            message: "Elegí una prestación o un turno para consultar horarios.",
+          }),
+        );
+        return;
+      }
+      let duration = excluded?.durationMinutes ?? 30;
+      if (treatmentId) {
+        const choice = chooseTreatment(
+          {
+            treatmentId,
+            durationMinutes: url.searchParams.get("durationMinutes"),
+          },
+          user,
+          dentistId,
+        );
+        if ("status" in choice) {
+          res.writeHead(choice.status);
+          res.end(JSON.stringify({ message: choice.message }));
+          return;
+        }
+        duration = choice.durationMinutes;
+      }
       if (isWeekendIso(date)) {
         res.writeHead(200);
         res.end(JSON.stringify([]));
         return;
       }
       const clinicNow = getClinicNow();
-      const firstMin = 8 * 60;
-      const lastMin = 17 * 60 + 30;
-      const busy = appointmentsState.filter((appt) => {
-        if (appt.date !== date) return false;
-        if (appt.status === "CANCELLED" || appt.status === "CANCELED") {
-          return false;
-        }
-        return (
-          appt.dentistId === dentistId ||
-          (user?.role === "PATIENT" && appt.patientId === user.id)
-        );
-      });
+      const patientId =
+        user.role === "PATIENT"
+          ? user.id
+          : Number(url.searchParams.get("patientId")) || excluded?.patientId;
       const freeSlots = [];
-      for (let m = firstMin; m <= lastMin; m += 30) {
-        if (date === clinicNow.isoDate && m <= clinicNow.minutesOfDay) {
-          continue;
-        }
-        if (date < clinicNow.isoDate) {
-          continue;
-        }
-        const overlaps = busy.some((appt) => {
-          const apptMin = toMinutes(appt.time);
-          return !Number.isNaN(apptMin) && Math.abs(m - apptMin) < 30;
-        });
-        if (!overlaps) {
+      for (let m = 8 * 60; m + duration <= 18 * 60; m += 15) {
+        if (date === clinicNow.isoDate && m <= clinicNow.minutesOfDay) continue;
+        if (date < clinicNow.isoDate) continue;
+        const wanted = { date, start: m, duration, dentistId, patientId };
+        if (!overlapsBooked({ ...wanted, except: excluded?.id })) {
           freeSlots.push(toHHMM(m));
         }
       }
@@ -1265,30 +1445,42 @@ const server = http.createServer((req, res) => {
           );
           return;
         }
-        const hasConflict = appointmentsState.some((appt) => {
-          if (appt.date !== date) return false;
-          if (appt.status === "CANCELLED" || appt.status === "CANCELED") {
-            return false;
-          }
-          if (
-            appt.dentistId !== targetDentistId &&
-            appt.patientId !== targetPatientId
-          ) {
-            return false;
-          }
-          const apptMin = toMinutes(appt.time);
-          return !Number.isNaN(apptMin) && Math.abs(slotMin - apptMin) < 30;
-        });
-        if (hasConflict) {
+        if (!user || payload.treatmentId == null) {
+          res.writeHead(400);
+          res.end(
+            JSON.stringify({
+              message: "Elegí una prestación para reservar el turno.",
+            }),
+          );
+          return;
+        }
+        const choice = chooseTreatment(payload, user, targetDentistId);
+        if ("status" in choice) {
+          res.writeHead(choice.status);
+          res.end(JSON.stringify({ message: choice.message }));
+          return;
+        }
+        if (
+          rejectNextSave ||
+          overlapsBooked({
+            date,
+            start: slotMin,
+            duration: choice.durationMinutes,
+            dentistId: targetDentistId,
+            patientId: targetPatientId,
+          })
+        ) {
+          rejectNextSave = false;
           res.writeHead(409);
           res.end(
             JSON.stringify({
-              message: "Ya existe un turno que se superpone con ese horario.",
+              message: "El odontólogo ya tiene un turno en esa fecha y hora",
             }),
           );
           return;
         }
         const created = {
+          ...choice,
           id: nextAppointmentId++,
           patientId: targetPatientId,
           dentistId: targetDentistId,
@@ -1347,47 +1539,78 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    if (req.method === "GET" && url.pathname === "/api/appointments/1") {
+    const oneMatch = /^\/api\/appointments\/(\d+)$/.exec(url.pathname);
+    const stored =
+      oneMatch &&
+      appointmentsState.find((item) => item.id === Number(oneMatch[1]));
+
+    if (req.method === "GET" && stored) {
       res.writeHead(200);
-      res.end(
-        JSON.stringify({
-          id: 1,
-          patientId: 1,
-          dentistId: 2,
-          date: "2026-12-01",
-          time: "10:00",
-          description: "Control",
-          status: "SCHEDULED",
-        }),
-      );
+      res.end(JSON.stringify(stored));
       return;
     }
 
-    if (req.method === "PUT" && url.pathname === "/api/appointments/1") {
+    if (req.method === "PUT" && stored && user) {
       try {
         const payload = JSON.parse(body);
+        const reject = (
+          /** @type {number} */ status,
+          /** @type {string} */ message,
+        ) => {
+          res.writeHead(status);
+          res.end(JSON.stringify({ message }));
+        };
         if (payload.description === "TRIGGER_ERROR") {
-          res.writeHead(400);
-          res.end(JSON.stringify({ message: "Horario no disponible" }));
-          return;
+          return reject(400, "Horario no disponible");
         }
         if (
           payload.dentistId === null ||
           payload.dentistId === undefined ||
           Array.isArray(payload.dentistId)
         ) {
-          res.writeHead(400);
-          res.end(JSON.stringify({ message: "dentistId inválido" }));
-          return;
+          return reject(400, "dentistId inválido");
+        }
+        const keeps =
+          payload.treatmentId == null &&
+          payload.date === stored.date &&
+          payload.time === stored.time &&
+          payload.dentistId === stored.dentistId &&
+          payload.patientId === stored.patientId;
+        let choice = {
+          treatmentId: stored.treatmentId,
+          treatmentName: stored.treatmentName,
+          durationMinutes: stored.durationMinutes ?? 30,
+        };
+        if (payload.treatmentId != null) {
+          const next = chooseTreatment(payload, user, payload.dentistId);
+          if ("status" in next) return reject(next.status, next.message);
+          choice = next;
+        } else if (!keeps && !stored.treatmentId) {
+          return reject(400, "Elegí una prestación para modificar el turno.");
+        }
+        if (
+          rejectNextSave ||
+          (!keeps &&
+            overlapsBooked({
+              date: payload.date,
+              start: toMinutes(payload.time),
+              duration: choice.durationMinutes,
+              dentistId: payload.dentistId,
+              patientId: payload.patientId,
+              except: stored.id,
+            }))
+        ) {
+          rejectNextSave = false;
+          return reject(
+            409,
+            "El odontólogo ya tiene un turno en esa fecha y hora",
+          );
         }
         lastAppointmentUpdate = payload;
+        // The appointment is not rewritten: other specs read the same row.
         res.writeHead(200);
         res.end(
-          JSON.stringify({
-            id: 1,
-            ...payload,
-            status: "SCHEDULED",
-          }),
+          JSON.stringify({ ...stored, ...payload, ...choice, id: stored.id }),
         );
       } catch {
         res.writeHead(400);
