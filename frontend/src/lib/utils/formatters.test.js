@@ -72,15 +72,19 @@ describe("formatters", () => {
           dentistName: 'Dra. "Maria" Gomez',
           date: "2026-11-11",
           time: "10:00",
+          durationMinutes: 45,
+          treatmentName: "Limpieza",
           status: "SCHEDULED",
         },
       ];
 
       const csv = generateAppointmentsCsv(items);
       const lines = csv.split("\r\n");
-      expect(lines[0]).toBe("id,patientName,dentistName,date,time,status");
+      expect(lines[0]).toBe(
+        "id,patientName,dentistName,date,time,endTime,treatment,status",
+      );
       expect(lines[1]).toBe(
-        '"1","Juan Perez","Dra. ""Maria"" Gomez","2026-11-11","10:00","SCHEDULED"',
+        '"1","Juan Perez","Dra. ""Maria"" Gomez","2026-11-11","10:00","10:45","Limpieza","SCHEDULED"',
       );
     });
 
@@ -114,13 +118,13 @@ describe("formatters", () => {
 
       const lines = generateAppointmentsCsv(items).split("\r\n");
       expect(lines[1]).toBe(
-        '"101","\'=HYPERLINK(""http://example.test"",""x"")","\'+1+1","2026-08-03","10:00","SCHEDULED"',
+        '"101","\'=HYPERLINK(""http://example.test"",""x"")","\'+1+1","2026-08-03","10:00","10:30","Sin prestación registrada","SCHEDULED"',
       );
       expect(lines[2]).toBe(
-        '"102","\'  -2+3","\'@SUM(1,1)","2026-08-03","11:00","SCHEDULED"',
+        '"102","\'  -2+3","\'@SUM(1,1)","2026-08-03","11:00","11:30","Sin prestación registrada","SCHEDULED"',
       );
       expect(lines[3]).toBe(
-        '"103","\'\tTabLead","\'\rCrLead","2026-08-03","12:00","SCHEDULED"',
+        '"103","\'\tTabLead","\'\rCrLead","2026-08-03","12:00","12:30","Sin prestación registrada","SCHEDULED"',
       );
     });
   });

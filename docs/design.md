@@ -86,6 +86,7 @@ Ancho máximo de contenido `1140px`, título de página (`h1`) con borde inferio
 
 - Encabezado (`ListPageHeader`): título `<h1>`, filete de acento y acción principal unificada (`.btn-add-primary` con `--gradient-brand-aa`) **solo** si el rol puede crear.
 - Búsqueda (`<search>`): campo único arriba a la izquierda, filtra en vivo, con `<label>` visible, botón de limpiar con nombre accesible y contador de resultados en vivo (`role="status"`).
+- Turnos: toda lista, inicio, agenda o diálogo que muestre un turno indica la prestación y el rango horario («10:00–10:45») con la duración guardada. Uno anterior a las prestaciones dice «Sin prestación registrada» y dura 30 minutos.
 - Tabla en escritorio con `thead` claro neutro (`--color-fondo-input`, texto `--color-texto`, borde inferior `2px solid var(--color-primario)`) y filas con hover `--color-acento`. En menos de `767.98px` cada fila es una tarjeta clave-valor con `data-label` y una fila de acciones de 44 px.
 - Acciones por fila: «Editar» y «Eliminar» con **texto o `aria-label` que nombra el registro** («Editar turno de Juan Pérez»). «Eliminar» exige confirmación en un diálogo propio, no `confirm()` del navegador.
 - Estados: cargando (esqueleto de filas), vacío (mensaje y acción para crear, o «Sin resultados para …» si hay búsqueda) y error (alerta con reintento).

@@ -131,6 +131,23 @@ export const actions = {
       resolvedDentistId = parseInt(dentistId);
     }
 
+    const oldData = {
+      patientId,
+      dentistId,
+      appointmentDate,
+      appointmentTime,
+      description,
+      ...treatment.oldData,
+    };
+    if (treatment.error) {
+      return {
+        success: false,
+        ...(isPatient ? { conflict: false, uncertain: false } : {}),
+        error: treatment.error,
+        oldData,
+      };
+    }
+
     const appointmentData = {
       patientId: resolvedPatientId,
       dentistId: resolvedDentistId,
@@ -193,14 +210,7 @@ export const actions = {
                   "Ya existe una cita en esa fecha y hora o los datos son inválidos.",
               }),
             }),
-        oldData: {
-          patientId,
-          dentistId,
-          appointmentDate,
-          appointmentTime,
-          description,
-          ...treatment.oldData,
-        },
+        oldData,
       };
     }
   },

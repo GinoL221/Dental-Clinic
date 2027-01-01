@@ -10,9 +10,13 @@
   /** @type {(minutes: string) => void} */
   export let onchoose;
   export let required = false;
+  export let error = "";
 </script>
 
-<fieldset class="admin-choice-group">
+<fieldset
+  class="admin-choice-group"
+  aria-describedby={error ? "duration-error" : undefined}
+>
   <legend class="form-label">
     Duración {#if required}<span aria-hidden="true">*</span>{/if}
   </legend>
@@ -32,4 +36,7 @@
       </label>
     {/each}
   </div>
+  {#if error}
+    <p id="duration-error" class="field-error">{error}</p>
+  {/if}
 </fieldset>

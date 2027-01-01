@@ -2,11 +2,12 @@
 
 El paciente gestiona sus reservas, el odontólogo atiende su agenda y administración coordina la clínica. **Consultar un horario libre no lo reserva.** El turno se confirma cuando el sistema valida y guarda la operación.
 
-Referencia de la revisión: `main@76785b4`. Este documento distingue lo que el sistema hace de lo que se quiere cambiar. No acredita la configuración de una instancia desplegada.
+Referencia de la revisión: `main@76785b4`. Este documento distingue lo que el sistema hace de lo que se quiere cambiar. No acredita la configuración de una instancia desplegada. La etapa 2B (prestaciones y duraciones variables) está **implementada localmente, sin despliegue confirmado**: las reglas de abajo ya la describen, mientras que `main@76785b4` conserva turnos de 30 minutos cada media hora.
 
 | Estado | Cómo interpretarlo |
 | --- | --- |
 | Vigente | Comportamiento identificado en la implementación de referencia. No implica que se quiera conservar para siempre. |
+| Implementada localmente | Comportamiento verificado en el repositorio, sin despliegue confirmado. |
 | Propuesta | Alternativa para discutir. No habilita cambios de código ni nuevos permisos. |
 | Aprobada, pendiente de implementación | Decisión explícita de producto que todavía no está disponible. Registrar fecha y referencia al aprobarla. |
 
@@ -29,26 +30,43 @@ Las reglas actuales se leen junto con la [matriz de permisos y el modelo de prod
 
 ### TUR-01 · Consultar disponibilidad
 
-La clínica usa `America/Argentina/Buenos_Aires`. Se ofrecen inicios de lunes a viernes cada 30 minutos entre las 08:00 y las 17:30 inclusive, sin incluir inicios pasados. Cada turno dura 30 minutos.
+La clínica usa `America/Argentina/Buenos_Aires`. Implementado localmente (DEC-09): se ofrecen inicios de lunes a viernes cada 15 minutos desde las 08:00, sin incluir inicios pasados. La duración es la de la prestación (30, 45, 60 o 90 minutos) y el turno completo tiene que terminar a las 18:00 como máximo: el último inicio es 17:30, 17:15, 17:00 o 16:30, respectivamente. La consulta necesita la prestación, o el turno que se quiere mover. Sábados y jornadas extendidas quedan para la etapa 2C.
 
-Se descuentan los turnos no cancelados del profesional y, cuando se conoce, del paciente. Para el paciente autenticado siempre se considera su propia agenda. El personal puede indicar un paciente; sin él, un horario libre para el profesional todavía podría resultar incompatible al reservar. La consulta no muestra quién ocupa los demás horarios.
+Se descuentan los intervalos completos de los turnos no cancelados del profesional y, cuando se conoce, del paciente. Al mover un turno, ese turno no cuenta como ocupado. Para el paciente autenticado siempre se considera su propia agenda. El personal puede indicar un paciente; sin él, un horario libre para el profesional todavía podría resultar incompatible al reservar. La consulta no muestra quién ocupa los demás horarios.
 
 ### TUR-02 · Crear o modificar una reserva
 
-El sistema vuelve a validar al guardar. No acepta fechas pasadas, fines de semana ni nuevos inicios anteriores a la hora actual de la clínica. Todo inicio nuevo, lo cargue quien lo cargue, debe ser `:00` o `:30` (DEC-02); las 10:15 se rechazan con `400`.
+El sistema vuelve a validar al guardar. No acepta fechas pasadas, fines de semana ni nuevos inicios anteriores a la hora actual de la clínica. Implementado localmente (DEC-09): todo inicio nuevo, lo cargue quien lo cargue, debe caer en la grilla de 15 minutos (10:00 o 10:15; las 10:10 se rechazan con `400`) y el intervalo completo debe terminar a las 18:00 como máximo.
 
-Lo que se puede editar depende del turno. Conservar la reserva significa no cambiar fecha, hora, odontólogo ni paciente.
+**Quién reserva qué.** Toda reserva nueva lleva una prestación. El odontólogo del turno tiene que estar habilitado para ella.
+
+| Quién | Qué puede elegir |
+| --- | --- |
+| Paciente y administración | Solo prestaciones activas de reserva directa, que tienen una única duración. |
+| Odontólogo | En su propia agenda, cualquier prestación activa para la que esté habilitado, incluidas las que requieren indicación. Si admite varias duraciones, elige una. |
+| Recepción | Todavía no reserva (etapa 2D). |
+
+Una prestación desactivada, que requiere indicación para ese rol o que el odontólogo no realiza se rechaza con `409` y un mensaje que dice qué hacer. Administración puede mover un turno que requiere indicación, pero no crearlo.
+
+**Catálogo vacío.** Fuera de demo no se siembra ninguna prestación: hasta que administración las cargue y habilite profesionales no se puede reservar, y la pantalla explica qué falta. Los turnos existentes siguen vigentes.
+
+Lo que se puede editar depende del turno. Conservar la reserva significa no cambiar fecha, hora, odontólogo, paciente, prestación ni duración.
+
+- **Mover** un turno conserva el nombre de la prestación y la duración guardados, aunque el catálogo haya cambiado o la prestación esté desactivada. El catálogo solo se consulta si cambia algo de la elección.
+- **Cambiar de odontólogo** exige que el nuevo esté habilitado para la prestación guardada.
+- **Elegir otra prestación o duración** sigue las reglas de una reserva nueva.
+- **Turnos anteriores a las prestaciones:** se muestran como «Sin prestación registrada» y duran 30 minutos. El motivo se edita igual; para cambiar horario, odontólogo o paciente hay que elegir una prestación (`400`).
 
 | Turno | Qué se puede editar |
 | --- | --- |
 | Programado, dentro de las reglas actuales | Todo, según el rol. |
-| Programado, con fecha pasada, en fin de semana o con un inicio histórico como las 10:15 | El motivo, conservando la reserva. Cualquier otro cambio exige una fecha y un inicio válidos: el horario excepcional no se traslada a otro odontólogo ni a otro paciente. |
+| Programado, con fecha pasada, en fin de semana o con un inicio histórico como las 10:10 | El motivo, conservando la reserva. Cualquier otro cambio exige una fecha y un inicio válidos: el horario excepcional no se traslada a otro odontólogo ni a otro paciente. |
 | En curso | Solo el motivo. Mover o reasignar devuelve `409`. Se puede completar o cancelar. |
 | Completado o cancelado | Nada: devuelve `409`. Corregir el motivo se habilitará con ADM-03, cuando quede registrado quién lo hizo y por qué. |
 
 Una diferencia vigente: un turno programado de hoy cuya hora ya pasó todavía admite cambiar el odontólogo o el paciente conservando esa hora. ADM-01 lo limitará.
 
-**DEC-02 · Grilla.** Aprobada el 2026-12-29. Consulta, alta y cambio usan la misma grilla de media hora para todos los perfiles. Los turnos históricos no se redondean y siguen bloqueando los inicios con los que se superponen. Es provisoria hasta implementar DEC-09.
+**DEC-02 · Grilla de media hora (reemplazada).** Aprobada el 2026-12-29: consulta, alta y cambio usaban la misma grilla de media hora para todos los perfiles, de forma provisoria hasta implementar DEC-09. La reemplaza [DEC-09](#prestaciones-y-duraciones--implementado-localmente-etapa-2b), implementada localmente. Los turnos históricos no se redondean y siguen bloqueando los inicios con los que se superponen.
 
 ### TUR-03 · Evitar superposiciones
 
@@ -59,6 +77,8 @@ Ni el profesional ni el paciente pueden tener dos turnos no cancelados que se su
 | 10:15–10:45 | Mismo odontólogo, otro paciente, 10:00 | Conflicto: se superponen 15 minutos. |
 | 10:15–10:45 | Otro odontólogo, mismo paciente, 10:30 | Conflicto: el paciente sigue ocupado. |
 | 10:15–10:45 | Mismo odontólogo, 11:00 | Permitida. |
+| 09:00–09:45 | Mismo odontólogo, 45 minutos a las 08:30 | Conflicto: aunque empieza antes, termina 09:15. |
+| 09:00–09:45 | Mismo odontólogo, 45 minutos a las 09:45 | Permitida. |
 | 10:00–10:30 | Mismo odontólogo, 10:30 | Permitida: terminar e iniciar a la misma hora no es superposición. |
 
 ### TUR-04 · Cambiar el estado de atención
@@ -82,7 +102,7 @@ Un turno ajeno se rechaza sin revelar su estado (`403`); uno inexistente devuelv
 
 ### TUR-06 · Distinguir rechazo de resultado incierto
 
-Si el paciente pierde la respuesta al reservar, recibe un error de servidor o no obtiene un comprobante válido, no sabe si la reserva se guardó. La pantalla impide confirmar de nuevo y ofrece revisar «Mis turnos». No reintenta sola. Esa protección no persiste al cerrar o recargar la pantalla; no equivale a deduplicar operaciones en el servidor.
+Si el paciente pierde la respuesta al reservar, recibe un error de servidor o no obtiene un comprobante válido (con fecha, hora, prestación y duración), no sabe si la reserva se guardó. La pantalla impide confirmar de nuevo y ofrece revisar «Mis turnos». No reintenta sola. Esa protección no persiste al cerrar o recargar la pantalla; no equivale a deduplicar operaciones en el servidor.
 
 ## Demostración compartida — vigente
 
@@ -211,18 +231,25 @@ Referencia: definición de producto del 2026-12-30. Los avisos se calculan desde
 | IMG-02 | Odontólogo | Cada profesional tiene un retrato individual visible en el directorio y al reservar. En demo se identifican los retratos como ficticios; fuera de demo se usan fotos autorizadas. |
 | IMG-03 | Recepción y administración | Cada función tiene una ilustración distinta, acompañada del nombre de la persona y su rol. Dos recepcionistas pueden compartir ilustración, no cuenta ni autoría de operaciones. |
 
-## Prestaciones e indicaciones — decisiones aprobadas, pendientes de implementación
+## Prestaciones y duraciones — implementado localmente (etapa 2B)
 
-Referencia: definición de producto del 2026-12-30. El [catálogo de ejemplo](clinic-model.md#catálogo-de-ejemplo) muestra cómo se aplican.
+Referencia: definición de producto del 2026-12-30. Implementado localmente, sin despliegue confirmado. El [catálogo de ejemplo](clinic-model.md#catálogo-de-ejemplo) muestra cómo se aplican.
 
 **El motivo es lo que cuenta el paciente; la prestación es lo que se reserva.** «Me duele una muela» es un motivo. La prestación reservada es una evaluación general de 30 minutos.
 
+| ID | Regla | Ejemplo o límite | Estado y evidencia |
+| --- | --- | --- | --- |
+| DEC-09 · Duración | Inicios cada 15 minutos y duraciones de 30, 45, 60 o 90. Administración configura las prestaciones y qué profesionales las realizan, según su especialidad. | Si la jornada termina a las 12:00, una prestación de 45 minutos empieza a más tardar a las 11:15. Cambiar el catálogo no altera reservas confirmadas. | Implementada localmente, con la jornada fija de lunes a viernes de 08:00 a 18:00. Las prestaciones se desactivan, no se borran, y no se puede quitar una especialidad con prestaciones habilitadas. `AppointmentGridTest`, `AppointmentOverlapTest`, `TreatmentControllerTest` y `treatment-booking.spec.js`. |
+| DEC-09a · Opciones | Si una prestación admite varias duraciones, el odontólogo indica cuál corresponde. | Recepción y el paciente no estiman ni acortan tiempos. | Implementada localmente: hasta las indicaciones (2E), solo el odontólogo las reserva, en su agenda. `treatment-booking.spec.js`. |
+| DEC-09b · Motivo | Es opcional y breve. En demo se mantiene DEM-04. | No se exige contar síntomas para reservar. | Implementada localmente: hasta 500 caracteres. `DemoAppointmentReasonTest`. |
+| DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Las listas muestran prestación y rango, «10:00–10:45». | Implementada localmente para paciente, odontólogo y administración. Las reservas de recepción siguen sin habilitarse. |
+
+## Indicaciones — decisiones aprobadas, pendientes de implementación
+
+Referencia: definición de producto del 2026-12-30.
+
 | ID | Regla | Ejemplo o límite |
 | --- | --- | --- |
-| DEC-09 · Duración | Inicios cada 15 minutos y duraciones de 30, 45, 60 o 90. Administración configura las prestaciones y qué profesionales las realizan, según su especialidad. | Si la jornada termina a las 12:00, una prestación de 45 minutos empieza a más tardar a las 11:15. Cambiar el catálogo no altera reservas confirmadas. |
-| DEC-09a · Opciones | Si una prestación admite varias duraciones, el odontólogo indica cuál corresponde. | Recepción y el paciente no estiman ni acortan tiempos. |
-| DEC-09b · Motivo | Es opcional y breve. En demo se mantiene DEM-04. | No se exige contar síntomas para reservar. |
-| DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Hasta entonces sigue vigente la grilla de media hora de DEC-02. |
 | IND-01 · Próximo turno indicado | El odontólogo indica paciente, prestación, duración y profesional. No contiene diagnósticos ni recetas. | Una indicación no ocupa ningún horario hasta que se reserva. |
 | IND-02 · Reserva | Reservan el paciente titular, recepción o administración, sin cambiar lo indicado. | Cada indicación corresponde a una sesión y admite una sola reserva activa. |
 | IND-03 · Cancelación o falta | La indicación vuelve a estar pendiente si sigue vigente. | El turno original conserva la cancelación o la inasistencia. Si después se revierte la falta y ya hay otra reserva para esa sesión, primero se resuelve la nueva: nunca quedan dos activas (IND-02). |
@@ -286,7 +313,8 @@ Cada fila expresa una recomendación, no una capacidad actual. Resolverla antes 
 | Tema | Evidencia para contrastar |
 | --- | --- |
 | Roles y propiedad | `AppointmentController`, `PatientController`, `DentistController`, `SpecialtyController` y [permisos del producto](product.md#3-roles-y-matriz-de-permisos). |
-| Horarios, estados y concurrencia | `ClinicClock`, `AppointmentScheduleValidator`, `AppointmentScheduleGuard`, `AppointmentServiceImpl`, `AppointmentStatus` y `MySqlAppointmentConcurrencyTest`. |
+| Horarios, estados y concurrencia | `ClinicClock`, `AppointmentScheduleValidator`, `AppointmentScheduleGuard`, `AppointmentServiceImpl`, `AppointmentInterval`, `AppointmentStatus`, `AppointmentGridTest` y `MySqlAppointmentConcurrencyTest`. |
+| Prestaciones y reservas por rol | `TreatmentServiceImpl`, `BookableTreatmentController`, `MySqlTreatmentCatalogueConcurrencyTest` y [recorridos full-stack](../frontend/tests/fullstack/treatment-booking.spec.js). |
 | Cancelación y respuestas inciertas | `AppointmentPatientCancelControllerTest`, `AppointmentCancelOwnServiceTest`, [pantalla de reserva](../frontend/src/routes/appointments/add/+page.svelte) y [errores API](api-errors.md). |
 | Demo y registro | `DemoModePolicy`, `DemoResetService`, `DemoResetScheduler`, `RegisterRequest`, [formulario](../frontend/src/routes/users/register/+page.svelte) y [acción de registro](../frontend/src/routes/users/register/+page.server.js). |
 

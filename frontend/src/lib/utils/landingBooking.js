@@ -5,23 +5,13 @@
  */
 
 import {
-  CLINIC_FIRST_START,
-  CLINIC_LAST_START,
-  CLINIC_SLOT_MINUTES,
   formatClinicDateLong,
-  getClinicNowParts,
   getClinicTodayIso,
   getUpcomingClinicWeekdays,
   isClinicWeekend,
   isValidIsoDate,
   parseIsoDateParts,
-  timeToMinutes,
 } from "./clinicClock.js";
-
-/** @param {number} n */
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
 
 /**
  * Formats an instant as `YYYY-MM-DD` in Buenos Aires clinic time.
@@ -56,36 +46,6 @@ export function parseIsoDate(iso) {
  */
 export function getUpcomingWeekdays(now = new Date(), count = 4) {
   return getUpcomingClinicWeekdays(now, count);
-}
-
-/**
- * Builds half-hour clinic start slots (`08:00` to `17:30` inclusive — 20 slots)
- * for a given ISO date. Filters out elapsed slots when `isoDate` is today in
- * Buenos Aires.
- * @param {string} isoDate
- * @param {Date} [now]
- * @returns {string[]}
- */
-export function getTimeSlotsForDate(isoDate, now = new Date()) {
-  if (!isValidIsoDate(isoDate)) return [];
-  const nowParts = getClinicNowParts(now);
-  const isToday = isoDate.trim() === nowParts.isoDate;
-  const firstStart = timeToMinutes(CLINIC_FIRST_START);
-  const lastStart = timeToMinutes(CLINIC_LAST_START);
-
-  /** @type {string[]} */
-  const slots = [];
-  for (
-    let minutes = firstStart;
-    minutes <= lastStart;
-    minutes += CLINIC_SLOT_MINUTES
-  ) {
-    if (isToday && minutes <= nowParts.minutesOfDay) continue;
-    const hh = Math.floor(minutes / 60);
-    const mm = minutes % 60;
-    slots.push(`${pad(hh)}:${pad(mm)}`);
-  }
-  return slots;
 }
 
 /**

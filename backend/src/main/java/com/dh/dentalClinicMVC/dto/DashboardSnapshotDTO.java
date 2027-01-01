@@ -149,10 +149,12 @@ public class DashboardSnapshotDTO {
     private String date;
     private String time;
     private String status;
+    private @Nullable String treatmentName;
+    private @Nullable Integer durationMinutes;
 
     public UpcomingAppointmentDTO(
         Long id, String patientName, String dentistName, String date, String time, String status) {
-      this(id, patientName, null, dentistName, date, time, status);
+      this(id, patientName, null, dentistName, date, time, status, null, null);
     }
 
     public Long getId() {
@@ -302,6 +304,13 @@ public class DashboardSnapshotDTO {
     private String patientName;
     private String date;
     private String time;
+    private @Nullable String treatmentName;
+    private @Nullable Integer durationMinutes;
+
+    public InProgressDentistDTO(
+        Long appointmentId, Long dentistId, String patientName, String date, String time) {
+      this(appointmentId, dentistId, patientName, date, time, null, null);
+    }
 
     public Long getAppointmentId() {
       return appointmentId;

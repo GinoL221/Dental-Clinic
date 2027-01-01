@@ -189,6 +189,12 @@ public class DashboardServiceImpl implements IDashboardService {
       if (appointment.length > 6 && appointment[6] != null) {
         appointmentInfo.put("dentistId", appointment[6].toString());
       }
+      if (appointment.length > 7 && appointment[7] != null) {
+        appointmentInfo.put("durationMinutes", appointment[7].toString());
+      }
+      if (appointment.length > 8 && appointment[8] != null) {
+        appointmentInfo.put("treatmentName", appointment[8].toString());
+      }
 
       appointmentsList.add(appointmentInfo);
     }
@@ -333,9 +339,16 @@ public class DashboardServiceImpl implements IDashboardService {
       String patientName = row[2] != null ? row[2].toString() : "";
       String date = row[3] != null ? row[3].toString() : "";
       String time = row[4] != null ? row[4].toString() : "";
-      result.add(
+      var running =
           new DashboardSnapshotDTO.InProgressDentistDTO(
-              appointmentId, rowDentistId, patientName, date, time));
+              appointmentId, rowDentistId, patientName, date, time);
+      if (row.length > 5 && row[5] instanceof Number n) {
+        running.setDurationMinutes(n.intValue());
+      }
+      if (row.length > 6 && row[6] != null) {
+        running.setTreatmentName(row[6].toString());
+      }
+      result.add(running);
     }
     return result;
   }

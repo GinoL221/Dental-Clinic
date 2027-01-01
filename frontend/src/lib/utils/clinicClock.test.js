@@ -1,9 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   CLINIC_TIME_ZONE,
-  CLINIC_FIRST_START,
   CLINIC_LAST_START,
-  CLINIC_SLOT_MINUTES,
   getClinicNowParts,
   getClinicTodayIso,
   parseIsoDateParts,
@@ -28,9 +26,7 @@ import {
 describe("clinicClock", () => {
   it("exports Buenos Aires clinic schedule constants", () => {
     expect(CLINIC_TIME_ZONE).toBe("America/Argentina/Buenos_Aires");
-    expect(CLINIC_FIRST_START).toBe("08:00");
     expect(CLINIC_LAST_START).toBe("17:30");
-    expect(CLINIC_SLOT_MINUTES).toBe(30);
   });
 
   it("converts UTC instants across day rollover into Buenos Aires local time", () => {

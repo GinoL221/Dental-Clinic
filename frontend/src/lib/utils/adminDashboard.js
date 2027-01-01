@@ -168,9 +168,9 @@ export function buildDentistBreakdownItems(dentistBreakdown) {
  * Prefers backend-supplied `inProgressByDentist` and falls back to scanning
  * `upcomingAppointments` when the authoritative list is absent/empty.
  * @param {{ id?: number | string, status?: string, dentistId?: number | string | null, dentistName?: string } | null | undefined} appointment
- * @param {Array<{ appointmentId?: number | string, dentistId?: number | string, patientName?: string, date?: string, time?: string }> | null | undefined} inProgressByDentist
- * @param {Array<{ id?: number | string, status?: string, dentistId?: number | string | null, dentistName?: string, patientName?: string, date?: string, time?: string }> | null | undefined} upcomingAppointments
- * @returns {{ appointmentId: number | string, dentistId: number | string | null, patientName: string, date: string, time: string } | null}
+ * @param {Array<{ appointmentId?: number | string, dentistId?: number | string, patientName?: string, date?: string, time?: string, treatmentName?: string | null, durationMinutes?: number | null }> | null | undefined} inProgressByDentist
+ * @param {Array<{ id?: number | string, status?: string, dentistId?: number | string | null, dentistName?: string, patientName?: string, date?: string, time?: string, treatmentName?: string | null, durationMinutes?: number | null }> | null | undefined} upcomingAppointments
+ * @returns {{ appointmentId: number | string, dentistId: number | string | null, patientName: string, date: string, time: string, treatmentName?: string | null, durationMinutes?: number | null } | null}
  */
 export function findActiveConflictForUpcoming(
   appointment,
@@ -198,6 +198,8 @@ export function findActiveConflictForUpcoming(
         patientName: String(match.patientName || "otro paciente"),
         date: String(match.date || ""),
         time: String(match.time || ""),
+        treatmentName: match.treatmentName,
+        durationMinutes: match.durationMinutes,
       };
     }
     return null;
@@ -230,6 +232,8 @@ export function findActiveConflictForUpcoming(
     patientName: String(fallback.patientName || "otro paciente"),
     date: String(fallback.date || ""),
     time: String(fallback.time || ""),
+    treatmentName: fallback.treatmentName,
+    durationMinutes: fallback.durationMinutes,
   };
 }
 

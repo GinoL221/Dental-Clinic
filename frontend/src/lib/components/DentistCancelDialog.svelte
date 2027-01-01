@@ -1,6 +1,10 @@
 <script>
   import { enhance } from "$app/forms";
   import { onDestroy, tick } from "svelte";
+  import {
+    appointmentRange,
+    appointmentTreatment,
+  } from "#lib/utils/booking.js";
   import { formatClinicDateLong } from "#lib/utils/clinicClock.js";
 
   /**
@@ -9,6 +13,8 @@
    *   date: string;
    *   time: string;
    *   patientName: string;
+   *   treatmentName?: string | null;
+   *   durationMinutes?: number | null;
    * }} CancelAppointment
    */
 
@@ -133,10 +139,10 @@
   <h2 id="dentist-cancel-title">¿Cancelar este turno?</h2>
   {#if appointment}
     <p id="dentist-cancel-desc">
-      El turno del <strong>{formattedDate}</strong> a las
-      <strong>{appointment.time}</strong> con
-      <strong>{appointment.patientName}</strong> va a quedar cancelado y liberará
-      el horario.
+      El turno del <strong>{formattedDate}</strong>,
+      <strong>{appointmentRange(appointment)}</strong>, con
+      <strong>{appointment.patientName}</strong> va a quedar cancelado y
+      liberará el horario. Prestación: {appointmentTreatment(appointment)}.
     </p>
   {:else}
     <p id="dentist-cancel-desc">

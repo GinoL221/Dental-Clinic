@@ -306,7 +306,8 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
   // el mismo filtro opcional toDate/dentistId; fromDate siempre llega resuelto a max(hoy, from).
   @Query(
       "SELECT a.id, a.time, CONCAT(p.firstName, ' ', p.lastName) AS patientName, "
-          + "CONCAT(d.firstName, ' ', d.lastName) AS dentistName, a.date, a.status, d.id "
+          + "CONCAT(d.firstName, ' ', d.lastName) AS dentistName, a.date, a.status, d.id, "
+          + "a.durationMinutes, a.treatmentName "
           + "FROM Appointment a "
           + "JOIN a.patient p "
           + "JOIN a.dentist d "
@@ -322,7 +323,8 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
       @Param("dentistId") @Nullable Long dentistId);
 
   @Query(
-      "SELECT a.id, d.id, CONCAT(p.firstName, ' ', p.lastName), a.date, a.time "
+      "SELECT a.id, d.id, CONCAT(p.firstName, ' ', p.lastName), a.date, a.time, "
+          + "a.durationMinutes, a.treatmentName "
           + "FROM Appointment a "
           + "JOIN a.patient p "
           + "JOIN a.dentist d "

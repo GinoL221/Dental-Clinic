@@ -39,7 +39,7 @@ El reset administrativo compara `token_version` y actualiza la fila `users` de f
 
 ### Una acción de pantalla puede tener dos resultados
 
-La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page.server.js) envía primero un `PUT` de datos y, si cambia el estado, un `PATCH` posterior. Si el primero confirma y el segundo falla, los datos ya cambiaron. Si se pierde la respuesta del segundo, el estado queda por comprobar. No repetir ambas escrituras a ciegas.
+La [edición del BFF](../../frontend/src/routes/appointments/edit/%5Bid%5D/+page.server.js) envía primero un `PUT` de datos y, si cambia el estado, un `PATCH` posterior. Si el primero confirma y el segundo falla, los datos ya cambiaron. Si se pierde la respuesta del segundo, el estado queda por comprobar. No repetir ambas escrituras a ciegas. Con un resultado incierto la pantalla no se recarga, para conservar el aviso. Al reservar, si el paciente vuelve a abrir «Pedir turno» antes de la respuesta, el formulario queda bloqueado y, salvo rechazo claro, pide revisar «Mis turnos»; ese recuerdo vive en la pestaña y no sobrevive a una recarga completa.
 
 ## Criterios para cambios futuros
 

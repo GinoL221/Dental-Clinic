@@ -351,4 +351,117 @@ test.describe("Reserva por prestación (Mock E2E)", () => {
     // The redirect of the stale answer must not move the user.
     await expect(page).toHaveURL(/\/patients$/);
   });
+
+  test("un conflicto al mover un turno conserva lo elegido y actualiza los horarios", async ({
+    page,
+    stack,
+  }) => {
+    await signIn(page, "admin");
+    await open(page, "/appointments/edit/11");
+    // The mock's patient list does not include this appointment's patient.
+    await page.getByLabel(/^Seleccionar Paciente/).selectOption("1");
+    const date = futureWeekday(3);
+    await page.getByLabel(/^Fecha/).fill(date);
+    await page.getByRole("button", { name: "11:15–11:45" }).click();
+    await page.getByLabel(/^Descripción/).fill("Dolor");
+
+    await setBooking(stack.backendUrl, "reject=1");
+    const refreshed = page.waitForResponse(/api\/appointments\/availability/);
+    await page.getByRole("button", { name: "Actualizar Turno" }).click();
+    await refreshed;
+
+    const alert = page.locator(".auth-card > [role=alert]");
+    await expect(alert).toContainText(
+      "El odontólogo ya tiene un turno en esa fecha y hora",
+    );
+    await expect(alert).toBeFocused();
+    await expect(page.getByLabel(/^Fecha/)).toHaveValue(date);
+    await expect(page.getByLabel(/^Hora(\s|$)/)).toHaveValue("11:15");
+    await expect(page.getByLabel(/^Descripción/)).toHaveValue("Dolor");
+    await expect(
+      page.getByRole("button", { name: "11:15–11:45" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await review(page, "admin-edit-conflict");
+  });
+});
+
+test.describe("Prestación y horario en las listas (Mock E2E)", () => {
+  const BOTH = [
+    "Limpieza",
+    "10:00–10:45",
+    "Sin prestación registrada",
+    "11:00–11:30",
+  ];
+
+  /** @param {import('@playwright/test').Page} page */
+  async function expectBoth(page) {
+    for (const text of BOTH) {
+      await expect(page.locator("main")).toContainText(text);
+    }
+  }
+
+  /**
+   * @param {import('@playwright/test').Page} page
+   * @param {string} name
+   */
+  async function reviewDialog(page, name) {
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("10:00–10:45");
+    await expect(dialog).toContainText("Limpieza");
+    await review(page, name);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+
+  test.beforeEach(async ({ stack }) => {
+    await setBooking(stack.backendUrl, "mixed=1");
+  });
+
+  test("las del paciente", async ({ page }) => {
+    await signIn(page, "patient");
+    await expect(page.locator("main")).toContainText("10:00–10:45");
+    await expect(page.locator("main")).toContainText("Limpieza");
+    await expect(page.locator("main")).toContainText("11:00–11:30");
+    await review(page, "lists-patient-home");
+
+    await open(page, "/appointments");
+    await expectBoth(page);
+    await review(page, "lists-patient-appointments");
+    await page
+      .getByRole("button", { name: /^Cancelar turno .*a las 10:00/ })
+      .first()
+      .click();
+    await reviewDialog(page, "lists-patient-cancel");
+  });
+
+  test("las del odontólogo", async ({ page }) => {
+    await signIn(page, "dentist");
+    await expectBoth(page);
+    await review(page, "lists-dentist-home");
+
+    await open(page, "/appointments");
+    await expectBoth(page);
+    await review(page, "lists-dentist-agenda");
+    await page
+      .getByRole("button", { name: /^Cancelar turno .*10:00/ })
+      .first()
+      .click();
+    await reviewDialog(page, "lists-dentist-cancel");
+  });
+
+  test("las de administración", async ({ page }) => {
+    await signIn(page, "admin");
+    await expectBoth(page);
+    await review(page, "lists-admin-dashboard");
+
+    await open(page, "/appointments");
+    await expectBoth(page);
+    await review(page, "lists-admin-appointments");
+    await page
+      .getByRole("button", { name: /^Eliminar turno/ })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("10:00–10:45");
+    await review(page, "lists-admin-delete");
+  });
 });

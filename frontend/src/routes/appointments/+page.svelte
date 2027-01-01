@@ -4,8 +4,13 @@
   import ListPageHeader from "#lib/components/ListPageHeader.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+  import AppointmentSlot from "#lib/components/AppointmentSlot.svelte";
   import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
+  import {
+    appointmentRange,
+    appointmentTreatment,
+  } from "#lib/utils/booking.js";
   import {
     findActiveConflictForUpcoming,
     sortAdminAppointments,
@@ -58,10 +63,10 @@
     };
   }
 
-  /** @type {{ id: number | string; date: string; time: string; dentistName: string } | null} */
+  /** @type {{ id: number | string; date: string; time: string; dentistName: string; treatmentName?: string | null; durationMinutes?: number | null } | null} */
   let cancelling = null;
 
-  /** @type {{ id: number | string; date: string; time: string; patientName: string } | null} */
+  /** @type {{ id: number | string; date: string; time: string; patientName: string; treatmentName?: string | null; durationMinutes?: number | null } | null} */
   let dentistCancelling = null;
   let dentistStatusBusy = false;
   /** @type {HTMLElement | null} */
@@ -214,7 +219,7 @@
    * @returns {string}
    */
   function formatAppointmentDetail(appointment) {
-    const base = `Con ${getDentistDisplay(appointment.dentistId)}`;
+    const base = `${appointmentTreatment(appointment)} · Con ${getDentistDisplay(appointment.dentistId)}`;
     const reason =
       typeof appointment.description === "string"
         ? appointment.description.trim()
@@ -384,7 +389,9 @@
                     <span>{dateParts ? dateParts.monthLong : ""}</span>
                   </div>
                   <div>
-                    <h3>{capitalize(longDate)}, {appointment.time}</h3>
+                    <h3>
+                      {capitalize(longDate)}, {appointmentRange(appointment)}
+                    </h3>
                     <p>{formatAppointmentDetail(appointment)}</p>
                   </div>
                   <button
@@ -398,6 +405,8 @@
                         date: appointment.date,
                         time: appointment.time,
                         dentistName,
+                        treatmentName: appointment.treatmentName,
+                        durationMinutes: appointment.durationMinutes,
                       };
                     }}
                   >
@@ -426,7 +435,9 @@
                 <li>
                   <div>
                     <strong
-                      >{formatClinicDateFull(appointment.date)}, {appointment.time}</strong
+                      >{formatClinicDateFull(appointment.date)}, {appointmentRange(
+                        appointment,
+                      )}</strong
                     >
                     <span class="patient-past-detail"
                       >{formatAppointmentDetail(appointment)}</span
@@ -644,8 +655,9 @@
                         data-label="Hora"
                         role="cell"
                         class="dentist-cell-nowrap"
-                        >{appointment.time || "N/A"}</td
                       >
+                        <AppointmentSlot {appointment} />
+                      </td>
                       <td data-label="Paciente" role="cell">{patientName}</td>
                       <td
                         data-label="Motivo"
@@ -680,6 +692,9 @@
                                     date: appointment.date,
                                     time: appointment.time,
                                     patientName,
+                                    treatmentName: appointment.treatmentName,
+                                    durationMinutes:
+                                      appointment.durationMinutes,
                                   };
                                 }}
                               >
@@ -907,9 +922,9 @@
                         <span class="admin-chip-today">Hoy</span>
                       {/if}
                     </td>
-                    <td data-label="Hora" role="cell"
-                      >{appointment.time || "N/A"}</td
-                    >
+                    <td data-label="Hora" role="cell">
+                      <AppointmentSlot {appointment} />
+                    </td>
                     <td data-label="Paciente" role="cell"
                       >{getPatientName(appointment.patientId)}</td
                     >
@@ -1007,7 +1022,7 @@
                             on:submit|preventDefault={(e) =>
                               requestDelete(
                                 e,
-                                `el turno de ${getPatientName(appointment.patientId)}`,
+                                `el turno de ${getPatientName(appointment.patientId)} (${formatLocalDate(appointment.date)}, ${appointmentRange(appointment)}, ${appointmentTreatment(appointment)})`,
                               )}
                           >
                             <input

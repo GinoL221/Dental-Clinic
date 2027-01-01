@@ -1,6 +1,8 @@
 package com.dh.dentalClinicMVC.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,9 +12,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentRequestDTO;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.Treatment;
+import com.dh.dentalClinicMVC.service.IAppointmentService;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import com.dh.dentalClinicMVC.support.WithMockAppUser;
 import jakarta.persistence.EntityManager;
@@ -31,6 +35,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +58,7 @@ class AppointmentGridTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private EntityManager entityManager;
+  @Autowired private IAppointmentService appointmentService;
 
   private final LocalDate weekday = NextWeekday.fromToday();
   private final LocalDate past = weekday.minusDays(28);
@@ -111,7 +117,7 @@ class AppointmentGridTest {
   void bookingRejectsUnavailableChoicesAndMissingDuration() throws Exception {
     long inactive = treatment("Inactive", true, false, 30);
     long indication = treatment("Indication", false, true, 30);
-    treatment("Multiple", false, true, 30, 60);
+    long multiple = treatment("Multiple", false, true, 30, 60);
     long unassigned = treatment("Unassigned", true, true, 30);
     jdbcTemplate.update("DELETE FROM dentist_treatment WHERE treatment_id = ?", unassigned);
     book(inactive, null, "10:00")
@@ -129,6 +135,10 @@ class AppointmentGridTest {
             jsonPath("$.message")
                 .value(
                     "El odontólogo no está habilitado para esta prestación. Elegí otro odontólogo o prestación."));
+    // Only the dentist may book an indicated treatment, and must say how long it takes.
+    bookAs(multiple, null, "10:00", "dentist43001@grid.test", Role.DENTIST)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Elegí una duración para la prestación."));
     book(999999L, null, "10:00")
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.message").value("Prestación no encontrada con id: 999999"));
@@ -777,6 +787,52 @@ class AppointmentGridTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("status", "COMPLETED"))))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void dashboardSummarisesTreatmentAndDurationOfUpcomingAndRunningAppointments() throws Exception {
+    long running = insertWithTreatment("10:00");
+    jdbcTemplate.update(
+        "UPDATE appointments SET duration_minutes = 45, status = 'IN_PROGRESS' WHERE id = ?",
+        running);
+    insert(weekday, "11:00", "SCHEDULED");
+
+    // A dentist filter keeps the request out of the snapshot cache.
+    mockMvc
+        .perform(get("/dashboard/snapshot").param("dentistId", String.valueOf(dentist)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.upcomingAppointments[0].treatmentName").value("Existing"))
+        .andExpect(jsonPath("$.upcomingAppointments[0].durationMinutes").value(45))
+        .andExpect(jsonPath("$.upcomingAppointments[1].treatmentName").value((Object) null))
+        .andExpect(jsonPath("$.upcomingAppointments[1].durationMinutes").value(30))
+        .andExpect(jsonPath("$.inProgressByDentist[0].treatmentName").value("Existing"))
+        .andExpect(jsonPath("$.inProgressByDentist[0].durationMinutes").value(45));
+  }
+
+  @Test
+  void updateRejectsAStatusDifferentFromTheStoredOneInsteadOfIgnoringIt() {
+    long id = insert(weekday, "10:00", "SCHEDULED");
+    AppointmentDTO change =
+        AppointmentDTO.builder()
+            .id(id)
+            .dentistId(dentist)
+            .patientId(patient)
+            .date(weekday.toString())
+            .time("10:00")
+            .description("edited")
+            .status("COMPLETED")
+            .build();
+
+    assertThatThrownBy(() -> appointmentService.update(change))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("El estado del turno se cambia con la acción de cambio de estado.");
+    assertUnchanged(id, weekday, "10:00");
+
+    change.setStatus("SCHEDULED");
+    // The requests of the setup cleared the security context that the service reads.
+    SecurityContextHolder.getContext()
+        .setAuthentication(AppUserAuthentication.of("admin@grid.test", Role.ADMIN));
+    assertThatCode(() -> appointmentService.update(change)).doesNotThrowAnyException();
   }
 
   private long insertWithTreatment(String time) {

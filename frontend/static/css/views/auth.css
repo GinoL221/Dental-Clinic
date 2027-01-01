@@ -307,10 +307,8 @@
   font: 700 var(--fs-1)/1 var(--font);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+  /* Switch text and background together: a cross-fade loses contrast. */
+  transition: border-color 0.15s ease;
 }
 
 .auth-slot-chip:hover {

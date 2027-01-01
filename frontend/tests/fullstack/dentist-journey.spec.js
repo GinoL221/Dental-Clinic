@@ -173,6 +173,10 @@ test("DENTIST /appointments enforces single IN_PROGRESS (409 warning), 1-click t
     const rowFirst = rows.filter({ hasText: "Prueba odontólogo turno 1" });
     const rowSecond = rows.filter({ hasText: "Prueba odontólogo turno 2" });
 
+    await expect(rowFirst).toContainText("16:00–16:45");
+    await expect(rowSecond).toContainText("16:45–17:30");
+    await expect(rowFirst).toContainText(DIRECT_TREATMENT);
+
     // Start first appointment -> becomes IN_PROGRESS, second's Iniciar demotes to outline.
     await rowFirst.getByRole("button", { name: /Iniciar/i }).click();
     await expect(

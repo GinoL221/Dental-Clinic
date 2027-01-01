@@ -452,3 +452,22 @@
     gap: var(--s-1);
   }
 }
+
+/* === Time range and treatment of an appointment in a table cell === */
+.appointment-slot {
+  display: inline-grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.appointment-range {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.appointment-treatment {
+  font-size: var(--fs-1);
+  color: var(--ink-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

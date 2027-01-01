@@ -55,7 +55,7 @@ async function cancelLeftoverBooking(page, description) {
   }
 }
 
-test("guest landing asks for day only, removes old contact copy, aligns to 17:30, and preserves date through login into booking", async ({
+test("guest landing asks for day only, removes old contact copy, states the hours and quarter-hour starts, and preserves date through login into booking", async ({
   page,
 }) => {
   await page.goto("/");
@@ -64,7 +64,9 @@ test("guest landing asks for day only, removes old contact copy, aligns to 17:30
   await expect(page.locator("body")).not.toContainText(
     OLD_LANDING_CONTACT_COPY,
   );
-  await expect(page.locator("body")).toContainText("17:30");
+  await expect(page.locator("body")).toContainText(
+    "de 08:00 a 18:00. La duración depende de la prestación y los turnos empiezan cada 15 minutos.",
+  );
 
   const firstDayRadio = page.locator('input[name="dia"]').first();
   await firstDayRadio.check();
@@ -293,6 +295,8 @@ test("patient flat nav, home next-appointment poster, directory preselection, av
       hasText: description,
     });
     await expect(createdTicket).toBeVisible();
+    await expect(createdTicket).toContainText(`${time}–${shift(time, 45)}`);
+    await expect(createdTicket).toContainText(DIRECT_TREATMENT);
 
     const token = await readAuthToken(nonAdminPage);
     expect(token).toBeTruthy();

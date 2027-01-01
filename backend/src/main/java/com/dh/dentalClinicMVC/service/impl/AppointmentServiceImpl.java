@@ -5,7 +5,6 @@ import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
-import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
@@ -20,13 +19,9 @@ import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
@@ -42,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppointmentServiceImpl implements IAppointmentService {
 
   private static final Logger log = LoggerFactory.getLogger(AppointmentServiceImpl.class);
-  private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
   private final IAppointmentRepository appointmentRepository;
   private final IDentistRepository dentistRepository;
@@ -182,6 +176,11 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throw new InvalidStatusTransitionException(
           "Un turno completado o cancelado no se puede modificar");
     }
+    if (appointmentDTO.getStatus() != null
+        && !appointmentDTO.getStatus().equals(existing.getStatus().name())) {
+      throw new IllegalArgumentException(
+          "El estado del turno se cambia con la acción de cambio de estado.");
+    }
 
     demoModePolicy.requireAllowedAppointmentReason(
         appointmentDTO.getDescription(), existing.getDescription());
@@ -300,52 +299,6 @@ public class AppointmentServiceImpl implements IAppointmentService {
     } else {
       throw new ResourceNotFoundException("No se encontró el turno con id: " + id);
     }
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<String> findAvailableStarts(String patientEmail, Long dentistId, LocalDate date)
-      throws ResourceNotFoundException {
-    Patient patient =
-        patientRepository.findByEmail(patientEmail).orElseThrow(StalePrincipalException::new);
-    return findAvailableStartsForStaff(dentistId, patient.getId(), date);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<String> findAvailableStartsForStaff(Long dentistId, Long patientId, LocalDate date)
-      throws ResourceNotFoundException {
-    if (!dentistRepository.existsById(dentistId)) {
-      throw new ResourceNotFoundException("Dentista no encontrado con ID: " + dentistId);
-    }
-
-    LocalDateTime now = clinicClock.now();
-    if (date.isBefore(now.toLocalDate()) || AppointmentScheduleValidator.isWeekend(date)) {
-      return List.of();
-    }
-
-    Stream<AppointmentInterval> dentistReserved =
-        appointmentRepository.findActiveIntervalsByDentist(dentistId, date, null).stream();
-    Stream<AppointmentInterval> patientReserved =
-        patientId != null
-            ? appointmentRepository.findActiveIntervalsByPatient(patientId, date, null).stream()
-            : Stream.empty();
-    List<AppointmentInterval> reserved = Stream.concat(dentistReserved, patientReserved).toList();
-
-    int durationMinutes = AppointmentScheduleValidator.DEFAULT_DURATION_MINUTES;
-    LocalTime latestStart = AppointmentScheduleValidator.latestStart(durationMinutes);
-    return Stream.iterate(
-            AppointmentScheduleValidator.FIRST_START,
-            start -> !start.isAfter(latestStart),
-            start -> start.plus(AppointmentScheduleValidator.SLOT_STEP))
-        .filter(start -> !date.atTime(start).isBefore(now))
-        .filter(
-            start -> {
-              AppointmentInterval candidate = new AppointmentInterval(start, durationMinutes);
-              return reserved.stream().noneMatch(candidate::overlaps);
-            })
-        .map(START_FORMAT::format)
-        .toList();
   }
 
   @Override
