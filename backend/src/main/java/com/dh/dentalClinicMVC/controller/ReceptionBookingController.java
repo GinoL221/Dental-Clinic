@@ -59,7 +59,7 @@ public class ReceptionBookingController {
       summary = "Tres primeros horarios libres, con los profesionales disponibles",
       description =
           "Busca hasta 30 días desde la fecha indicada. MORNING empieza antes de las 13:00 y"
-              + " AFTERNOON desde las 13:00. Es informativa: nada queda retenido.")
+              + " AFTERNOON desde las 13:00. Para continuar, conservá from e indicá afterDate y after. Nada queda retenido.")
   @ApiResponse(
       responseCode = "403",
       description = "Identidad sin confirmar o vencida",
@@ -76,6 +76,8 @@ public class ReceptionBookingController {
           @Nullable LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
           @Nullable LocalTime after,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          @Nullable LocalDate afterDate,
       @RequestParam(required = false) @Nullable Period period,
       @AuthenticationPrincipal User account)
       throws ResourceNotFoundException {
@@ -88,7 +90,7 @@ public class ReceptionBookingController {
             bookingService.slots(
                 account.getId(),
                 patientId,
-                new SlotSearch(treatmentId, dentistId, from, after, period)));
+                new SlotSearch(treatmentId, dentistId, from, after, afterDate, period)));
   }
 
   @Operation(summary = "Reserva un turno a pedido de un paciente identificado")

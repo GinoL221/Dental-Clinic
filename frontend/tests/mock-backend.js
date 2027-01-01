@@ -675,7 +675,7 @@ function deskSlots(/** @type {URLSearchParams} */ params) {
     durationMinutes: treatment?.durationMinutes,
     searchedUntil: clinicDay(30),
     options: [0, 15, 30].map((step) => ({
-      date: params.get("from") ?? clinicDay(0),
+      date: params.get("afterDate") ?? params.get("from") ?? clinicDay(0),
       time: clock(start + step),
       lateNotice: treatment?.id === 2 && step === 0,
       dentists: (treatment?.dentists ?? []).filter(

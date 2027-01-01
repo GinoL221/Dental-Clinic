@@ -112,8 +112,8 @@
     const query = new URLSearchParams(
       Object.entries({
         ...shown.search,
-        from: last.date,
         after: last.time,
+        afterDate: last.date === shown.search.from ? "" : last.date,
       }).filter(([, value]) => value),
     );
     return `?${query}`;

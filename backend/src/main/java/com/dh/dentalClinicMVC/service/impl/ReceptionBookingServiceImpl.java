@@ -83,9 +83,17 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
       throws ResourceNotFoundException {
     LocalDateTime now = clinicClock.now();
     bookingGuard.requireIdentification(accountId, patientId, now);
-    LocalDate first = search.from() == null ? now.toLocalDate() : search.from();
-    if (first.isBefore(now.toLocalDate())) {
+    LocalDate from = search.from() == null ? now.toLocalDate() : search.from();
+    if (from.isBefore(now.toLocalDate())) {
       throw new IllegalArgumentException("Buscá horarios desde hoy en adelante");
+    }
+
+    LocalDate last = from.plusDays(SEARCH_DAYS);
+    LocalDate first = search.afterDate() == null ? from : search.afterDate();
+    if (first.isBefore(from)
+        || first.isAfter(last)
+        || (search.afterDate() != null && search.after() == null)) {
+      throw new IllegalArgumentException("Indicá un horario dentro del período de búsqueda");
     }
 
     TreatmentResponseDTO treatment =
@@ -113,7 +121,6 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
     }
 
     int duration = treatment.durations().getFirst();
-    LocalDate last = first.plusDays(SEARCH_DAYS);
     List<BusyInterval> busy =
         appointmentRepository.findBusyIntervals(
             dentists.stream().map(TreatmentResponseDTO.DentistRef::id).toList(),

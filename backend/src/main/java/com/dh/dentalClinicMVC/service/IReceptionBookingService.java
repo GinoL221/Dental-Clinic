@@ -17,12 +17,15 @@ public interface IReceptionBookingService {
     AFTERNOON
   }
 
-  /** What to look for. {@code after} skips the starts of the first day up to that time. */
+  /**
+   * What to look for. {@code after} skips starts through that time on afterDate (default: from).
+   */
   record SlotSearch(
       Long treatmentId,
       @Nullable Long dentistId,
       @Nullable LocalDate from,
       @Nullable LocalTime after,
+      @Nullable LocalDate afterDate,
       @Nullable Period period) {}
 
   List<ReceptionTreatmentDTO> treatments();

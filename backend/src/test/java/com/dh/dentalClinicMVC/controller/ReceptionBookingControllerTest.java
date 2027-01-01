@@ -133,6 +133,21 @@ class ReceptionBookingControllerTest {
   }
 
   @Test
+  void continuingOnAnotherDayDoesNotExtendTheSearch() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    slots(ana, "afterDate", "2031-04-03", "after", "17:00")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.searchedUntil").value("2031-04-03"))
+        .andExpect(jsonPath("$.options[*].date", contains("2031-04-03")))
+        .andExpect(jsonPath("$.options[*].time", contains("17:15")));
+    slots(ana, "afterDate", "2031-04-03", "after", "17:15")
+        .andExpect(jsonPath("$.options").isEmpty());
+    slots(ana, "afterDate", "2031-04-04", "after", "08:00").andExpect(status().isBadRequest());
+    slots(ana, "afterDate", "2031-03-03", "after", "08:00").andExpect(status().isBadRequest());
+    slots(ana, "afterDate", "2031-03-07").andExpect(status().isBadRequest());
+  }
+
+  @Test
   void marksTheStartsThatNeedTheNotice() throws Exception {
     identify(ana, DESK).andExpect(status().isOk());
     slots(ana, "after", "10:30")

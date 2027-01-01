@@ -19,6 +19,7 @@ function readSearch(params, today) {
   const from = params.get("from") ?? "";
   const usable = isValidIsoDate(from) && from >= today;
   const after = params.get("after") ?? "";
+  const afterDate = params.get("afterDate") ?? "";
   const period = params.get("period") ?? "";
   return {
     treatmentId: String(parseNumericId(params.get("treatmentId")) ?? ""),
@@ -26,6 +27,9 @@ function readSearch(params, today) {
     period: ["MORNING", "AFTERNOON"].includes(period) ? period : "",
     from: usable ? from : today,
     after: usable && TIME.test(after) ? after : "",
+    ...(usable && TIME.test(after) && isValidIsoDate(afterDate)
+      ? { afterDate }
+      : {}),
   };
 }
 

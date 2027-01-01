@@ -189,13 +189,28 @@ describe("Booking search", () => {
 });
 
 describe("Booking form", () => {
-  const show = async (/** @type {any} */ form = null) => {
+  const show = async (/** @type {any} */ form = null, from = "2099-01-05") => {
     backend(READY);
     const data = /** @type {any} */ (
-      await load(eventFor({ query: "?treatmentId=1" }))
+      await load(eventFor({ query: `?treatmentId=1&from=${from}` }))
     );
     return render(Page, { props: { data, form } });
   };
+
+  it("keeps the original search date when continuing on another day", async () => {
+    await show(null, "2099-01-02");
+    const href = screen
+      .getByRole("link", { name: "Ver más horarios" })
+      .getAttribute("href");
+    expect(href).toBe(
+      "?treatmentId=1&from=2099-01-02&after=10%3A15&afterDate=2099-01-05",
+    );
+    await load(eventFor({ query: href }));
+    expect(api.apiFetch).toHaveBeenCalledWith(
+      `/api/reception/patients/7/slots${href}`,
+      expect.anything(),
+    );
+  });
 
   it("offers every professional of each time and warns only for the close one", async () => {
     const user = userEvent.setup();
