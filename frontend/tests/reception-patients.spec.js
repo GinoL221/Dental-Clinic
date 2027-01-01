@@ -306,6 +306,11 @@ test.describe("Recepción: pacientes", () => {
     );
     await expect(page.getByLabel("Por teléfono")).toBeChecked();
     await checkLayout(page, "book-taken");
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(firstTime).toBeFocused();
+    await expect(page.locator(".field-error")).toHaveText([
+      "No se reservó lunes 5 de enero, 08:30, con Dr/a. Carlos Pérez: El odontólogo ya tiene un turno en esa fecha y hora. Elegí otro horario.",
+    ]);
 
     // Under an hour away: the notice must be confirmed first.
     await page.getByLabel("Prestación").selectOption("2");

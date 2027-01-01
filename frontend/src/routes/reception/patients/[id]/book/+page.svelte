@@ -83,7 +83,7 @@
   function missing(fields) {
     /** @type {Record<string, string>} */
     const found = {};
-    if (!chosen) found.slot = "Elegí un horario.";
+    if (!chosen) found.slot = rejectionMessage || "Elegí un horario.";
     if (!fields.get("channel")) found.channel = "Elegí cómo lo pidió.";
     if (needsNotice && !fields.get("lateNoticeGiven")) {
       found.lateNotice =
@@ -374,7 +374,9 @@
             <legend><h2>Primeros horarios libres</h2></legend>
             {#if errors.slot}
               <p id="slot-error" class="field-error">
-                {errors.slot}{rejectionMessage ? " Elegí otro horario." : ""}
+                {errors.slot}{errors.slot === rejectionMessage
+                  ? " Elegí otro horario."
+                  : ""}
               </p>
             {/if}
             <ul class="options">
