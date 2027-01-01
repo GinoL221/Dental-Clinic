@@ -296,14 +296,14 @@ public class AppointmentServiceImpl implements IAppointmentService {
     existing.setDentist(dentist);
     existing.setDate(schedule.date());
     existing.setTime(schedule.time());
-    existing.setDescription(appointmentDTO.getDescription());
+    String newReason = appointmentDTO.getDescription();
+    boolean reasonChanged =
+        !Objects.equals(oldReason == null ? "" : oldReason, newReason == null ? "" : newReason);
+    // No reason and an empty one mean the same: keep what is stored.
+    existing.setDescription(reasonChanged ? newReason : oldReason);
 
     appointmentRepository.save(existing);
     AppointmentSnapshot newSnapshot = AppointmentSnapshot.from(existing);
-    boolean reasonChanged =
-        !Objects.equals(
-            oldReason == null ? "" : oldReason,
-            existing.getDescription() == null ? "" : existing.getDescription());
     if (reasonChanged || !oldSnapshot.equals(newSnapshot)) {
       eventRecorder.record(
           existing.getId(), Action.UPDATED, oldSnapshot, newSnapshot, reasonChanged);

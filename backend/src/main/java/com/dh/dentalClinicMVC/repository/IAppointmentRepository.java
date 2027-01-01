@@ -1,9 +1,12 @@
 package com.dh.dentalClinicMVC.repository;
 
+import com.dh.dentalClinicMVC.dto.ReceptionAgendaDTO;
+import com.dh.dentalClinicMVC.dto.ReceptionPatientAppointmentsDTO;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -58,6 +61,30 @@ public interface IAppointmentRepository extends JpaRepository<Appointment, Long>
       @Param("dentistId") Long dentistId, @Param("excludedId") @Nullable Long excludedId);
 
   List<Appointment> findByPatient_Id(Long patientId);
+
+  // Reception reads only these columns: the visit reason and contact data never leave the database.
+  @Query(
+      "SELECT new com.dh.dentalClinicMVC.dto.ReceptionAgendaDTO$Item("
+          + "a.id, a.time, a.durationMinutes, a.treatmentName, a.status, "
+          + "d.firstName, d.lastName, p.firstName, p.lastName) "
+          + "FROM Appointment a JOIN a.dentist d LEFT JOIN a.patient p "
+          + "WHERE a.date = :date "
+          + "AND a.status <> com.dh.dentalClinicMVC.entity.AppointmentStatus.CANCELLED "
+          + "ORDER BY a.time, d.lastName, d.firstName, a.id")
+  List<ReceptionAgendaDTO.Item> findReceptionAgenda(@Param("date") LocalDate date);
+
+  @Query(
+      "SELECT new com.dh.dentalClinicMVC.dto.ReceptionPatientAppointmentsDTO$Item("
+          + "a.id, a.date, a.time, a.durationMinutes, a.treatmentName, d.firstName, d.lastName) "
+          + "FROM Appointment a JOIN a.dentist d "
+          + "WHERE a.patient.id = :patientId "
+          + "AND a.status = com.dh.dentalClinicMVC.entity.AppointmentStatus.SCHEDULED "
+          + "AND (a.date > :today OR (a.date = :today AND a.time > :now)) "
+          + "ORDER BY a.date, a.time, a.id")
+  List<ReceptionPatientAppointmentsDTO.Item> findUpcomingForReception(
+      @Param("patientId") Long patientId,
+      @Param("today") LocalDate today,
+      @Param("now") LocalTime now);
 
   // S3 (frontend-debt-and-cascade): guard for blocking patient deletion when appointments exist.
   boolean existsByPatientId(Long patientId);

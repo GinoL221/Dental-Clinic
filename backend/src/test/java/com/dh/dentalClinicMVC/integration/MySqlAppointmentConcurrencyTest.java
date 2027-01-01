@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
+import com.dh.dentalClinicMVC.dto.ReceptionPatientIdentificationRequestDTO;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
@@ -19,6 +20,7 @@ import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
+import com.dh.dentalClinicMVC.service.IReceptionPatientService;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -50,6 +52,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
   private static final int ROUNDS = 10;
 
   @Autowired private IAppointmentService appointmentService;
+  @Autowired private IReceptionPatientService receptionPatientService;
   @Autowired private IDentistRepository dentistRepository;
   @Autowired private IPatientRepository patientRepository;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -89,6 +92,56 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
   }
 
   @Test
+  void aDoubleIdentificationNeverFails() throws Exception {
+    long patient = patient(1);
+    var request =
+        new ReceptionPatientIdentificationRequestDTO("Patient", "Race", 1, "patient1@race.test");
+    for (int round = 0; round < ROUNDS; round++) {
+      // Both requests also delete this expired row.
+      jdbcTemplate.update("DELETE FROM reception_identifications");
+      jdbcTemplate.update(
+          "INSERT INTO reception_identifications (account_id, patient_id, expires_at)"
+              + " VALUES (20, ?, '2020-01-01')",
+          patient);
+      CyclicBarrier barrier = new CyclicBarrier(2);
+      Callable<Object> identify =
+          () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return receptionPatientService.identify(request, 20L);
+          };
+      try (var executor = Executors.newFixedThreadPool(2)) {
+        for (Future<Object> future :
+            List.of(executor.submit(identify), executor.submit(identify))) {
+          future.get(30, TimeUnit.SECONDS);
+        }
+      }
+      assertEquals(
+          2,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM reception_identifications"
+                  + " WHERE account_id = 20 AND expires_at > '2020-01-01'",
+              Integer.class));
+    }
+  }
+
+  @Test
+  void anEmptyReasonOverAMissingOneChangesNothing() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    AppointmentDTO booking = dto(null, dentist, patient, "10:00");
+    booking.setDescription(null);
+    long id = as("admin@race.test", Role.ADMIN, () -> appointmentService.save(booking)).getId();
+    AppointmentDTO edit = dto(id, dentist, patient, "10:00");
+    edit.setDescription("");
+    as("admin@race.test", Role.ADMIN, () -> appointmentService.update(edit));
+    assertNull(
+        jdbcTemplate.queryForObject(
+            "SELECT description FROM appointments WHERE id = ?", String.class, id));
+    assertEquals(
+        1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+  }
+
+  @Test
   void historySurvivesDeletionAndSkipsUnchangedEdits() throws Exception {
     long dentist = dentist(1);
     long patient = patient(1);
@@ -103,6 +156,10 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
         Role.ADMIN,
         () -> appointmentService.updateStatus(id, AppointmentStatus.IN_PROGRESS));
     as("admin@race.test", Role.ADMIN, () -> appointmentService.delete(id));
+    assertEquals(
+        0,
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM appointments WHERE id = ?", Integer.class, id));
     var events =
         jdbcTemplate.queryForList(
             "SELECT * FROM appointment_events WHERE appointment_id = ? ORDER BY id", id);

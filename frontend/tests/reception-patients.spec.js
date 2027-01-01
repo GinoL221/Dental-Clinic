@@ -172,11 +172,72 @@ test.describe("Recepción: pacientes", () => {
     expect(stored).not.toContain("juan@example.com");
     await checkLayout(page, "identified");
 
+    const upcoming = page.getByRole("link", { name: "Ver próximos turnos" });
+    let loads = 0;
+    page.on("request", (request) => {
+      if (/\/reception\/patients\/1\b/.test(request.url())) loads += 1;
+    });
+    await upcoming.hover();
+    await page.waitForTimeout(500);
+    expect(loads, "loaded before the click").toBe(0);
+    await upcoming.click();
+    await expect(page).toHaveURL(/\/reception\/patients\/1$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Juan Pérez",
+    );
+    await expect(
+      page.locator("main").getByRole("listitem").first(),
+    ).toContainText("10:00–10:45");
+    await checkLayout(page, "upcoming");
+    await page.goBack();
+    await page.getByLabel(/^Nombre/).fill("Juan");
+    await page.getByLabel(/Apellido/).fill("Pérez");
+    await page.getByLabel(/DNI/).fill("12345678");
+    await page.getByLabel(/Email/).fill("juan@example.com");
+    await page.getByRole("button", { name: "Confirmar identidad" }).click();
+
     await page
       .getByRole("button", { name: "Confirmar a otra persona" })
       .click();
     await expect(page.getByText("11 5555-0001")).toHaveCount(0);
     await expect(page.getByLabel(/Email/)).toHaveValue("");
+  });
+
+  test("recorre la agenda y no muestra turnos sin confirmar la identidad", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto("/reception");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Agenda de hoy",
+    );
+    const days = page.getByRole("navigation", { name: "Cambiar de día" });
+    await expect(days.getByRole("link")).toHaveCount(1);
+    await days.getByRole("link").click();
+    await expect(page).toHaveURL(/\/reception\?date=\d{4}-\d{2}-\d{2}$/);
+    const rows = page.locator("main").getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText("10:15–11:00");
+    await expect(rows.nth(1)).toContainText("En curso");
+    await expect(rows.nth(2)).toContainText("Sin prestación registrada");
+    await checkLayout(page, "agenda");
+
+    await page.getByLabel("Otro día").fill("2099-01-03");
+    await page.getByRole("button", { name: "Ver" }).click();
+    await expect(
+      page.getByRole("heading", { name: "La clínica no atiende este día" }),
+    ).toBeVisible();
+    await checkLayout(page, "agenda-weekend");
+    await days.getByRole("link", { name: "Hoy" }).click();
+    await expect(page).toHaveURL(/\/reception$/);
+    await expect(page.getByLabel("Otro día")).not.toHaveValue("2099-01-03");
+
+    await page.goto("/reception/patients/2");
+    await expect(
+      page.getByRole("heading", { name: "Falta confirmar la identidad" }),
+    ).toBeVisible();
+    await expect(page.getByText("Peralta")).toHaveCount(0);
+    await checkLayout(page, "unidentified");
   });
 
   test("registra un paciente y ve la clave temporal una sola vez", async ({

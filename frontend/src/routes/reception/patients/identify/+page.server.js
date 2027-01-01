@@ -34,6 +34,7 @@ export const actions = {
       return {
         identified: true,
         patient: {
+          id: patient.id,
           firstName: patient.firstName,
           lastName: patient.lastName,
           maskedCardIdentity: patient.maskedCardIdentity,

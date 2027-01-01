@@ -20,7 +20,7 @@ export function requireClinicRole(user) {
 }
 
 /**
- * Opens the patient screens of the front desk to reception and administration
+ * Opens the screens of the front desk to reception and administration
  * only, before the backend is called.
  *
  * @param {{ role?: string }} user

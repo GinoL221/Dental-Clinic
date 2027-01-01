@@ -13,8 +13,10 @@ public interface IReceptionPatientService {
 
   ReceptionPatientSearchResponseDTO search(ReceptionPatientSearchRequestDTO request);
 
+  /** A match lets that account see the patient's upcoming appointments for 30 minutes. */
   ReceptionPatientIdentificationResponseDTO identify(
-      ReceptionPatientIdentificationRequestDTO request) throws ResourceNotFoundException;
+      ReceptionPatientIdentificationRequestDTO request, Long accountId)
+      throws ResourceNotFoundException;
 
   ReceptionPatientRegistrationResponseDTO register(ReceptionPatientRegistrationRequestDTO request);
 }

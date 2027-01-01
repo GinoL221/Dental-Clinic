@@ -89,7 +89,7 @@ Con la etapa 2B, la demo siembra localmente las filas del catálogo de las espec
 | 1 | Rol, cuentas, contraseñas y permisos. Implementada localmente, sin despliegue confirmado. |
 | 2A | Búsqueda, identificación y alta de pacientes, con teléfono. Implementada localmente, sin despliegue confirmado. |
 | 2B | Prestaciones y duraciones en la agenda común. Implementada localmente, sin despliegue confirmado. |
-| 2D | Reservas desde recepción, con jornada fija de lunes a viernes de 08:00 a 18:00. Primer cambio local: historial de turnos y límite de una hora para la cancelación propia. La agenda y las reservas de recepción siguen pendientes. |
+| 2D | Reservas desde recepción, con jornada fija de lunes a viernes de 08:00 a 18:00. Implementados localmente: historial de turnos, límite de una hora para la cancelación propia, identificación con vencimiento y agenda en solo lectura. Las reservas de recepción siguen pendientes. |
 | 2C | Jornadas y consultorios, después de 2D. |
 | 2E | Próximos turnos indicados. |
 | 3 | Llegadas, demoras, inasistencias y cuenta demo. |

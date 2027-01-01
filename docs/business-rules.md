@@ -168,7 +168,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 ## Recepción y llegada del paciente
 
-**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) y la etapa 2A (búsqueda, identificación y alta de pacientes). Las reservas y la agenda (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
+**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) la etapa 2A (búsqueda, identificación y alta de pacientes) y la consulta de la agenda en solo lectura (2D). Las reservas (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
 
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |
@@ -181,14 +181,15 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
 
-### Etapa 2 — 2A implementada localmente; el resto, pendiente
+### Etapa 2 — 2A y agenda implementadas localmente; las reservas, pendientes
 
 Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede permisos nuevos hasta implementarse.
 
 | Reglas | Estado |
 | --- | --- |
 | REC-08 a REC-13 | Implementadas localmente (2A), sin despliegue confirmado. |
-| REC-07 | Pendiente: recepción todavía no ve la agenda ni los turnos de un paciente. |
+| REC-07 | Implementada localmente en solo lectura (2D), sin despliegue confirmado. La agenda muestra el día completo, incluidos los turnos de hoy ya atendidos: paciente, prestación, profesional, horario y estado, sin turnos cancelados, motivo de consulta ni datos de contacto. De un paciente identificado se ven solo los turnos programados que todavía no empezaron. |
+| REC-09 · Vigencia | La identidad confirmada dura 30 minutos y vale solo para ese paciente y la cuenta que lo identificó, también en administración. Volver a confirmarla inicia otros 30 minutos. Un intento fallido no habilita nada. Implementada localmente (2D). |
 | REC-14 en adelante | Pendiente la parte de reservas. |
 
 | ID | Regla | Ejemplo o límite |

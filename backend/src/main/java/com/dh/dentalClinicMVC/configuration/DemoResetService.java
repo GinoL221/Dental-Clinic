@@ -34,6 +34,7 @@ public class DemoResetService {
           "appointments",
           // Writers lock appointments before inserting events; preserve that order.
           "appointment_events",
+          "reception_identifications",
           "dentist_treatment",
           "treatment_durations",
           "treatments",

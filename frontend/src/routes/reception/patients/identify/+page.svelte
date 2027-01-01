@@ -102,15 +102,17 @@
         {/if}
       </dd>
     </dl>
-    <p class="identity-next">
-      Desde acá todavía no se pueden gestionar turnos.
-    </p>
     <div class="auth-actions">
       <button type="button" class="btn btn-outline-primary" on:click={restart}>
         Confirmar a otra persona
       </button>
-      <a href="/reception/patients" class="btn auth-btn-primary">
-        Volver a la búsqueda
+      <!-- Never loaded ahead: an early answer could outlive the identification. -->
+      <a
+        href="/reception/patients/{identified.id}"
+        data-sveltekit-preload-data="off"
+        class="btn auth-btn-primary"
+      >
+        Ver próximos turnos
       </a>
     </div>
   {:else}
@@ -182,11 +184,6 @@
 
   .identity-missing {
     color: var(--warn);
-  }
-
-  .identity-next {
-    margin: 0;
-    color: var(--ink-2);
   }
 
   /* Focused by script so that it is announced; it is not a control. */

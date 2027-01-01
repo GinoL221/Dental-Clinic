@@ -86,6 +86,19 @@ async function attendPatient(page, request) {
   ).toBeVisible();
   await expect(page.getByText("11 4444-2222")).toBeVisible();
   await expectNoA11yViolations(page);
+
+  // The real identification opens the upcoming appointments, and survives a reload.
+  await page.getByRole("link", { name: "Ver próximos turnos" }).click();
+  await expect(page).toHaveURL(/\/reception\/patients\/\d+$/);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "José Luis Núñez" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "No tiene próximos turnos" }),
+  ).toBeVisible();
+  await expect(page.getByText(email)).toHaveCount(0);
+  await expectNoA11yViolations(page);
 }
 
 test("administration recovers a patient credential (S7)", async ({
@@ -206,8 +219,9 @@ test("reception account creation, restricted access and credential recovery", as
   }
   await rotate(temporaryPassword || "", firstPassword);
   await expect(
-    page.getByText("La agenda del día todavía no está disponible"),
+    page.getByRole("heading", { level: 1, name: "Agenda de hoy" }),
   ).toBeVisible();
+  await expectNoA11yViolations(page);
   const mainLinks = page.locator(".navbar-nav.mx-lg-auto a");
   await expect(mainLinks).toHaveCount(2);
   await expect(mainLinks.nth(0)).toHaveAttribute("href", "/reception");

@@ -443,7 +443,9 @@ class ReceptionPatientControllerTest {
 
   private static RequestPostProcessor reception() {
     SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(AppUserAuthentication.of("desk@rec.test", Role.RECEPTIONIST));
+    var authentication = AppUserAuthentication.of("desk@rec.test", Role.RECEPTIONIST);
+    ((User) authentication.getPrincipal()).setId(20L);
+    context.setAuthentication(authentication);
     return SecurityMockMvcRequestPostProcessors.securityContext(context);
   }
 
