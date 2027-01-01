@@ -6,6 +6,7 @@ import {
   readAuthToken,
 } from "./fixtures/e2e.js";
 import { LoginPage } from "./pages/login.js";
+import { DIRECT_TREATMENT } from "./fixtures/e2e.js";
 
 // This journey handles one-time credentials: never retain browser artifacts.
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -97,6 +98,26 @@ async function attendPatient(page, request) {
   await expect(
     page.getByRole("heading", { name: "No tiene próximos turnos" }),
   ).toBeVisible();
+
+  // Far ahead, so it competes with no other journey.
+  const day = new Date(Date.now() + 200 * 24 * 60 * 60 * 1000);
+  await page.getByRole("link", { name: "Reservar turno" }).click();
+  await page
+    .getByLabel("Prestación")
+    .selectOption({ label: `${DIRECT_TREATMENT} (45 min)` });
+  await page.getByLabel("Franja").selectOption("AFTERNOON");
+  await page.getByLabel("Desde el día").fill(day.toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Buscar horarios" }).click();
+  const first = page.getByRole("group", { name: /13:00–13:45/ });
+  await first.getByRole("radio").first().check();
+  await page.getByLabel("Por teléfono").check();
+  await expectNoA11yViolations(page);
+  await page.getByRole("button", { name: "Reservar turno" }).click();
+  await expect(page).toHaveURL(/\?booked=\d+$/);
+  await expect(page.getByRole("status")).toContainText(
+    /Turno reservado: .*13:00–13:45/,
+  );
+  await expect(page.locator("main").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText(email)).toHaveCount(0);
   await expectNoA11yViolations(page);
 }

@@ -621,6 +621,94 @@ function receptionAgenda(/** @type {string} */ date) {
   };
 }
 
+/**
+ * Bookings made through the mock, by patient.
+ * @type {Map<number, any[]>}
+ */
+const deskBookings = new Map();
+
+const deskDentists = [
+  { id: 2, firstName: "Carlos", lastName: "Pérez" },
+  { id: 1, firstName: "María", lastName: "González" },
+];
+
+const deskTreatments = [
+  {
+    id: 1,
+    name: "Limpieza",
+    specialty: { id: 1, name: "Odontología general" },
+    durationMinutes: 45,
+    dentists: deskDentists,
+  },
+  // Its first start is always under an hour away.
+  {
+    id: 2,
+    name: "Evaluación general",
+    specialty: { id: 1, name: "Odontología general" },
+    durationMinutes: 30,
+    dentists: [deskDentists[1]],
+  },
+];
+
+/** @param {number} minutes */
+const clock = (minutes) =>
+  [Math.floor(minutes / 60), minutes % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+
+/** Three quarter-hour starts on the day asked; 08:30 is taken on confirming. */
+function deskSlots(/** @type {URLSearchParams} */ params) {
+  const treatment = deskTreatments.find(
+    (t) => String(t.id) === params.get("treatmentId"),
+  );
+  const asked = params.get("dentistId");
+  const [hours, minutes] = (params.get("after") ?? "").split(":").map(Number);
+  const start = params.get("after")
+    ? hours * 60 + minutes + 15
+    : params.get("period") === "AFTERNOON"
+      ? 13 * 60
+      : 8 * 60;
+  return {
+    durationMinutes: treatment?.durationMinutes,
+    searchedUntil: clinicDay(30),
+    options: [0, 15, 30].map((step) => ({
+      date: params.get("from") ?? clinicDay(0),
+      time: clock(start + step),
+      lateNotice: treatment?.id === 2 && step === 0,
+      dentists: (treatment?.dentists ?? []).filter(
+        (d) => !asked || String(d.id) === asked,
+      ),
+    })),
+  };
+}
+
+/** @param {number} id @param {any} payload @returns {[number, unknown]} */
+function bookAtDesk(id, payload) {
+  if (!identifiedPatients.has(id)) {
+    return [403, { message: "Identidad sin confirmar" }];
+  }
+  if (payload.time === "08:30") {
+    return [
+      409,
+      { message: "El odontólogo ya tiene un turno en esa fecha y hora" },
+    ];
+  }
+  const treatment = deskTreatments.find((t) => t.id === payload.treatmentId);
+  const dentist = deskDentists.find((d) => d.id === payload.dentistId);
+  const earlier = deskBookings.get(id) ?? [];
+  const saved = {
+    id: 900 + id * 10 + earlier.length,
+    date: payload.date,
+    time: payload.time,
+    durationMinutes: treatment?.durationMinutes,
+    treatmentName: treatment?.name,
+    dentistFirstName: dentist?.firstName,
+    dentistLastName: dentist?.lastName,
+  };
+  deskBookings.set(id, [...earlier, saved]);
+  return [201, { id: saved.id }];
+}
+
 /** @param {number} id */
 function receptionUpcoming(id) {
   const patient = receptionPatients.find((p) => p.id === id);
@@ -631,15 +719,17 @@ function receptionUpcoming(id) {
     maskedCardIdentity: maskDni(patient.cardIdentity),
     identifiedUntil: "10:30",
     secondsLeft: 1800,
-    appointments: [3, 40].map((days, index) => ({
-      id: index + 1,
-      date: clinicDay(days),
-      time: "10:00",
-      durationMinutes: 45,
-      treatmentName: index ? null : "Limpieza",
-      dentistFirstName: "Carlos",
-      dentistLastName: "Pérez",
-    })),
+    appointments: (deskBookings.get(id) ?? []).concat(
+      [3, 40].map((days, index) => ({
+        id: index + 1,
+        date: clinicDay(days),
+        time: "10:00",
+        durationMinutes: 45,
+        treatmentName: index ? null : "Limpieza",
+        dentistFirstName: "Carlos",
+        dentistLastName: "Pérez",
+      })),
+    ),
   };
 }
 
@@ -1145,6 +1235,30 @@ const server = http.createServer((req, res) => {
         ),
       );
       return;
+    }
+
+    const deskPath = url.pathname.match(
+      /^\/api\/reception\/patients\/(\d+)\/(slots|appointments)$/,
+    );
+    const deskPatient = Number(deskPath?.[1]);
+    if (user?.role === "RECEPTIONIST" || user?.role === "ADMIN") {
+      /** @type {[number, unknown] | null} */
+      let answer = null;
+      if (req.method === "POST" && deskPath) {
+        answer = bookAtDesk(deskPatient, JSON.parse(body || "{}"));
+      } else if (url.pathname === "/api/reception/treatments") {
+        answer = [200, deskTreatments];
+      } else if (
+        deskPath?.[2] === "slots" &&
+        identifiedPatients.has(deskPatient)
+      ) {
+        answer = [200, deskSlots(url.searchParams)];
+      }
+      if (answer) {
+        res.writeHead(answer[0]);
+        res.end(JSON.stringify(answer[1]));
+        return;
+      }
     }
 
     if (req.method === "GET" && url.pathname.startsWith("/api/reception/")) {

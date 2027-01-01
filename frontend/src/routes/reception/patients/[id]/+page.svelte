@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import DeskAppointments from "#lib/components/DeskAppointments.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
+  import IdentityNeeded from "#lib/components/IdentityNeeded.svelte";
   import FrontDeskNote from "#lib/components/FrontDeskNote.svelte";
   import {
     appointmentRange,
@@ -38,6 +39,17 @@
       })}`,
     })),
   );
+
+  // Announced only when the stored list has it.
+  const booked = $derived(
+    rows.find(
+      (/** @type {any} */ row) =>
+        String(row.id) === page.url.searchParams.get("booked"),
+    ),
+  );
+  /** @type {HTMLElement | undefined} */
+  let bookedEl = $state();
+  $effect(() => bookedEl?.focus());
 </script>
 
 <svelte:head>
@@ -64,11 +76,31 @@
           >
             Confirmar a otra persona
           </a>
+          <a
+            href="/reception/patients/{shown.id}/book"
+            class="btn auth-btn-primary"
+            data-sveltekit-preload-data="off"
+          >
+            Reservar turno
+          </a>
         </div>
       {/if}
     </div>
 
     <FrontDeskNote />
+
+    {#if booked}
+      <div
+        class="alert alert-success"
+        role="status"
+        tabindex="-1"
+        bind:this={bookedEl}
+      >
+        Turno reservado: {booked.day}, {booked.range}. {booked.title}, {booked.detail
+          .charAt(0)
+          .toLowerCase()}{booked.detail.slice(1)}.
+      </div>
+    {/if}
 
     <div class="admin-sheet" aria-live="polite">
       {#if shown}
@@ -89,18 +121,7 @@
           Reintentar
         </a>
       {:else}
-        <h2>
-          {expired
-            ? "La confirmación de identidad venció"
-            : "Falta confirmar la identidad"}
-        </h2>
-        <p>
-          Dura 30 minutos y vale solo para tu cuenta. Pedile al paciente su
-          nombre, DNI y email.
-        </p>
-        <a href="/reception/patients/identify" class="btn auth-btn-primary">
-          Confirmar identidad
-        </a>
+        <IdentityNeeded {expired} />
       {/if}
     </div>
   </div>
@@ -112,10 +133,5 @@
     color: var(--ink);
     font-size: var(--fs-4);
     font-weight: 800;
-  }
-
-  p {
-    max-width: 65ch;
-    color: var(--ink-2);
   }
 </style>

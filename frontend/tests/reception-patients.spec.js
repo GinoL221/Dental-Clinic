@@ -50,7 +50,11 @@ async function checkLayout(page, name) {
       .locator("main :is(a, button, input):visible")
       .evaluateAll((elements) =>
         elements
-          .filter((element) => element.getBoundingClientRect().height < 43.5)
+          .filter((element) => {
+            // A radio or checkbox is pressed through its label.
+            const target = element.closest("label") ?? element;
+            return target.getBoundingClientRect().height < 43.5;
+          })
           .map((element) => element.outerHTML.slice(0, 120)),
       );
     expect(small, `${name} small targets at ${width}`).toEqual([]);
@@ -238,6 +242,88 @@ test.describe("Recepción: pacientes", () => {
     ).toBeVisible();
     await expect(page.getByText("Peralta")).toHaveCount(0);
     await checkLayout(page, "unidentified");
+  });
+
+  test("reserva un turno para el paciente identificado", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/reception/patients/100/book");
+    await expect(
+      page.getByRole("heading", { name: "Falta confirmar la identidad" }),
+    ).toBeVisible();
+
+    await page.goto("/reception/patients/identify");
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    await page.getByLabel(/^Nombre/).fill("Marta");
+    await page.getByLabel(/Apellido/).fill("Gómez 1");
+    await page.getByLabel(/DNI/).fill("30000000");
+    await page.getByLabel(/Email/).fill("marta0@example.com");
+    await page.getByRole("button", { name: "Confirmar identidad" }).click();
+    await page.getByRole("link", { name: "Ver próximos turnos" }).click();
+    await page.getByRole("link", { name: "Reservar turno" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Reservar turno",
+    );
+    await checkLayout(page, "book-search");
+
+    await page.getByLabel("Prestación").selectOption({ index: 1 });
+    await page.getByLabel("Franja").selectOption("AFTERNOON");
+    await page.getByLabel("Desde el día").fill("2099-01-05");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await expect(page.getByText("13:00–13:45")).toBeVisible();
+    await expect(page.getByLabel("Franja")).toHaveValue("AFTERNOON");
+    await page.getByRole("link", { name: "Ver más horarios" }).click();
+    await expect(page.getByText("13:45–14:30")).toBeVisible();
+    await expect(page.getByText("13:00–13:45")).toHaveCount(0);
+
+    // Nothing chosen: every missing choice is marked and the first has focus.
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(page.locator(".field-error")).toHaveText([
+      "Elegí un horario.",
+      "Elegí cómo lo pidió.",
+    ]);
+    await expect(page.locator('input[name="slot"]').first()).toBeFocused();
+    await checkLayout(page, "book-empty");
+
+    // A time taken meanwhile: explained, and nothing is booked.
+    await page.getByLabel("Franja").selectOption("");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await page
+      .getByRole("group", { name: /08:30/ })
+      .getByLabel("Dr/a. Carlos Pérez")
+      .check();
+    await page.getByLabel("Por teléfono").check();
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    const firstTime = page.locator('input[name="slot"]').first();
+    await expect(firstTime).toBeFocused();
+    await expect(firstTime).toHaveAccessibleDescription(
+      "No se reservó lunes 5 de enero, 08:30, con Dr/a. Carlos Pérez: El odontólogo ya tiene un turno en esa fecha y hora. Elegí otro horario.",
+    );
+    await expect(page.getByLabel("Por teléfono")).toBeChecked();
+    await checkLayout(page, "book-taken");
+
+    // Under an hour away: the notice must be confirmed first.
+    await page.getByLabel("Prestación").selectOption("2");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await expect(page.getByText("08:00–08:30")).toBeVisible();
+    await page.getByRole("group", { name: /08:00/ }).getByRole("radio").check();
+    await page.getByLabel("En el mostrador").check();
+    const notice = page.getByLabel("Ya se lo avisé al paciente");
+    await expect(notice).toBeVisible();
+    await checkLayout(page, "book-notice");
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(notice).toBeFocused();
+    await expect(notice).toHaveAccessibleDescription(/marcá la casilla/);
+    await checkLayout(page, "book-unconfirmed");
+    await notice.check();
+    await expect(page.locator(".field-error")).toHaveCount(0);
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+
+    await expect(page).toHaveURL(/\/reception\/patients\/100\?booked=\d+$/);
+    await expect(page.getByRole("status")).toContainText(
+      "Turno reservado: lunes 5 de enero, 08:00–08:30. Evaluación general, con Dr/a. María González.",
+    );
+    await expect(page.getByRole("status")).toBeFocused();
+    await checkLayout(page, "booked");
   });
 
   test("registra un paciente y ve la clave temporal una sola vez", async ({
