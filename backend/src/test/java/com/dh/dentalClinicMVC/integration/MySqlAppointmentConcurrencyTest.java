@@ -17,6 +17,7 @@ import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
+import com.dh.dentalClinicMVC.exception.IdentificationRequiredException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
@@ -126,6 +127,46 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
                   + " WHERE account_id = 20 AND expires_at > '2020-01-01'",
               Integer.class));
     }
+  }
+
+  @Test
+  void identificationMustStillBeLiveWhenTheParticipantLockIsReleased() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    receptionPatientService.identify(
+        new ReceptionPatientIdentificationRequestDTO("Patient", "Race", 1, "patient1@race.test"),
+        20L);
+    var request =
+        new ReceptionBookingRequestDTO(
+            treatment,
+            dentist,
+            LocalDate.parse(date),
+            LocalTime.of(10, 0),
+            ReceptionBookingRequestDTO.DeskChannel.PHONE,
+            null);
+
+    whileHoldingLock(
+        () -> {
+          jdbcTemplate.queryForObject(
+              "SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, patient);
+          // The competing booking sees the old expiry until this transaction commits.
+          assertEquals(
+              1,
+              jdbcTemplate.update(
+                  "UPDATE reception_identifications SET expires_at = '2020-01-01' WHERE account_id = 20 AND patient_id = ?",
+                  patient));
+        },
+        () ->
+            assertThrows(
+                IdentificationRequiredException.class,
+                () ->
+                    as(
+                        "desk@race.test",
+                        Role.RECEPTIONIST,
+                        () -> receptionBookingService.book(20L, patient, request))));
+    assertEquals(0, activeAppointments());
+    assertEquals(
+        0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
   }
 
   @Test

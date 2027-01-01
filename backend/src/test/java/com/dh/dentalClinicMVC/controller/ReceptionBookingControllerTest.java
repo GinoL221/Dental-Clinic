@@ -2,6 +2,7 @@ package com.dh.dentalClinicMVC.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,6 +20,7 @@ import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
+import com.dh.dentalClinicMVC.service.impl.AppointmentScheduleGuard;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +41,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -67,6 +70,7 @@ class ReceptionBookingControllerTest {
   @Autowired private IPatientRepository patients;
   @Autowired private JdbcTemplate jdbcTemplate;
   @MockitoBean private ClinicClock clinicClock;
+  @MockitoSpyBean private AppointmentScheduleGuard scheduleGuard;
 
   private Dentist dentist;
   private Dentist second;
@@ -220,6 +224,70 @@ class ReceptionBookingControllerTest {
     Map<String, Object> exact = booking(TODAY, "11:00");
     exact.put("dentistId", second.getId());
     reserve(luis, Role.RECEPTIONIST, exact).andExpect(status().isCreated());
+  }
+
+  @Test
+  void deletedPatientWithStaleIdentificationCannotSearchOrBook() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    patients.delete(ana);
+    patients.flush();
+
+    slots(ana).andExpect(status().isForbidden());
+    reserve(ana, Role.RECEPTIONIST, booking(TODAY.plusDays(1), "09:00"))
+        .andExpect(status().isForbidden());
+    assertThat(stored()).isZero();
+  }
+
+  @Test
+  void noticeUsesTheStoredMinuteRatherThanSubmittedSeconds() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    at(NOW.plusSeconds(1));
+    reserve(ana, Role.RECEPTIONIST, booking(TODAY, "11:00:30"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.fieldErrors.lateNoticeGiven").exists());
+    assertThat(stored()).isZero();
+  }
+
+  @Test
+  void identificationExpiryDuringLockWaitRejectsBooking() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              at(NOW.plusMinutes(30));
+              return result;
+            })
+        .when(scheduleGuard)
+        .lockTreatment(treatment);
+    reserve(ana, Role.RECEPTIONIST, booking(TODAY.plusDays(1), "09:00"))
+        .andExpect(status().isForbidden());
+    assertThat(stored()).isZero();
+  }
+
+  @Test
+  void noticeIsRecheckedAfterLockWait() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              at(NOW.plusSeconds(1));
+              return result;
+            })
+        .when(scheduleGuard)
+        .lockTreatment(treatment);
+    reserve(ana, Role.RECEPTIONIST, booking(TODAY, "11:00"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.fieldErrors.lateNoticeGiven").exists());
+    assertThat(stored()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"RECEPTIONIST", "ADMIN"})
+  void neitherRoleCanBookAnIndicatedTreatment(Role role) throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    jdbcTemplate.update("UPDATE treatments SET direct_booking = false WHERE id = ?", treatment);
+    reserve(ana, role, booking(TODAY.plusDays(1), "09:00")).andExpect(status().isConflict());
+    assertThat(stored()).isZero();
   }
 
   @Test

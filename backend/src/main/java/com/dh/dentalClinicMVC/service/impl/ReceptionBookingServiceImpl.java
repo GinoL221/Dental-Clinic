@@ -10,12 +10,9 @@ import com.dh.dentalClinicMVC.dto.TreatmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.AppointmentEvent.Channel;
 import com.dh.dentalClinicMVC.entity.AppointmentInterval;
 import com.dh.dentalClinicMVC.entity.BusyInterval;
-import com.dh.dentalClinicMVC.exception.IdentificationRequiredException;
-import com.dh.dentalClinicMVC.exception.LateNoticeRequiredException;
 import com.dh.dentalClinicMVC.exception.ResourceInUseException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
-import com.dh.dentalClinicMVC.repository.IReceptionIdentificationRepository;
 import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import com.dh.dentalClinicMVC.service.IReceptionBookingService;
@@ -43,19 +40,19 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
   private final IAppointmentService appointmentService;
   private final IAppointmentRepository appointmentRepository;
   private final ITreatmentRepository treatmentRepository;
-  private final IReceptionIdentificationRepository identificationRepository;
+  private final ReceptionBookingGuard bookingGuard;
   private final ClinicClock clinicClock;
 
   public ReceptionBookingServiceImpl(
       IAppointmentService appointmentService,
       IAppointmentRepository appointmentRepository,
       ITreatmentRepository treatmentRepository,
-      IReceptionIdentificationRepository identificationRepository,
+      ReceptionBookingGuard bookingGuard,
       ClinicClock clinicClock) {
     this.appointmentService = appointmentService;
     this.appointmentRepository = appointmentRepository;
     this.treatmentRepository = treatmentRepository;
-    this.identificationRepository = identificationRepository;
+    this.bookingGuard = bookingGuard;
     this.clinicClock = clinicClock;
   }
 
@@ -85,7 +82,7 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
   public ReceptionSlotsDTO slots(Long accountId, Long patientId, SlotSearch search)
       throws ResourceNotFoundException {
     LocalDateTime now = clinicClock.now();
-    requireIdentification(accountId, patientId, now);
+    bookingGuard.requireIdentification(accountId, patientId, now);
     LocalDate first = search.from() == null ? now.toLocalDate() : search.from();
     if (first.isBefore(now.toLocalDate())) {
       throw new IllegalArgumentException("Buscá horarios desde hoy en adelante");
@@ -186,14 +183,7 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
   public Long book(Long accountId, Long patientId, ReceptionBookingRequestDTO request)
       throws ResourceNotFoundException {
     LocalDateTime now = clinicClock.now();
-    requireIdentification(accountId, patientId, now);
-    LocalDateTime start = request.date().atTime(request.time());
-    // A start that already passed is rejected by the schedule rules below.
-    if (!start.isBefore(now)
-        && needsNotice(start, now)
-        && !Boolean.TRUE.equals(request.lateNoticeGiven())) {
-      throw new LateNoticeRequiredException();
-    }
+    bookingGuard.requireIdentification(accountId, patientId, now);
     AppointmentDTO booking =
         AppointmentDTO.builder()
             .treatmentId(request.treatmentId())
@@ -203,14 +193,13 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
             .time(request.time().format(DateTimeFormatter.ofPattern("HH:mm")))
             .build();
     return appointmentService
-        .saveRequestedByPatient(booking, Channel.valueOf(request.channel().name()))
+        .saveRequestedByPatient(
+            booking,
+            Channel.valueOf(request.channel().name()),
+            start ->
+                bookingGuard.confirm(
+                    accountId, patientId, start, Boolean.TRUE.equals(request.lateNoticeGiven())))
         .getId();
-  }
-
-  private void requireIdentification(Long accountId, Long patientId, LocalDateTime now) {
-    if (identificationRepository.findLiveExpiry(accountId, patientId, now).isEmpty()) {
-      throw new IdentificationRequiredException();
-    }
   }
 
   private static boolean needsNotice(LocalDateTime start, LocalDateTime now) {
