@@ -242,7 +242,8 @@ public class PatientServiceImpl implements IPatientService {
    * Locks the account and returns it reloaded, unless its credentials changed since it was read.
    */
   private Patient lockUnchanged(Patient patient) throws ResourceNotFoundException {
-    if (lockPatient(patient.getId()) != patient.getTokenVersion()) {
+    int observedVersion = patient.getTokenVersion();
+    if (lockPatient(patient.getId()) != observedVersion) {
       throw new ResourceInUseException(
           "La cuenta cambió durante la operación. Volvé a intentarlo.");
     }
