@@ -89,6 +89,23 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
   }
 
   @Test
+  void anEmptyReasonOverAMissingOneChangesNothing() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    AppointmentDTO booking = dto(null, dentist, patient, "10:00");
+    booking.setDescription(null);
+    long id = as("admin@race.test", Role.ADMIN, () -> appointmentService.save(booking)).getId();
+    AppointmentDTO edit = dto(id, dentist, patient, "10:00");
+    edit.setDescription("");
+    as("admin@race.test", Role.ADMIN, () -> appointmentService.update(edit));
+    assertNull(
+        jdbcTemplate.queryForObject(
+            "SELECT description FROM appointments WHERE id = ?", String.class, id));
+    assertEquals(
+        1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+  }
+
+  @Test
   void historySurvivesDeletionAndSkipsUnchangedEdits() throws Exception {
     long dentist = dentist(1);
     long patient = patient(1);
@@ -103,6 +120,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
         Role.ADMIN,
         () -> appointmentService.updateStatus(id, AppointmentStatus.IN_PROGRESS));
     as("admin@race.test", Role.ADMIN, () -> appointmentService.delete(id));
+    assertEquals(0, activeAppointments());
     var events =
         jdbcTemplate.queryForList(
             "SELECT * FROM appointment_events WHERE appointment_id = ? ORDER BY id", id);
