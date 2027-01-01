@@ -138,6 +138,9 @@ class ReceptionAgendaControllerTest {
       value = Role.class,
       names = {"DENTIST", "PATIENT"})
   void otherRolesGetNeitherTheAgendaNorAPatient(Role role) throws Exception {
+    // With a live identification, only the role can refuse the patient.
+    identify(ana, DESK).andExpect(status().isOk());
+    view(ana, DESK).andExpect(status().isOk());
     mockMvc.perform(get(AGENDA).with(account(DESK, role))).andExpect(status().isForbidden());
     mockMvc.perform(get(upcoming(ana)).with(account(DESK, role))).andExpect(status().isForbidden());
   }

@@ -188,7 +188,7 @@ Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede p
 | Reglas | Estado |
 | --- | --- |
 | REC-08 a REC-13 | Implementadas localmente (2A), sin despliegue confirmado. |
-| REC-07 | Implementada localmente en solo lectura (2D), sin despliegue confirmado. La agenda muestra paciente, prestación, profesional, horario y estado, sin turnos cancelados, motivo de consulta ni datos de contacto. De un paciente identificado se ven solo los turnos programados que todavía no empezaron. |
+| REC-07 | Implementada localmente en solo lectura (2D), sin despliegue confirmado. La agenda muestra el día completo, incluidos los turnos de hoy ya atendidos: paciente, prestación, profesional, horario y estado, sin turnos cancelados, motivo de consulta ni datos de contacto. De un paciente identificado se ven solo los turnos programados que todavía no empezaron. |
 | REC-09 · Vigencia | La identidad confirmada dura 30 minutos y vale solo para ese paciente y la cuenta que lo identificó, también en administración. Volver a confirmarla inicia otros 30 minutos. Un intento fallido no habilita nada. Implementada localmente (2D). |
 | REC-14 en adelante | Pendiente la parte de reservas. |
 

@@ -1,5 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "#lib/api.js";
+import { logLoadFailure } from "#lib/server/logLoadFailure.js";
 import { requireFrontDesk, requireSession } from "#lib/sessionGuard.js";
 import { getClinicTodayIso, isValidIsoDate } from "#lib/utils/clinicClock.js";
 
@@ -23,8 +24,10 @@ export async function load({ locals, url }) {
     if (Array.isArray(agenda?.appointments)) {
       return { today, date, appointments: agenda.appointments };
     }
-  } catch {
+    logLoadFailure("Reception agenda");
+  } catch (failure) {
     // Shown as a failed load, never as a free day.
+    logLoadFailure("Reception agenda", failure);
   }
   return { today, date, appointments: null };
 }

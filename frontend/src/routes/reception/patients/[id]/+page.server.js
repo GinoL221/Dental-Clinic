@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { apiFetch, getAuthHeaders } from "#lib/api.js";
+import { logLoadFailure } from "#lib/server/logLoadFailure.js";
 import { requireFrontDesk, requireSession } from "#lib/sessionGuard.js";
 import { parseNumericId } from "#lib/validation/routeId.js";
 
@@ -29,11 +30,13 @@ export async function load({ locals, url, params }) {
         appointments: answer.appointments,
       };
     }
+    logLoadFailure("Reception patient");
   } catch (failure) {
     // The role was checked above: here 403 means no live identification.
     if (/** @type {any} */ (failure)?.status === 403) {
       return { outcome: /** @type {const} */ ("unidentified") };
     }
+    logLoadFailure("Reception patient", failure);
   }
   return { outcome: /** @type {const} */ ("failed") };
 }

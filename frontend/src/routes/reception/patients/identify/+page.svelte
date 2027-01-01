@@ -106,8 +106,10 @@
       <button type="button" class="btn btn-outline-primary" on:click={restart}>
         Confirmar a otra persona
       </button>
+      <!-- Never loaded ahead: an early answer could outlive the identification. -->
       <a
         href="/reception/patients/{identified.id}"
+        data-sveltekit-preload-data="off"
         class="btn auth-btn-primary"
       >
         Ver próximos turnos

@@ -194,6 +194,9 @@ describe("Identity screen", () => {
     expect(
       screen.getByRole("link", { name: "Ver próximos turnos" }),
     ).toHaveAttribute("href", "/reception/patients/1");
+    expect(
+      screen.getByRole("link", { name: "Ver próximos turnos" }),
+    ).toHaveAttribute("data-sveltekit-preload-data", "off");
     expect(container.querySelector("input")).toBeNull();
   });
 

@@ -147,7 +147,16 @@ describe("Agenda", () => {
     ["an unexpected body", () => Promise.resolve({})],
   ])("never shows %s as a free day", async (_name, answer) => {
     vi.mocked(api.apiFetch).mockImplementation(answer);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     show(await load(eventFor("/reception")));
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0][0]).toBe("Reception agenda load failed");
+    expect(Object.keys(log.mock.calls[0][1])).toEqual([
+      "status",
+      "kind",
+      "name",
+    ]);
+    log.mockRestore();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "No pudimos cargar la agenda",
     );
@@ -197,9 +206,16 @@ describe("Upcoming appointments of a patient", () => {
   });
 
   it("tells a failed load apart from a patient without appointments", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(api.apiFetch).mockRejectedValueOnce({ status: 500 });
     const { unmount } = await open();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar");
+    expect(log).toHaveBeenCalledWith("Reception patient load failed", {
+      status: 500,
+      kind: undefined,
+      name: undefined,
+    });
+    log.mockRestore();
     unmount();
     vi.mocked(api.apiFetch).mockResolvedValue({ ...ANSWER, appointments: [] });
     await open();

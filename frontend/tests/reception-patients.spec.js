@@ -172,7 +172,15 @@ test.describe("Recepción: pacientes", () => {
     expect(stored).not.toContain("juan@example.com");
     await checkLayout(page, "identified");
 
-    await page.getByRole("link", { name: "Ver próximos turnos" }).click();
+    const upcoming = page.getByRole("link", { name: "Ver próximos turnos" });
+    let loads = 0;
+    page.on("request", (request) => {
+      if (/\/reception\/patients\/1\b/.test(request.url())) loads += 1;
+    });
+    await upcoming.hover();
+    await page.waitForTimeout(500);
+    expect(loads, "loaded before the click").toBe(0);
+    await upcoming.click();
     await expect(page).toHaveURL(/\/reception\/patients\/1$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Juan Pérez",
