@@ -656,6 +656,9 @@ const clock = (minutes) =>
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
 
+// Dates reserved for exercising a rejected booking followed by a lost slot list.
+const rejectedDeskDates = new Set();
+
 /** Three quarter-hour starts on the day asked; 08:30 is taken on confirming. */
 function deskSlots(/** @type {URLSearchParams} */ params) {
   const treatment = deskTreatments.find(
@@ -688,6 +691,7 @@ function bookAtDesk(id, payload) {
     return [403, { message: "Identidad sin confirmar" }];
   }
   if (payload.time === "08:30") {
+    rejectedDeskDates.add(payload.date);
     return [
       409,
       { message: "El odontólogo ya tiene un turno en esa fecha y hora" },
@@ -1252,7 +1256,14 @@ const server = http.createServer((req, res) => {
         deskPath?.[2] === "slots" &&
         identifiedPatients.has(deskPatient)
       ) {
-        answer = [200, deskSlots(url.searchParams)];
+        const date = url.searchParams.get("from");
+        if (rejectedDeskDates.has(date) && date === "2099-01-06") {
+          answer = [200, { ...deskSlots(url.searchParams), options: [] }];
+        } else if (rejectedDeskDates.has(date) && date === "2099-01-07") {
+          answer = [500, { message: "boom" }];
+        } else {
+          answer = [200, deskSlots(url.searchParams)];
+        }
       }
       if (answer) {
         res.writeHead(answer[0]);

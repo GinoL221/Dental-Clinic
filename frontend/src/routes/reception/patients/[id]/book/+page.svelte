@@ -24,6 +24,8 @@
   );
   let pending = $state(false);
   let lost = $state(false);
+  let filtersChanged = $state(false);
+  let rejectionMessage = $state("");
   /** @type {HTMLElement | undefined} */
   let alertEl = $state();
 
@@ -35,10 +37,17 @@
     data.outcome === "shown" && !identityGone ? data : null,
   );
 
+  let lastSearch = "";
   $effect(() => {
     const current = data;
     expired = false;
     if (current.outcome !== "shown") return;
+    const search = JSON.stringify(current.search);
+    if (search !== lastSearch) {
+      filtersChanged = false;
+      rejectionMessage = "";
+    }
+    lastSearch = search;
     return watchDeadline(current.secondsLeft * 1000, () => (expired = true));
   });
 
@@ -126,12 +135,16 @@
       const rejection = result.data;
       if (rejection?.fieldErrors?.lateNotice) lateFor = slot;
       if (!rejection?.outdated) return;
-      await invalidateAll();
-      slot = "";
       const reason = rejection.fieldErrors.slot.replace(/\.$/, "");
-      errors = {
-        slot: `No se reservó ${sent}: ${reason}. Elegí otro horario.`,
-      };
+      rejectionMessage = `No se reservó ${sent}: ${reason}.`;
+      slot = "";
+      try {
+        await invalidateAll();
+      } catch {
+        // Do not offer the old list as a successfully refreshed alternative.
+        filtersChanged = true;
+      }
+      errors = { slot: rejectionMessage };
     },
     onDone: async (wasLost) => {
       pending = false;
@@ -187,6 +200,17 @@
 
     <FrontDeskNote />
 
+    {#if !identityGone && rejectionMessage && (!shown || shown.slotsError || !shown.slots || options.length === 0 || filtersChanged)}
+      <div
+        class="alert alert-danger"
+        role="alert"
+        tabindex="-1"
+        bind:this={alertEl}
+      >
+        {rejectionMessage}
+      </div>
+    {/if}
+
     {#if !shown}
       <div class="admin-sheet">
         {#if identityGone}
@@ -219,6 +243,21 @@
         aria-label="Buscar horarios"
         data-sveltekit-keepfocus
         data-sveltekit-noscroll
+        oninput={() => {
+          filtersChanged = true;
+          slot = "";
+        }}
+        onsubmit={(event) => {
+          rejectionMessage = "";
+          const fields = new FormData(event.currentTarget);
+          if (
+            !shown.search.after &&
+            Object.entries(shown.search).every(
+              ([name, value]) => name === "after" || fields.get(name) === value,
+            )
+          )
+            filtersChanged = false;
+        }}
       >
         <div class="wide">
           <label for="treatmentId" class="form-label">Prestación</label>
@@ -304,7 +343,9 @@
         </div>
       {/if}
 
-      {#if shown.slotsError}
+      {#if filtersChanged}
+        <p>Buscá horarios para los filtros elegidos.</p>
+      {:else if shown.slotsError}
         <div class="alert alert-danger" role="alert">{shown.slotsError}</div>
       {:else if shown.slots && options.length === 0}
         <div class="admin-sheet">
@@ -332,7 +373,9 @@
           <fieldset class="admin-choice-group" class:wrong={errors.slot}>
             <legend><h2>Primeros horarios libres</h2></legend>
             {#if errors.slot}
-              <p id="slot-error" class="field-error">{errors.slot}</p>
+              <p id="slot-error" class="field-error">
+                {errors.slot}{rejectionMessage ? " Elegí otro horario." : ""}
+              </p>
             {/if}
             <ul class="options">
               {#each options as option (`${option.date}|${option.time}`)}
@@ -360,7 +403,10 @@
                           aria-describedby={errors.slot
                             ? "slot-error"
                             : undefined}
-                          onchange={() => corrected("slot")}
+                          onchange={() => {
+                            corrected("slot");
+                            rejectionMessage = "";
+                          }}
                           value="{option.date}|{option.time}|{dentist.id}"
                           bind:group={slot}
                           required
