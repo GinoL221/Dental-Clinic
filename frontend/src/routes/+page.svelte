@@ -13,6 +13,7 @@
   } from "#lib/utils/booking.js";
   import {
     compareAppointmentsAsc,
+    canPatientCancelAppointment,
     formatClinicDateLong,
     formatDentistDisplayName,
     formatDentistSpecialties,
@@ -404,23 +405,30 @@
           <p>{nextDetailsText}</p>
         </div>
         <div class="patient-actions">
-          <button
-            type="button"
-            class="btn btn-danger-outline"
-            aria-label={`Cancelar turno del ${formatClinicDateLong(nextAppointment.date)} a las ${nextAppointment.time}`}
-            onclick={() => {
-              cancellingAppointment = {
-                id: nextAppointment.id,
-                date: nextAppointment.date,
-                time: nextAppointment.time,
-                dentistName: nextDentistName,
-                treatmentName: nextAppointment.treatmentName,
-                durationMinutes: nextAppointment.durationMinutes,
-              };
-            }}
-          >
-            Cancelar turno
-          </button>
+          {#if canPatientCancelAppointment(nextAppointment, clinicNow)}
+            <button
+              type="button"
+              class="btn btn-danger-outline"
+              aria-label={`Cancelar turno del ${formatClinicDateLong(nextAppointment.date)} a las ${nextAppointment.time}`}
+              onclick={() => {
+                cancellingAppointment = {
+                  id: nextAppointment.id,
+                  date: nextAppointment.date,
+                  time: nextAppointment.time,
+                  dentistName: nextDentistName,
+                  treatmentName: nextAppointment.treatmentName,
+                  durationMinutes: nextAppointment.durationMinutes,
+                };
+              }}
+            >
+              Cancelar turno
+            </button>
+          {:else}
+            <span class="patient-cancel-note"
+              >Falta menos de una hora: para cancelarlo, comunicate con la
+              clínica.</span
+            >
+          {/if}
           <a href="/appointments" class="patient-quiet-link">Ver mis turnos</a>
         </div>
       </div>

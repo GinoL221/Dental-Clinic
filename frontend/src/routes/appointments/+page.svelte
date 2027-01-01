@@ -18,6 +18,7 @@
   import {
     compareAppointmentsAsc,
     compareAppointmentsDesc,
+    canPatientCancelAppointment,
     formatClinicDateFull,
     formatClinicDateLong,
     formatDentistDisplayName,
@@ -394,24 +395,31 @@
                     </h3>
                     <p>{formatAppointmentDetail(appointment)}</p>
                   </div>
-                  <button
-                    type="button"
-                    class="btn btn-danger-outline"
-                    aria-label="Cancelar turno del {longDate} a las {appointment.time}"
-                    on:click={() => {
-                      formWhenDialogOpened = form;
-                      cancelling = {
-                        id: appointment.id,
-                        date: appointment.date,
-                        time: appointment.time,
-                        dentistName,
-                        treatmentName: appointment.treatmentName,
-                        durationMinutes: appointment.durationMinutes,
-                      };
-                    }}
-                  >
-                    Cancelar turno
-                  </button>
+                  {#if canPatientCancelAppointment(appointment, clinicNow)}
+                    <button
+                      type="button"
+                      class="btn btn-danger-outline"
+                      aria-label="Cancelar turno del {longDate} a las {appointment.time}"
+                      on:click={() => {
+                        formWhenDialogOpened = form;
+                        cancelling = {
+                          id: appointment.id,
+                          date: appointment.date,
+                          time: appointment.time,
+                          dentistName,
+                          treatmentName: appointment.treatmentName,
+                          durationMinutes: appointment.durationMinutes,
+                        };
+                      }}
+                    >
+                      Cancelar turno
+                    </button>
+                  {:else}
+                    <span class="patient-cancel-note"
+                      >Falta menos de una hora: para cancelarlo, comunicate con
+                      la clínica.</span
+                    >
+                  {/if}
                 </li>
               {/each}
             </ul>

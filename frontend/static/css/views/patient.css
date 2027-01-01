@@ -327,6 +327,12 @@
   overflow-wrap: anywhere;
 }
 
+.patient-cancel-note {
+  max-width: 24ch;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
 .patient-stamp {
   display: grid;
   justify-items: center;
@@ -861,7 +867,8 @@ dialog.patient-dialog::backdrop {
     font-size: 3.25rem;
   }
 
-  .patient-ticket .btn {
+  .patient-ticket .btn,
+  .patient-ticket .patient-cancel-note {
     grid-column: 1 / -1;
   }
 

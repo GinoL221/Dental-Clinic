@@ -87,6 +87,90 @@ const as = (/** @type {string} */ role) => ({
   firstName: "Ana",
 });
 
+describe("patient cancellation cutoff", () => {
+  it.each([
+    ["home", HomePage, { isPatientHome: true }],
+    ["appointments", AppointmentsPage, {}],
+  ])(
+    "keeps the upcoming appointment on %s without offering cancellation within the hour",
+    (_name, Page, extra) => {
+      const { container } = show(Page, {
+        ...extra,
+        user: as("PATIENT"),
+        clinicNowIso: "2030-07-08T12:30:00.000Z",
+        appointments: [rows()[0]],
+      });
+      expect(container).toHaveTextContent("Limpieza");
+      expect(container).toHaveTextContent(
+        "Falta menos de una hora: para cancelarlo, comunicate con la clínica.",
+      );
+      expect(
+        screen.queryByRole("button", { name: /^Cancelar turno/ }),
+      ).not.toBeInTheDocument();
+      if (_name === "appointments") {
+        expect(container.querySelector(".patient-tickets")).toHaveTextContent(
+          "Limpieza",
+        );
+      }
+    },
+  );
+
+  it.each([
+    ["home", HomePage, { isPatientHome: true }],
+    ["appointments", AppointmentsPage, {}],
+  ])(
+    "uses refreshed loader time after a cancellation conflict on %s",
+    async (_name, Page, extra) => {
+      const data = {
+        ...extra,
+        user: as("PATIENT"),
+        patients: [PATIENT],
+        dentists: [DENTIST],
+        clinicNowIso: "2030-07-08T12:00:00.000Z",
+        appointments: [rows()[0]],
+      };
+      const view = render(/** @type {any} */ (Page), {
+        props: { data, form: null },
+      });
+      expect(
+        screen.getByRole("button", { name: /^Cancelar turno/ }),
+      ).toBeInTheDocument();
+      await view.rerender({
+        data: { ...data, clinicNowIso: "2030-07-08T12:00:00.001Z" },
+        form: {
+          cancelError:
+            "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web. Comunicate con la clínica.",
+          cancelConflict: true,
+        },
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "ya no podés cancelarlo desde la web",
+      );
+      expect(
+        screen.queryByRole("button", { name: /^Cancelar turno/ }),
+      ).not.toBeInTheDocument();
+      expect(view.container).toHaveTextContent(
+        "Falta menos de una hora: para cancelarlo, comunicate con la clínica.",
+      );
+    },
+  );
+
+  it.each([
+    ["home", HomePage, { isPatientHome: true }],
+    ["appointments", AppointmentsPage, {}],
+  ])("offers cancellation at exactly one hour on %s", (_name, Page, extra) => {
+    show(Page, {
+      ...extra,
+      user: as("PATIENT"),
+      clinicNowIso: "2030-07-08T12:00:00.000Z",
+      appointments: [rows()[0]],
+    });
+    expect(
+      screen.getByRole("button", { name: /^Cancelar turno/ }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("Treatment and time range in every list", () => {
   it.each(["ADMIN", "DENTIST", "PATIENT"])("appointments for %s", (role) => {
     const { container } = show(AppointmentsPage, {

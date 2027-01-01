@@ -246,6 +246,23 @@ export function isUpcomingPatientAppointment(appt, now = new Date()) {
 }
 
 /**
+ * Returns whether a scheduled appointment starts at least one hour from now.
+ * @param {{ status?: string, date?: string, time?: string } | null | undefined} appt
+ * @param {Date} [now]
+ * @returns {boolean}
+ */
+export function canPatientCancelAppointment(appt, now = new Date()) {
+  if (appt?.status !== "SCHEDULED") return false;
+  const date = parseIsoDateParts(appt.date);
+  const minutes = timeToMinutes(appt.time);
+  if (!date || Number.isNaN(minutes) || !Number.isFinite(now.getTime())) {
+    return false;
+  }
+  const start = Date.UTC(date.year, date.month - 1, date.day, 3, minutes);
+  return start - now.getTime() >= 60 * 60 * 1000;
+}
+
+/**
  * Deterministic comparator by `(date, time, id)`.
  * @param {{ date?: string, time?: string, id?: string | number } | null | undefined} a
  * @param {{ date?: string, time?: string, id?: string | number } | null | undefined} b
