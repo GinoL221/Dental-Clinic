@@ -254,6 +254,19 @@ class ReceptionBookingControllerTest {
   }
 
   @Test
+  void theStartCannotPassBetweenScheduleValidationAndConfirmation() throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    // Initial identification, schedule validation, then final confirmation.
+    when(clinicClock.now()).thenReturn(NOW, NOW, NOW.plusSeconds(1));
+    var body = booking(TODAY, "10:00");
+    body.put("lateNoticeGiven", true);
+    reserve(ana, Role.RECEPTIONIST, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("La hora seleccionada ya pasó"));
+    assertThat(stored()).isZero();
+  }
+
+  @Test
   void noticeUsesTheStoredMinuteRatherThanSubmittedSeconds() throws Exception {
     identify(ana, DESK).andExpect(status().isOk());
     at(NOW.plusSeconds(1));

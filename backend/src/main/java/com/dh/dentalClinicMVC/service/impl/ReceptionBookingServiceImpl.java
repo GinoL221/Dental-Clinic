@@ -16,7 +16,6 @@ import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
 import com.dh.dentalClinicMVC.service.IReceptionBookingService;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -35,7 +34,6 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
   private static final int OPTIONS = 3;
   private static final int SEARCH_DAYS = 30;
   private static final LocalTime AFTERNOON_START = LocalTime.of(13, 0);
-  private static final Duration LATE_NOTICE = Duration.ofMinutes(60);
 
   private final IAppointmentService appointmentService;
   private final IAppointmentRepository appointmentRepository;
@@ -180,7 +178,8 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
               .toList();
       if (!free.isEmpty()) {
         options.add(
-            new ReceptionSlotsDTO.Option(day, time, needsNotice(day.atTime(time), now), free));
+            new ReceptionSlotsDTO.Option(
+                day, time, ReceptionBookingGuard.needsNotice(day.atTime(time), now), free));
       }
     }
   }
@@ -207,9 +206,5 @@ public class ReceptionBookingServiceImpl implements IReceptionBookingService {
                 bookingGuard.confirm(
                     accountId, patientId, start, Boolean.TRUE.equals(request.lateNoticeGiven())))
         .getId();
-  }
-
-  private static boolean needsNotice(LocalDateTime start, LocalDateTime now) {
-    return now.isAfter(start.minus(LATE_NOTICE));
   }
 }

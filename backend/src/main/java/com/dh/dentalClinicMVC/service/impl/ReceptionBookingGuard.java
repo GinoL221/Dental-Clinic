@@ -33,8 +33,16 @@ public class ReceptionBookingGuard {
   public void confirm(Long accountId, Long patientId, LocalDateTime start, boolean noticeGiven) {
     LocalDateTime now = clock.now();
     requireIdentification(accountId, patientId, now);
-    if (!start.isBefore(now) && now.isAfter(start.minusMinutes(60)) && !noticeGiven) {
+    if (start.isBefore(now)) {
+      throw new IllegalArgumentException("La hora seleccionada ya pasó");
+    }
+    if (needsNotice(start, now) && !noticeGiven) {
       throw new LateNoticeRequiredException();
     }
+  }
+
+  // REC-14: exactly one hour still allows self-service cancellation.
+  static boolean needsNotice(LocalDateTime start, LocalDateTime now) {
+    return now.isAfter(start.minusMinutes(60));
   }
 }
