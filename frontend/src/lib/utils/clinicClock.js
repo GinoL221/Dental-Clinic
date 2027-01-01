@@ -246,20 +246,18 @@ export function isUpcomingPatientAppointment(appt, now = new Date()) {
 }
 
 /**
- * Returns whether a scheduled appointment starts at least one hour from now.
+ * Last moment, in epoch milliseconds, when the patient can cancel: one hour
+ * before the start. NaN when the appointment cannot be cancelled at all.
  * @param {{ status?: string, date?: string, time?: string } | null | undefined} appt
- * @param {Date} [now]
- * @returns {boolean}
+ * @returns {number}
  */
-export function canPatientCancelAppointment(appt, now = new Date()) {
-  if (appt?.status !== "SCHEDULED") return false;
+export function patientCancelDeadline(appt) {
+  if (appt?.status !== "SCHEDULED") return NaN;
   const date = parseIsoDateParts(appt.date);
   const minutes = timeToMinutes(appt.time);
-  if (!date || Number.isNaN(minutes) || !Number.isFinite(now.getTime())) {
-    return false;
-  }
-  const start = Date.UTC(date.year, date.month - 1, date.day, 3, minutes);
-  return start - now.getTime() >= 60 * 60 * 1000;
+  if (!date || Number.isNaN(minutes)) return NaN;
+  // 03:00 UTC is midnight in Buenos Aires.
+  return Date.UTC(date.year, date.month - 1, date.day, 2, minutes);
 }
 
 /**

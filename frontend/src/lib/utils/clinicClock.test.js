@@ -12,7 +12,7 @@ import {
   timeToMinutes,
   isFutureClinicAppointment,
   isUpcomingPatientAppointment,
-  canPatientCancelAppointment,
+  patientCancelDeadline,
   compareAppointmentsAsc,
   compareAppointmentsDesc,
   getUpcomingClinicWeekdays,
@@ -61,7 +61,9 @@ describe("patient cancellation cutoff", () => {
     ],
     ["invalid now", appointment, "invalid", false],
   ])("%s", (_label, appt, now, expected) => {
-    expect(canPatientCancelAppointment(appt, new Date(now))).toBe(expected);
+    expect(new Date(now).getTime() <= patientCancelDeadline(appt)).toBe(
+      expected,
+    );
   });
 });
 

@@ -158,6 +158,55 @@ describe("patient cancellation cutoff", () => {
   it.each([
     ["home", HomePage, { isPatientHome: true }],
     ["appointments", AppointmentsPage, {}],
+  ])(
+    "expires cancellation without a reload on %s",
+    async (_name, Page, extra) => {
+      vi.useFakeTimers();
+      try {
+        show(Page, {
+          ...extra,
+          user: as("PATIENT"),
+          clinicNowIso: "2030-07-08T11:59:59.000Z",
+          appointments: [rows()[0]],
+        });
+        await vi.advanceTimersByTimeAsync(1000);
+        const button = { name: /^Cancelar turno/ };
+        expect(screen.getByRole("button", button)).toBeInTheDocument();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(screen.queryByRole("button", button)).not.toBeInTheDocument();
+        expect(
+          screen.getByText(
+            "Falta menos de una hora: para cancelarlo, comunicate con la clínica.",
+          ),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("expires cancellation when a locked phone comes back after the cutoff", async () => {
+    vi.useFakeTimers();
+    try {
+      show(AppointmentsPage, {
+        user: as("PATIENT"),
+        clinicNowIso: "2030-07-08T11:00:00.000Z",
+        appointments: [rows()[0]],
+      });
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        screen.queryByRole("button", { name: /^Cancelar turno/ }),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["home", HomePage, { isPatientHome: true }],
+    ["appointments", AppointmentsPage, {}],
   ])("offers cancellation at exactly one hour on %s", (_name, Page, extra) => {
     show(Page, {
       ...extra,

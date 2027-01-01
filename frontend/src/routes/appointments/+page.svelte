@@ -6,6 +6,7 @@
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
   import AppointmentSlot from "#lib/components/AppointmentSlot.svelte";
   import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
+  import PatientCancelAction from "#lib/components/PatientCancelAction.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import {
     appointmentRange,
@@ -18,7 +19,6 @@
   import {
     compareAppointmentsAsc,
     compareAppointmentsDesc,
-    canPatientCancelAppointment,
     formatClinicDateFull,
     formatClinicDateLong,
     formatDentistDisplayName,
@@ -395,31 +395,21 @@
                     </h3>
                     <p>{formatAppointmentDetail(appointment)}</p>
                   </div>
-                  {#if canPatientCancelAppointment(appointment, clinicNow)}
-                    <button
-                      type="button"
-                      class="btn btn-danger-outline"
-                      aria-label="Cancelar turno del {longDate} a las {appointment.time}"
-                      on:click={() => {
-                        formWhenDialogOpened = form;
-                        cancelling = {
-                          id: appointment.id,
-                          date: appointment.date,
-                          time: appointment.time,
-                          dentistName,
-                          treatmentName: appointment.treatmentName,
-                          durationMinutes: appointment.durationMinutes,
-                        };
-                      }}
-                    >
-                      Cancelar turno
-                    </button>
-                  {:else}
-                    <span class="patient-cancel-note"
-                      >Falta menos de una hora: para cancelarlo, comunicate con
-                      la clínica.</span
-                    >
-                  {/if}
+                  <PatientCancelAction
+                    {appointment}
+                    {clinicNow}
+                    onCancel={() => {
+                      formWhenDialogOpened = form;
+                      cancelling = {
+                        id: appointment.id,
+                        date: appointment.date,
+                        time: appointment.time,
+                        dentistName,
+                        treatmentName: appointment.treatmentName,
+                        durationMinutes: appointment.durationMinutes,
+                      };
+                    }}
+                  />
                 </li>
               {/each}
             </ul>
