@@ -1,5 +1,5 @@
 <script>
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { enhance } from "$app/forms";
   import { beforeNavigate, invalidateAll } from "$app/navigation";
   import EmptyState from "#lib/components/EmptyState.svelte";
@@ -18,8 +18,10 @@
 
   const answer = $derived(/** @type {any} */ (form));
   let expired = $state(false);
-  let slot = $derived(/** @type {string} */ (answer?.noticeSlot ?? ""));
-  let channel = $derived(/** @type {string} */ (answer?.channel ?? ""));
+  // The answer only fills these on load, for a form sent without JavaScript.
+  // Later answers must not undo what was chosen while waiting.
+  let slot = $state(untrack(() => answer?.noticeSlot ?? ""));
+  let channel = $state(untrack(() => answer?.channel ?? ""));
   // Follows the address until another one is picked.
   let treatmentId = $derived(
     data.outcome === "shown" ? data.search.treatmentId : "",
@@ -42,7 +44,11 @@
   $effect(() => {
     const current = data;
     expired = false;
-    if (current.outcome !== "shown") return;
+    if (current.outcome !== "shown") {
+      // The search form is gone: it comes back with the filters of the address.
+      filtersChanged = false;
+      return;
+    }
     const search = JSON.stringify(current.search);
     if (search !== lastSearch) {
       filtersChanged = false;
@@ -122,11 +128,13 @@
 
   /** Names the time that was sent: after a rejection it may leave the list. */
   let sent = "";
+  let sentSlot = "";
   const keeping = createKeepingEnhance({
     onStart: () => {
       pending = true;
       lost = false;
       errors = {};
+      sentSlot = slot;
       const dentist = chosen?.dentists.find((d) => slot.endsWith(`|${d.id}`));
       sent = chosen
         ? `${formatClinicDateLong(chosen.date)}, ${chosen.time}, con ${formatDentistDisplayName(dentist)}`
@@ -137,7 +145,7 @@
       if (!rejection?.outdated) return;
       const reason = rejection.fieldErrors.slot.replace(/\.$/, "");
       rejectionMessage = `No se reservó ${sent}: ${reason}.`;
-      slot = "";
+      if (slot === sentSlot) slot = "";
       try {
         await invalidateAll();
       } catch {
@@ -164,8 +172,10 @@
     focusProblem();
   }
 
-  beforeNavigate(({ to, from }) => {
+  beforeNavigate(({ to, from, cancel }) => {
     if (to?.url.pathname !== from?.url.pathname) keeping.leave();
+    // Another search could remove the form, and its answer would go unseen.
+    else if (pending) cancel();
   });
 </script>
 
@@ -285,6 +295,7 @@
             name="treatmentId"
             class="form-select"
             bind:value={treatmentId}
+            disabled={pending}
             required
           >
             <option value="">Elegí una prestación</option>
@@ -301,7 +312,12 @@
         </div>
         <div class="wide">
           <label for="dentistId" class="form-label">Profesional</label>
-          <select id="dentistId" name="dentistId" class="form-select">
+          <select
+            id="dentistId"
+            name="dentistId"
+            class="form-select"
+            disabled={pending}
+          >
             <option value="">Cualquiera que la realice</option>
             {#each dentists as dentist (dentist.id)}
               <option
@@ -320,6 +336,7 @@
             name="period"
             class="form-select"
             value={shown.search.period}
+            disabled={pending}
           >
             <option value="">Cualquier horario</option>
             <option value="MORNING">Mañana, antes de las 13:00</option>
@@ -335,10 +352,15 @@
             class="form-control auth-input"
             min={shown.today}
             value={shown.search.from}
+            disabled={pending}
             required
           />
         </div>
-        <button type="submit" class="btn btn-outline-primary">
+        <button
+          type="submit"
+          class="btn btn-outline-primary"
+          disabled={pending}
+        >
           Buscar horarios
         </button>
       </form>
@@ -393,7 +415,7 @@
             <legend><h2>Primeros horarios libres</h2></legend>
             {#if errors.slot}
               <p id="slot-error" class="field-error">
-                {errors.slot}{errors.slot === rejectionMessage
+                {errors.slot}{errors.slot === rejectionMessage && !chosen
                   ? " Elegí otro horario."
                   : ""}
               </p>
@@ -441,6 +463,7 @@
             </ul>
             <a
               href={moreHref}
+              aria-disabled={pending ? "true" : undefined}
               class="btn btn-outline-primary"
               data-sveltekit-noscroll
               data-sveltekit-preload-data="off">Ver más horarios</a

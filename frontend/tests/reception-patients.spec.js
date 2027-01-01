@@ -14,6 +14,48 @@ async function signIn(
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
 }
 
+/** @param {import('@playwright/test').Page} page */
+async function openBooking(page) {
+  await signIn(page);
+  await page.goto("/reception/patients/identify");
+  await page.getByLabel(/^Nombre/).fill("Marta");
+  await page.getByLabel(/Apellido/).fill("Gómez 1");
+  await page.getByLabel(/DNI/).fill("30000000");
+  await page.getByLabel(/Email/).fill("marta0@example.com");
+  await page.getByRole("button", { name: "Confirmar identidad" }).click();
+  await expect(
+    page.getByRole("link", { name: "Ver próximos turnos" }),
+  ).toBeVisible();
+  await page.goto("/reception/patients/100/book?treatmentId=1&from=2099-01-05");
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {RegExp} time
+ */
+function firstAt(page, time) {
+  return page.getByRole("group", { name: time }).getByRole("radio").first();
+}
+
+/**
+ * Holds the booking request until it is released.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {(route: import('@playwright/test').Route) => Promise<void>} finish
+ */
+async function holdBooking(page, finish) {
+  const gate = Promise.withResolvers();
+  const arrived = Promise.withResolvers();
+  await page.route("**/book**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    arrived.resolve(undefined);
+    await gate.promise;
+    await finish(route);
+  });
+  return { arrived: arrived.promise, release: () => gate.resolve(undefined) };
+}
+
 /**
  * Saves a screenshot only when a directory is asked for.
  *
@@ -425,6 +467,73 @@ test.describe("Recepción: pacientes", () => {
       await expect(rejection).toHaveCount(0);
     });
   }
+
+  test("avisa si se pierde la respuesta y no deja buscar mientras espera", async ({
+    page,
+  }) => {
+    await openBooking(page);
+    await firstAt(page, /08:00/).check();
+    await page.getByLabel("Por teléfono").check();
+    const held = await holdBooking(page, (route) => route.abort("failed"));
+    const original = page.url();
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await held.arrived;
+    for (const name of ["Prestación", "Profesional", "Franja"]) {
+      await expect(page.getByLabel(name, { exact: true })).toBeDisabled();
+    }
+    await expect(page.getByLabel("Desde el día")).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Buscar horarios" }),
+    ).toBeDisabled();
+    await page
+      .getByRole("link", { name: "Ver más horarios" })
+      .click({ force: true });
+    await expect(page).toHaveURL(original);
+    held.release();
+    await expect(
+      page.getByText("No sabemos si el turno se guardó"),
+    ).toBeVisible();
+    await expect(page.getByLabel("Franja")).toBeEnabled();
+  });
+
+  test("conserva lo elegido mientras espera un rechazo", async ({ page }) => {
+    await openBooking(page);
+    await firstAt(page, /08:30/).check();
+    await page.getByLabel("Por teléfono").check();
+    const held = await holdBooking(page, (route) => route.fallback());
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await held.arrived;
+    await page.getByLabel("En el mostrador").check();
+    await firstAt(page, /08:00/).check();
+    held.release();
+    await expect(page.locator(".field-error")).toHaveText(
+      /^No se reservó lunes 5 de enero, 08:30.*fecha y hora\.$/,
+    );
+    await expect(page.getByLabel("En el mostrador")).toBeChecked();
+    await expect(firstAt(page, /08:00/)).toBeChecked();
+  });
+
+  test("muestra los horarios al reintentar una carga fallida", async ({
+    page,
+  }) => {
+    await openBooking(page);
+    let failures = 0;
+    await page.route("**/__data.json**", async (route) => {
+      failures += 1;
+      if (failures > 1) return route.fallback();
+      const response = await route.fetch();
+      const [first, ...rest] = (await response.text()).split("\n");
+      const answer = JSON.parse(first);
+      answer.nodes.at(-1).data = [{ outcome: 1 }, "failed"];
+      await route.fulfill({
+        response,
+        body: [JSON.stringify(answer), ...rest].join("\n"),
+      });
+    });
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(firstAt(page, /08:00/)).toBeVisible();
+  });
 
   test("registra un paciente y ve la clave temporal una sola vez", async ({
     page,
