@@ -191,9 +191,9 @@ describe("Identity screen", () => {
     if (!phone) {
       expect(container).toHaveTextContent(/el paciente o administración/i);
     }
-    expect(container).toHaveTextContent(
-      "Desde acá todavía no se pueden gestionar turnos.",
-    );
+    expect(
+      screen.getByRole("link", { name: "Ver próximos turnos" }),
+    ).toHaveAttribute("href", "/reception/patients/1");
     expect(container.querySelector("input")).toBeNull();
   });
 

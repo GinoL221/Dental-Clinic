@@ -199,6 +199,7 @@ describe("Identify action", () => {
     expect(await run()).toEqual({
       identified: true,
       patient: {
+        id: 1,
         firstName: "Juan",
         lastName: "Pérez",
         maskedCardIdentity: "****5678",

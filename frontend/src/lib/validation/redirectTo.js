@@ -81,10 +81,7 @@ export function isAllowedRedirectForRole(target, role) {
     );
   }
   if (matchesSegmentPrefix(pathname, "/reception")) {
-    // Administration shares the patient screens, not the reception home.
-    return (
-      role === "ADMIN" && matchesSegmentPrefix(pathname, "/reception/patients")
-    );
+    return role === "ADMIN";
   }
   if (matchesSegmentPrefix(pathname, "/receptionists")) {
     return role === "ADMIN";

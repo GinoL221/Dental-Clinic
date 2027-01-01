@@ -158,11 +158,11 @@ test.describe("Rol de recepción", () => {
 
     await expect(page).toHaveURL(/\/reception$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Hola, Rocío",
+      "Agenda de hoy",
     );
     await expect(
       page.locator("header .navbar-nav").first().getByRole("link"),
-    ).toHaveText(["Inicio", "Pacientes"]);
+    ).toHaveText(["Agenda", "Pacientes"]);
 
     for (const path of [
       "/dashboard",

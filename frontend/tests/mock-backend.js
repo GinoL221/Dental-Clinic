@@ -545,6 +545,7 @@ function receptionPatientsApi(res, path, payload) {
         message: "No pudimos confirmar la identidad con esos datos",
       });
     }
+    identifiedPatients.add(byDni.id);
     return send(200, {
       id: byDni.id,
       firstName: byDni.firstName,
@@ -568,6 +569,78 @@ function receptionPatientsApi(res, path, payload) {
     maskedCardIdentity: maskDni(payload.cardIdentity),
     temporaryPassword: "TempPass!54321",
   });
+}
+
+/** Patients already identified; a process-wide stand-in for the 30 minutes. */
+const identifiedPatients = new Set();
+
+/** @param {number} days calendar days from today at the clinic */
+function clinicDay(days) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CLINIC_TIME_ZONE,
+  }).format(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+}
+
+/** Any day has the same three appointments, except weekends, which have none. */
+function receptionAgenda(/** @type {string} */ date) {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+  const row = (
+    /** @type {number} */ id,
+    /** @type {string} */ time,
+    /** @type {Record<string, unknown>} */ rest,
+  ) => ({
+    id,
+    time,
+    durationMinutes: 30,
+    treatmentName: "Control",
+    status: "SCHEDULED",
+    dentistFirstName: "María",
+    dentistLastName: "González",
+    patientFirstName: "Juan",
+    patientLastName: "Pérez",
+    ...rest,
+  });
+  return {
+    date,
+    appointments:
+      weekday === 0 || weekday === 6
+        ? []
+        : [
+            row(1, "09:00", { status: "COMPLETED" }),
+            row(2, "10:15", {
+              status: "IN_PROGRESS",
+              durationMinutes: 45,
+              treatmentName: "Limpieza",
+              dentistFirstName: "Carlos",
+              dentistLastName: "Pérez",
+              patientFirstName: "María de los Ángeles",
+              patientLastName: "Fernández Etcheverry",
+            }),
+            row(3, "17:30", { treatmentName: null }),
+          ],
+  };
+}
+
+/** @param {number} id */
+function receptionUpcoming(id) {
+  const patient = receptionPatients.find((p) => p.id === id);
+  if (!patient || !identifiedPatients.has(id)) return null;
+  return {
+    firstName: patient.firstName,
+    lastName: patient.lastName,
+    maskedCardIdentity: maskDni(patient.cardIdentity),
+    identifiedUntil: "10:30",
+    secondsLeft: 1800,
+    appointments: [3, 40].map((days, index) => ({
+      id: index + 1,
+      date: clinicDay(days),
+      time: "10:00",
+      durationMinutes: 45,
+      treatmentName: index ? null : "Limpieza",
+      dentistFirstName: "Carlos",
+      dentistLastName: "Pérez",
+    })),
+  };
 }
 
 /** @param {string | undefined} authHeader */
@@ -1071,6 +1144,21 @@ const server = http.createServer((req, res) => {
           })),
         ),
       );
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/api/reception/")) {
+      const match = url.pathname.match(
+        /^\/api\/reception\/patients\/(\d+)\/appointments$/,
+      );
+      const answer =
+        user?.role !== "RECEPTIONIST" && user?.role !== "ADMIN"
+          ? null
+          : match
+            ? receptionUpcoming(Number(match[1]))
+            : receptionAgenda(url.searchParams.get("date") ?? clinicDay(0));
+      res.writeHead(answer ? 200 : 403);
+      res.end(JSON.stringify(answer ?? { message: "Identidad sin confirmar" }));
       return;
     }
 

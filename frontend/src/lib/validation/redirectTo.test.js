@@ -103,7 +103,7 @@ describe("redirectTo validation", () => {
           false,
         );
       }
-      expect(isAllowedRedirectForRole("/reception", "ADMIN")).toBe(false);
+      expect(isAllowedRedirectForRole("/reception", "ADMIN")).toBe(true);
       for (const target of [
         "/reception/patients",
         "/reception/patients/add",

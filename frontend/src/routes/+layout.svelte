@@ -210,7 +210,7 @@
                   href="/reception"
                   aria-current={pathname === "/reception" ? "page" : undefined}
                 >
-                  Inicio
+                  Agenda
                 </a>
               </li>
               <li class="nav-item">
