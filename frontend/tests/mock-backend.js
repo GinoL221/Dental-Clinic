@@ -84,20 +84,6 @@ function toHHMM(minutes) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/**
- * @param {string} dateIso
- * @param {string} timeHHmm
- */
-function isFutureAppointment(dateIso, timeHHmm) {
-  const now = getClinicNow();
-  const slotMin = toMinutes(timeHHmm);
-  if (Number.isNaN(slotMin)) return false;
-  return (
-    dateIso > now.isoDate ||
-    (dateIso === now.isoDate && slotMin > now.minutesOfDay)
-  );
-}
-
 let tempMustChangePassword = true;
 let tempPassword = "Temp123!";
 let dentist2State = {
@@ -1604,12 +1590,14 @@ const server = http.createServer((req, res) => {
       }
       if (
         appt.status !== "SCHEDULED" ||
-        !isFutureAppointment(appt.date, appt.time)
+        Date.parse(`${appt.date}T${appt.time}:00-03:00`) - Date.now() <
+          3_600_000
       ) {
         res.writeHead(409);
         res.end(
           JSON.stringify({
-            message: "Solo se pueden cancelar turnos programados y futuros.",
+            message:
+              "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web. Comunicate con la clínica.",
           }),
         );
         return;

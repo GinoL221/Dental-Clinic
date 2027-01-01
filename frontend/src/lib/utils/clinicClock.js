@@ -246,6 +246,21 @@ export function isUpcomingPatientAppointment(appt, now = new Date()) {
 }
 
 /**
+ * Last moment, in epoch milliseconds, when the patient can cancel: one hour
+ * before the start. NaN when the appointment cannot be cancelled at all.
+ * @param {{ status?: string, date?: string, time?: string } | null | undefined} appt
+ * @returns {number}
+ */
+export function patientCancelDeadline(appt) {
+  if (appt?.status !== "SCHEDULED") return NaN;
+  const date = parseIsoDateParts(appt.date);
+  const minutes = timeToMinutes(appt.time);
+  if (!date || Number.isNaN(minutes)) return NaN;
+  // 03:00 UTC is midnight in Buenos Aires.
+  return Date.UTC(date.year, date.month - 1, date.day, 2, minutes);
+}
+
+/**
  * Deterministic comparator by `(date, time, id)`.
  * @param {{ date?: string, time?: string, id?: string | number } | null | undefined} a
  * @param {{ date?: string, time?: string, id?: string | number } | null | undefined} b

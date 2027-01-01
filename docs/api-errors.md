@@ -150,16 +150,16 @@ Implementado localmente, sin desplegar: `GET /api/appointments/availability?dent
 
 ### Caso especial: cancelación propia de turno
 
-`PATCH /api/appointments/{id}/cancel` es exclusivo de `PATIENT`, no lleva cuerpo y valida bajo bloqueo de fila (`READ_COMMITTED`) propiedad, estado `SCHEDULED` e inicio estrictamente futuro en hora de Buenos Aires (`ClinicClock`).
+`PATCH /api/appointments/{id}/cancel` es exclusivo de `PATIENT`, no lleva cuerpo y valida bajo bloqueo de fila (`READ_COMMITTED`) propiedad, estado `SCHEDULED` y que falten al menos 60 minutos para el inicio en hora de Buenos Aires (`ClinicClock`).
 
 | Código | Cuándo |
 | ------ | ------ |
-| `200`  | Turno propio programado y futuro cancelado (`status: "CANCELLED"`), devolviendo el `AppointmentDTO` actualizado. |
+| `200`  | Turno propio programado cancelado con al menos 60 minutos de anticipación (`status: "CANCELLED"`), devolviendo el `AppointmentDTO` actualizado. |
 | `400`  | El parámetro de ruta `{id}` no es numérico (`MethodArgumentTypeMismatchException`). |
 | `401`  | Sin sesión válida, o la cuenta `PATIENT` ya no tiene un paciente asociado (`StalePrincipalException`). |
 | `403`  | Rol distinto de `PATIENT`, cambio de contraseña obligatorio pendiente (`mustChangePassword`), o el turno pertenece a otro paciente (sin filtrar estado ni fecha ajenos). |
 | `404`  | El turno no existe. |
-| `409`  | El turno no está en estado `SCHEDULED` (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) o su inicio no es estrictamente futuro (incluye igualdad exacta con `ClinicClock.now()`). |
+| `409`  | El turno no está en estado `SCHEDULED` (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`) o faltan menos de 60 minutos para su inicio. Con exactamente 60 minutos se admite. Dentro de la última hora, el mensaje indica que se comunique con la clínica. |
 
 ### Conflictos de sesión concurrentes
 

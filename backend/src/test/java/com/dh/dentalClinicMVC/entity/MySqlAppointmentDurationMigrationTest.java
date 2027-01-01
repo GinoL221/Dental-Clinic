@@ -128,6 +128,13 @@ class MySqlAppointmentDurationMigrationTest {
               "SELECT treatment_id, treatment_name, duration_minutes FROM appointments WHERE date = '2025-03-05'"));
       assertThrows(
           SQLException.class, () -> statement.executeUpdate("DELETE FROM treatments WHERE id = 1"));
+
+      String wholeAppointments = "SELECT * FROM appointments ORDER BY id";
+      List<String> beforeV11 = rows(statement, wholeAppointments);
+      flyway("11").migrate();
+      assertEquals(beforeV11, rows(statement, wholeAppointments));
+      // Earlier appointments get no invented history.
+      assertEquals(List.of("0"), rows(statement, "SELECT COUNT(*) FROM appointment_events"));
     }
   }
 

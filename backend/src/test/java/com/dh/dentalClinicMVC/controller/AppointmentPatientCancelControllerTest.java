@@ -80,9 +80,11 @@ class AppointmentPatientCancelControllerTest {
   void patientCancelsOwnFutureScheduledAppointmentAndFreesAvailability() throws Exception {
     long id = book(dentist, me, "10:00");
     assertStarts(dentist, futureDate, without("09:45", "10:00", "10:15"));
+    var actor = AppUserAuthentication.of(ME, Role.PATIENT);
+    ((User) actor.getPrincipal()).setId(731L);
 
     mockMvc
-        .perform(patch("/appointments/{id}/cancel", id).with(as(ME, Role.PATIENT)).with(csrf()))
+        .perform(patch("/appointments/{id}/cancel", id).with(authentication(actor)).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(id))
         .andExpect(jsonPath("$.patientId").value(me))
@@ -91,6 +93,17 @@ class AppointmentPatientCancelControllerTest {
 
     assertEquals(AppointmentStatus.CANCELLED, statusOf(id));
     assertStarts(dentist, futureDate, FULL_DAY);
+    var event =
+        jdbcTemplate.queryForMap(
+            "SELECT * FROM appointment_events WHERE appointment_id = ? AND action = 'CANCELLED'",
+            id);
+    assertEquals(731L, event.get("actor_user_id"));
+    assertEquals(ME, event.get("actor_email"));
+    assertEquals("PATIENT", event.get("actor_role"));
+    assertEquals("PATIENT", event.get("requested_by"));
+    assertEquals("ONLINE", event.get("channel"));
+    assertEquals("SCHEDULED", event.get("old_status"));
+    assertEquals("CANCELLED", event.get("new_status"));
 
     // Re-booking the freed slot succeeds for another patient.
     book(dentist, otherPatient, "10:00");
@@ -111,6 +124,12 @@ class AppointmentPatientCancelControllerTest {
         .andExpect(jsonPath("$.status").value(403));
 
     assertEquals(AppointmentStatus.SCHEDULED, statusOf(otherAppointment));
+    assertEquals(
+        List.of("CREATED"),
+        jdbcTemplate.queryForList(
+            "SELECT action FROM appointment_events WHERE appointment_id = ?",
+            String.class,
+            otherAppointment));
   }
 
   @Test

@@ -5,6 +5,8 @@ import com.dh.dentalClinicMVC.configuration.DemoModePolicy;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
+import com.dh.dentalClinicMVC.entity.AppointmentEvent.Action;
+import com.dh.dentalClinicMVC.entity.AppointmentSnapshot;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
@@ -18,7 +20,9 @@ import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppointmentServiceImpl implements IAppointmentService {
 
   private static final Logger log = LoggerFactory.getLogger(AppointmentServiceImpl.class);
+  private static final Duration OWN_CANCELLATION_NOTICE = Duration.ofMinutes(60);
 
   private final IAppointmentRepository appointmentRepository;
   private final IDentistRepository dentistRepository;
@@ -46,6 +51,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
   private final AppointmentScheduleGuard scheduleGuard;
   private final ClinicClock clinicClock;
   private final DemoModePolicy demoModePolicy;
+  private final AppointmentEventRecorder eventRecorder;
 
   public AppointmentServiceImpl(
       IAppointmentRepository appointmentRepository,
@@ -55,7 +61,8 @@ public class AppointmentServiceImpl implements IAppointmentService {
       AppointmentScheduleValidator scheduleValidator,
       AppointmentScheduleGuard scheduleGuard,
       ClinicClock clinicClock,
-      DemoModePolicy demoModePolicy) {
+      DemoModePolicy demoModePolicy,
+      AppointmentEventRecorder eventRecorder) {
     this.appointmentRepository = appointmentRepository;
     this.dentistRepository = dentistRepository;
     this.patientRepository = patientRepository;
@@ -64,6 +71,7 @@ public class AppointmentServiceImpl implements IAppointmentService {
     this.scheduleGuard = scheduleGuard;
     this.clinicClock = clinicClock;
     this.demoModePolicy = demoModePolicy;
+    this.eventRecorder = eventRecorder;
   }
 
   @Override
@@ -133,6 +141,12 @@ public class AppointmentServiceImpl implements IAppointmentService {
     }
 
     Appointment savedAppointment = appointmentRepository.save(appointment);
+    eventRecorder.record(
+        savedAppointment.getId(),
+        Action.CREATED,
+        null,
+        AppointmentSnapshot.from(savedAppointment),
+        false);
     return AppointmentResponseMapper.toDTO(savedAppointment);
   }
 
@@ -273,6 +287,8 @@ public class AppointmentServiceImpl implements IAppointmentService {
       scheduleGuard.reserveLocked(
           dentist.getId(), patient.getId(), schedule, duration, existing.getId());
     }
+    AppointmentSnapshot oldSnapshot = AppointmentSnapshot.from(existing);
+    String oldReason = existing.getDescription();
     existing.setTreatment(selected);
     existing.setTreatmentName(treatmentName);
     existing.setDurationMinutes(duration);
@@ -283,18 +299,29 @@ public class AppointmentServiceImpl implements IAppointmentService {
     existing.setDescription(appointmentDTO.getDescription());
 
     appointmentRepository.save(existing);
+    AppointmentSnapshot newSnapshot = AppointmentSnapshot.from(existing);
+    boolean reasonChanged =
+        !Objects.equals(
+            oldReason == null ? "" : oldReason,
+            existing.getDescription() == null ? "" : existing.getDescription());
+    if (reasonChanged || !oldSnapshot.equals(newSnapshot)) {
+      eventRecorder.record(
+          existing.getId(), Action.UPDATED, oldSnapshot, newSnapshot, reasonChanged);
+    }
     return AppointmentResponseMapper.toDTO(existing);
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public Optional<AppointmentDTO> delete(Long id) throws ResourceNotFoundException {
-    Optional<Appointment> appointment = appointmentRepository.findById(id);
+    Optional<Appointment> appointment = scheduleGuard.lockAppointment(id);
 
     if (appointment.isPresent()) {
       AppointmentDTO appointmentDTO = AppointmentResponseMapper.toDTO(appointment.get());
+      AppointmentSnapshot oldSnapshot = AppointmentSnapshot.from(appointment.get());
       appointmentRepository.deleteById(id);
+      eventRecorder.record(id, Action.DELETED, oldSnapshot, null, false);
       return Optional.of(appointmentDTO);
     } else {
       throw new ResourceNotFoundException("No se encontró el turno con id: " + id);
@@ -321,8 +348,18 @@ public class AppointmentServiceImpl implements IAppointmentService {
         scheduleGuard.ensureSingleInProgress(dentist.getId(), appointment.getId());
       }
     }
+    AppointmentSnapshot oldSnapshot = AppointmentSnapshot.from(appointment);
+    boolean changed = appointment.getStatus() != status;
     appointment.setStatus(status);
     Appointment saved = appointmentRepository.save(appointment);
+    if (changed) {
+      eventRecorder.record(
+          id,
+          status == AppointmentStatus.CANCELLED ? Action.CANCELLED : Action.STATUS_CHANGED,
+          oldSnapshot,
+          AppointmentSnapshot.from(saved),
+          false);
+    }
     return AppointmentResponseMapper.toDTO(saved);
   }
 
@@ -349,12 +386,21 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos programados");
     }
 
-    if (!appointment.getDate().atTime(appointment.getTime()).isAfter(clinicClock.now())) {
+    LocalDateTime start = appointment.getDate().atTime(appointment.getTime());
+    LocalDateTime now = clinicClock.now();
+    if (!start.isAfter(now)) {
       throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos futuros");
     }
+    if (now.isAfter(start.minus(OWN_CANCELLATION_NOTICE))) {
+      throw new InvalidStatusTransitionException(
+          "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web."
+              + " Comunicate con la clínica.");
+    }
 
+    AppointmentSnapshot oldSnapshot = AppointmentSnapshot.from(appointment);
     appointment.setStatus(AppointmentStatus.CANCELLED);
     Appointment saved = appointmentRepository.save(appointment);
+    eventRecorder.record(id, Action.CANCELLED, oldSnapshot, AppointmentSnapshot.from(saved), false);
     return AppointmentResponseMapper.toDTO(saved);
   }
 

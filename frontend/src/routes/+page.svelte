@@ -5,6 +5,7 @@
   import { tick } from "svelte";
   import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
+  import PatientCancelAction from "#lib/components/PatientCancelAction.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import PatientPosterDate from "#lib/components/PatientPosterDate.svelte";
   import {
@@ -404,11 +405,10 @@
           <p>{nextDetailsText}</p>
         </div>
         <div class="patient-actions">
-          <button
-            type="button"
-            class="btn btn-danger-outline"
-            aria-label={`Cancelar turno del ${formatClinicDateLong(nextAppointment.date)} a las ${nextAppointment.time}`}
-            onclick={() => {
+          <PatientCancelAction
+            appointment={nextAppointment}
+            {clinicNow}
+            onCancel={() => {
               cancellingAppointment = {
                 id: nextAppointment.id,
                 date: nextAppointment.date,
@@ -418,9 +418,7 @@
                 durationMinutes: nextAppointment.durationMinutes,
               };
             }}
-          >
-            Cancelar turno
-          </button>
+          />
           <a href="/appointments" class="patient-quiet-link">Ver mis turnos</a>
         </div>
       </div>

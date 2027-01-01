@@ -18,7 +18,7 @@ Las reglas actuales se leen junto con la [matriz de permisos y el modelo de prod
 | ID | Actor | Responsabilidad y límite |
 | --- | --- | --- |
 | ROL-01 | Visitante | Puede elegir un día, registrarse como paciente o ingresar. El día puede conservarse durante el acceso. Necesita autenticarse para consultar profesionales y horarios libres. |
-| ROL-02 | Paciente | Puede reservar para sí, listar sus turnos y cancelar los que cumplan TUR-05. No puede editar la reserva, consultar el detalle por ID ni operar sobre turnos ajenos. El sistema toma su identidad de la sesión, no del paciente indicado en el formulario. |
+| ROL-02 | Paciente | Puede reservar para sí, listar sus turnos y cancelar los que cumplan TUR-05 y TUR-09. No puede editar la reserva, consultar el detalle por ID ni operar sobre turnos ajenos. El sistema toma su identidad de la sesión, no del paciente indicado en el formulario. |
 | ROL-03 | Odontólogo | Consulta, crea y edita turnos de su agenda. Puede cambiar su estado, pero no reasignarlos a otro profesional. Puede consultar el directorio de pacientes, no administrarlo. |
 | ROL-04 | Administración | Gestiona pacientes, odontólogos, especialidades, asignaciones y turnos de toda la clínica. Puede reasignar, cambiar estados, borrar turnos y consultar el dashboard. No puede ignorar los conflictos de horario ni el límite de atenciones en curso. |
 | ROL-05 | Paciente y odontólogo | Pueden editar su propio perfil. El paciente no cambia email, DNI ni admisión; el odontólogo no cambia email ni matrícula. La contraseña se cambia por separado. |
@@ -96,7 +96,7 @@ Solo puede haber **un turno en curso por odontólogo**, aun entre fechas distint
 
 ### TUR-05 · Cancelar un turno propio
 
-El paciente debe ser titular, el turno debe estar programado y su inicio debe ser **estrictamente posterior** al instante actual. Para un turno de las 10:00, a las 09:59 se admite cancelar; a las 10:00 ya no. La restricción temporal específica del paciente no se extiende por analogía al personal.
+El paciente debe ser titular, el turno debe estar programado y deben faltar **al menos 60 minutos** para su inicio (TUR-09, implementado localmente, sin despliegue confirmado). Para un turno de las 10:00, a las 09:00:00 se admite cancelar; a las 09:00:01 ya no, y la respuesta indica que se comunique con la clínica. La restricción temporal específica del paciente no se extiende por analogía al personal.
 
 Un turno ajeno se rechaza sin revelar su estado (`403`); uno inexistente devuelve `404`; estado o momento incompatibles devuelven `409`. Ante rechazo no se cancela ni se libera el horario. Una cancelación confirmada libera ese intervalo, sujeto a las demás reservas.
 
@@ -112,11 +112,11 @@ Si el paciente pierde la respuesta al reservar, recibe un error de servidor o no
 
 ## Paciente — decisiones aprobadas, pendientes de implementación
 
-Referencia: revisión de producto del 2026-12-28, perfil paciente. Estas decisiones no modifican aún ROL-01, ROL-02 ni TUR-05.
+Referencia: revisión de producto del 2026-12-28, perfil paciente. Salvo el plazo de TUR-09 para cancelar, que ya está implementado localmente, estas decisiones no modifican aún ROL-01, ROL-02 ni TUR-05.
 
 - **DEC-08 · Consulta pública.** El visitante podrá consultar especialidades, profesionales y horarios libres. La selección se conserva durante el ingreso o registro, sin retener el horario. Al volver se revalida también la agenda del paciente. Si el horario se ocupó, se ofrecen alternativas sin confirmar una reserva.
 - **TUR-08 · Mis turnos.** Además del historial, el paciente podrá consultar el detalle de cada turno propio: profesional, fecha, hora, estado y, cuando corresponda, tratamiento y duración. No verá notas internas ni información de otros pacientes.
-- **TUR-09 · Plazo de autoservicio.** Para cancelar o reprogramar, el turno propio debe estar programado y faltar **al menos 60 minutos** para su inicio al confirmar, según el reloj de Buenos Aires. Para las 10:00, a las 09:00:00 se admite; a las 09:00:01 se rechaza aunque el formulario se haya abierto antes. El rechazo no modifica el turno y se indica que contacte a la clínica. Esta regla no define los permisos del personal.
+- **TUR-09 · Plazo de autoservicio.** Para cancelar o reprogramar, el turno propio debe estar programado y faltar **al menos 60 minutos** para su inicio al confirmar, según el reloj de Buenos Aires. Para las 10:00, a las 09:00:00 se admite; a las 09:00:01 se rechaza aunque el formulario se haya abierto antes. El rechazo no modifica el turno y se indica que contacte a la clínica. Esta regla no define los permisos del personal. Implementada localmente para cancelar; la reprogramación sigue pendiente.
 - **TUR-10 · Reserva de última hora.** Se podrá reservar o elegir como destino de una reprogramación un horario futuro libre a menos de 60 minutos. Antes de confirmar, advertir que luego no podrá cancelarlo ni reprogramarlo por su cuenta. Ejemplo: a las 09:30 se puede mover un turno de las 12:00 a las 10:00, pero no a la inversa. El plazo de TUR-09 se comprueba sobre el turno de origen.
 
 ### TUR-07 · Reprogramar sin perder la reserva
@@ -256,7 +256,13 @@ Referencia: definición de producto del 2026-12-30.
 | IND-04 · Fecha límite | Es opcional y limita el día de la atención. | Con límite el 31 de marzo no se puede reservar para abril, aunque se pida en marzo. |
 | IND-05 · Retiro | Solo el odontólogo retira una indicación. Si ya tiene un turno, ese turno sigue vigente. | Queda señalado para que recepción o administración hable con el paciente. No se cancela solo. |
 
-## Historial de operaciones — aprobado, pendiente de implementación
+## Historial de operaciones
+
+**Implementación local parcial (2D).** Cada alta, edición, cambio de estado, cancelación o borrado de un turno guarda un evento en la misma transacción. Si falla el registro, se revierte la operación. Los rechazos y las operaciones sin cambios no generan eventos. No se reconstruye el pasado de los turnos existentes.
+
+Se registran la cuenta y el rol de quien actuó, la hora de Buenos Aires, la acción y los valores anteriores y nuevos de estado, profesional, paciente, fecha, hora, duración y prestación. Del motivo de consulta solo se registra si cambió, no el texto. En autoservicio el solicitante es el paciente y el canal es web. Para el personal ambos datos quedan vacíos porque aún no se preguntan.
+
+Los eventos sobreviven al borrado del turno o de la cuenta. Solo el reinicio de la demo limpia su historial. Quedan pendientes las demás operaciones, las categorías y explicaciones de AUD-03 y la consulta por rol de AUD-04. No hay un endpoint de lectura.
 
 Referencia: definición de producto del 2026-12-30.
 

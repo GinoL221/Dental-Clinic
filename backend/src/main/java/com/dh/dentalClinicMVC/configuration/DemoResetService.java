@@ -32,6 +32,8 @@ public class DemoResetService {
   private static final List<String> TABLES_IN_DELETE_ORDER =
       List.of(
           "appointments",
+          // Writers lock appointments before inserting events; preserve that order.
+          "appointment_events",
           "dentist_treatment",
           "treatment_durations",
           "treatments",

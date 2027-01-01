@@ -56,6 +56,7 @@ public abstract class AbstractMySqlIntegrationTest {
   void cleanDatabaseAndCaches() {
     // Delete in strict FK child-to-parent order inside the disposable Testcontainers MySQL 8.4 DB.
     jdbcTemplate.update("DELETE FROM appointments");
+    jdbcTemplate.update("DELETE FROM appointment_events");
     jdbcTemplate.update("DELETE FROM dentist_treatment");
     jdbcTemplate.update("DELETE FROM treatment_durations");
     jdbcTemplate.update("DELETE FROM treatments");

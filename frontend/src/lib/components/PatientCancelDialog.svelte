@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import { invalidateAll } from "$app/navigation";
   import { onDestroy, tick } from "svelte";
   import {
     appointmentRange,
@@ -146,9 +147,13 @@
   /** @type {import('$app/forms').SubmitFunction} */
   function handleEnhance() {
     setBusy(true);
-    return async ({ update }) => {
+    return async ({ result, update }) => {
       try {
         await update();
+        // update() only reloads on success, and a conflict means the list is out of date.
+        if (result.type === "failure" && result.status === 409) {
+          await invalidateAll();
+        }
         onClose();
       } finally {
         setBusy(false);

@@ -45,9 +45,9 @@ class AppointmentCancelOwnServiceTest {
   private static final LocalDate MONDAY = LocalDate.of(2027, 3, 1);
 
   @Test
-  void strictFutureStartOneSecondAndOneMillisecondBeforeCancelsAndSaves() throws Exception {
+  void atLeastSixtyMinutesBeforeTheStartCancelsAndSaves() throws Exception {
     for (LocalDateTime clinicNow :
-        new LocalDateTime[] {MONDAY.atTime(9, 59, 59), MONDAY.atTime(9, 59, 59, 999_000_000)}) {
+        new LocalDateTime[] {MONDAY.atTime(8, 59, 59), MONDAY.atTime(9, 0, 0)}) {
       IAppointmentRepository appointments = mock(IAppointmentRepository.class);
       AppointmentScheduleGuard guard = mock(AppointmentScheduleGuard.class);
       Appointment appointment =
@@ -62,6 +62,34 @@ class AppointmentCancelOwnServiceTest {
       assertEquals("CANCELLED", result.getStatus());
       assertEquals(AppointmentStatus.CANCELLED, appointment.getStatus());
       verify(appointments).save(appointment);
+    }
+  }
+
+  @Test
+  void lessThanSixtyMinutesBeforeTheStartRejectsWithoutSavingAndNamesTheClinic() {
+    for (LocalDateTime clinicNow :
+        new LocalDateTime[] {
+          MONDAY.atTime(9, 0, 0, 1_000_000), MONDAY.atTime(9, 0, 1), MONDAY.atTime(9, 59, 59)
+        }) {
+      IAppointmentRepository appointments = mock(IAppointmentRepository.class);
+      AppointmentScheduleGuard guard = mock(AppointmentScheduleGuard.class);
+      Appointment appointment =
+          appointment(PATIENT_ID, MONDAY, LocalTime.of(10, 0), AppointmentStatus.SCHEDULED);
+      when(guard.lockAppointment(APPOINTMENT_ID)).thenReturn(Optional.of(appointment));
+
+      AppointmentServiceImpl service =
+          serviceAt(clinicNow.toInstant(ZoneOffset.ofHours(-3)), appointments, guard, true);
+
+      InvalidStatusTransitionException rejection =
+          assertThrows(
+              InvalidStatusTransitionException.class,
+              () -> service.cancelOwn(PATIENT_EMAIL, APPOINTMENT_ID));
+      assertEquals(
+          "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web."
+              + " Comunicate con la clínica.",
+          rejection.getMessage());
+      assertEquals(AppointmentStatus.SCHEDULED, appointment.getStatus());
+      verify(appointments, never()).save(any());
     }
   }
 
@@ -88,19 +116,19 @@ class AppointmentCancelOwnServiceTest {
 
   @Test
   void clinicTimeUtcBoundaryUsesBuenosAiresNotUtc() throws Exception {
-    // 19:59:59Z is 16:59:59 in Buenos Aires -> 17:00 is strictly future.
+    // 19:00:00Z is 16:00:00 in Buenos Aires -> exactly 60 minutes before 17:00.
     IAppointmentRepository appointments1 = mock(IAppointmentRepository.class);
     AppointmentScheduleGuard guard1 = mock(AppointmentScheduleGuard.class);
-    Appointment validAt165959 =
+    Appointment validAt160000 =
         appointment(PATIENT_ID, MONDAY, LocalTime.of(17, 0), AppointmentStatus.SCHEDULED);
-    when(guard1.lockAppointment(APPOINTMENT_ID)).thenReturn(Optional.of(validAt165959));
-    when(appointments1.save(validAt165959)).thenReturn(validAt165959);
+    when(guard1.lockAppointment(APPOINTMENT_ID)).thenReturn(Optional.of(validAt160000));
+    when(appointments1.save(validAt160000)).thenReturn(validAt160000);
 
     AppointmentDTO cancelled =
-        serviceAt(Instant.parse("2027-03-01T19:59:59Z"), appointments1, guard1, true)
+        serviceAt(Instant.parse("2027-03-01T19:00:00Z"), appointments1, guard1, true)
             .cancelOwn(PATIENT_EMAIL, APPOINTMENT_ID);
     assertEquals("CANCELLED", cancelled.getStatus());
-    verify(appointments1).save(validAt165959);
+    verify(appointments1).save(validAt160000);
 
     // 20:00:00Z is 17:00:00 in Buenos Aires -> exact equality at 17:00 is rejected.
     IAppointmentRepository appointments2 = mock(IAppointmentRepository.class);
@@ -247,7 +275,8 @@ class AppointmentCancelOwnServiceTest {
         new AppointmentScheduleValidator(clock),
         guard,
         clock,
-        DemoModePolicy.disabled());
+        DemoModePolicy.disabled(),
+        mock(AppointmentEventRecorder.class));
   }
 
   private static Appointment appointment(

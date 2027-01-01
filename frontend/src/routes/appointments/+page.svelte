@@ -6,6 +6,7 @@
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
   import AppointmentSlot from "#lib/components/AppointmentSlot.svelte";
   import DentistCancelDialog from "#lib/components/DentistCancelDialog.svelte";
+  import PatientCancelAction from "#lib/components/PatientCancelAction.svelte";
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import {
     appointmentRange,
@@ -394,11 +395,10 @@
                     </h3>
                     <p>{formatAppointmentDetail(appointment)}</p>
                   </div>
-                  <button
-                    type="button"
-                    class="btn btn-danger-outline"
-                    aria-label="Cancelar turno del {longDate} a las {appointment.time}"
-                    on:click={() => {
+                  <PatientCancelAction
+                    {appointment}
+                    {clinicNow}
+                    onCancel={() => {
                       formWhenDialogOpened = form;
                       cancelling = {
                         id: appointment.id,
@@ -409,9 +409,7 @@
                         durationMinutes: appointment.durationMinutes,
                       };
                     }}
-                  >
-                    Cancelar turno
-                  </button>
+                  />
                 </li>
               {/each}
             </ul>

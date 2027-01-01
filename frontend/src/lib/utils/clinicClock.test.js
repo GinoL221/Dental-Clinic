@@ -12,6 +12,7 @@ import {
   timeToMinutes,
   isFutureClinicAppointment,
   isUpcomingPatientAppointment,
+  patientCancelDeadline,
   compareAppointmentsAsc,
   compareAppointmentsDesc,
   getUpcomingClinicWeekdays,
@@ -22,6 +23,49 @@ import {
   formatDentistDisplayName,
   formatDentistSpecialties,
 } from "./clinicClock.js";
+
+describe("patient cancellation cutoff", () => {
+  const appointment = {
+    status: "SCHEDULED",
+    date: "2030-07-08",
+    time: "10:00",
+  };
+
+  it.each([
+    ["exactly one hour", appointment, "2030-07-08T12:00:00.000Z", true],
+    ["one millisecond late", appointment, "2030-07-08T12:00:00.001Z", false],
+    ["already started", appointment, "2030-07-08T13:00:00.000Z", false],
+    [
+      "across midnight",
+      { ...appointment, date: "2030-07-09", time: "00:30" },
+      "2030-07-09T02:30:00.000Z",
+      true,
+    ],
+    [
+      "not scheduled",
+      { ...appointment, status: "COMPLETED" },
+      "2030-07-08T12:00:00.000Z",
+      false,
+    ],
+    [
+      "invalid date",
+      { ...appointment, date: "2030-02-30" },
+      "2030-07-08T12:00:00.000Z",
+      false,
+    ],
+    [
+      "invalid time",
+      { ...appointment, time: "24:00" },
+      "2030-07-08T12:00:00.000Z",
+      false,
+    ],
+    ["invalid now", appointment, "invalid", false],
+  ])("%s", (_label, appt, now, expected) => {
+    expect(new Date(now).getTime() <= patientCancelDeadline(appt)).toBe(
+      expected,
+    );
+  });
+});
 
 describe("clinicClock", () => {
   it("exports Buenos Aires clinic schedule constants", () => {

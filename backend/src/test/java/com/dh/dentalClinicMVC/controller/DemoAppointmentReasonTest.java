@@ -85,6 +85,7 @@ class DemoAppointmentReasonTest {
   @AfterEach
   void tearDown() {
     appointments.deleteAll();
+    jdbcTemplate.update("DELETE FROM appointment_events");
     patients.deleteAll();
     dentists.deleteAll();
     jdbcTemplate.update("DELETE FROM treatment_durations WHERE treatment_id = ?", treatment);
