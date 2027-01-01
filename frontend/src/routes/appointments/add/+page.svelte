@@ -355,6 +355,7 @@
 
   let submittedSlot = { url: "", time: "" };
   const keeping = createKeepingEnhance({
+    refreshBeforeReceipt: data.isPatient ? refreshAll : undefined,
     onStart: () => {
       submittedSlot = { url: slotsUrl, time: selectedTime };
       isSubmitting = true;
