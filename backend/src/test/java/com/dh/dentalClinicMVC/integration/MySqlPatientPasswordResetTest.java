@@ -118,7 +118,7 @@ class MySqlPatientPasswordResetTest extends AbstractMySqlIntegrationTest {
   }
 
   @Test
-  void changeAndLogoutOvertakeReset() throws Exception {
+  void passwordChangeOvertakesReset() throws Exception {
     overtakesReset(true);
   }
 
@@ -234,12 +234,12 @@ class MySqlPatientPasswordResetTest extends AbstractMySqlIntegrationTest {
   }
 
   @Test
-  void passwordPutOvertakesResetButProfilePutDoesNotEraseReset() throws Exception {
+  void passwordPutOvertakesReset() throws Exception {
     putOvertakesReset(true);
   }
 
   @Test
-  void profilePutOvertakesReset() throws Exception {
+  void profilePutBeforeResetKeepsBoth() throws Exception {
     putOvertakesReset(false);
   }
 

@@ -112,12 +112,10 @@ test("administration recovers a patient credential (S7)", async ({
   const oldToken = (await oldLogin.json()).token;
   expect(oldToken).toBeTruthy();
   // A patient cannot issue a credential, even for their own account.
-  const selfId = (
-    await request.get(`${backendUrl()}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${oldToken}` },
-    })
-  ).json();
-  const self = await selfId;
+  const profileResponse = await request.get(`${backendUrl()}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${oldToken}` },
+  });
+  const self = await profileResponse.json();
   expect(
     (
       await request.post(

@@ -46,6 +46,7 @@ final class FixedWindowLimiter {
             .compute(
                 key,
                 (ignored, current) -> {
+                  // Read inside compute: updates for a key must see timestamps in order.
                   long now = clock.millis();
                   if (current == null || (now - current.windowStartMillis()) >= windowMillis) {
                     return new WindowState(now, 1);
