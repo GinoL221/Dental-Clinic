@@ -693,6 +693,19 @@ function bookAtDesk(id, payload, session) {
   if (!identifiedPatients.has(id)) {
     return [403, { message: "Identidad sin confirmar" }];
   }
+  if (
+    payload.treatmentId === 2 &&
+    payload.time === "08:00" &&
+    !payload.lateNoticeGiven
+  ) {
+    return [
+      409,
+      {
+        message: "Falta avisar al paciente.",
+        fieldErrors: { lateNoticeGiven: "Avisale al paciente." },
+      },
+    ];
+  }
   if (payload.time === "08:30") {
     rejectedDeskDates.add(payload.date);
     return [

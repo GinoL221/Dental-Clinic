@@ -244,6 +244,55 @@ test.describe("Recepción: pacientes", () => {
     await checkLayout(page, "unidentified");
   });
 
+  test("confirma el aviso de última hora sin JavaScript", async ({
+    page,
+    browser,
+  }) => {
+    await signIn(page);
+    await page.goto("/reception/patients/identify");
+    await page.getByLabel(/^Nombre/).fill("Marta");
+    await page.getByLabel(/Apellido/).fill("Gómez 1");
+    await page.getByLabel(/DNI/).fill("30000000");
+    await page.getByLabel(/Email/).fill("marta0@example.com");
+    await page.getByRole("button", { name: "Confirmar identidad" }).click();
+    await expect(
+      page.getByRole("link", { name: "Ver próximos turnos" }),
+    ).toBeVisible();
+    const native = await browser.newPage({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      await native.goto(
+        new URL(
+          "/reception/patients/100/book?treatmentId=2&from=2099-01-05",
+          page.url(),
+        ).href,
+      );
+      const time = native
+        .getByRole("group", { name: /08:00/ })
+        .getByRole("radio");
+      const phone = native.getByLabel("Por teléfono");
+      await time.check();
+      await phone.check();
+      const submit = native.getByRole("button", { name: "Reservar turno" });
+      await submit.click();
+      const notice = native.getByLabel("Ya se lo avisé al paciente");
+      await expect(notice).toBeVisible();
+      await expect(notice).toHaveAccessibleDescription(/marcá la casilla/);
+      await expect(time).toBeChecked();
+      await expect(phone).toBeChecked();
+      await notice.check();
+      await submit.click();
+      await expect(native).toHaveURL(/\/reception\/patients\/100\?booked=\d+$/);
+      await expect(native.getByRole("status")).toContainText(
+        "Turno reservado:",
+      );
+    } finally {
+      await native.close();
+    }
+  });
+
   test("reserva un turno para el paciente identificado", async ({ page }) => {
     await signIn(page);
     await page.goto("/reception/patients/100/book");

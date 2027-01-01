@@ -16,8 +16,10 @@
   /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
   let { data, form } = $props();
 
+  const answer = $derived(/** @type {any} */ (form));
   let expired = $state(false);
-  let slot = $state("");
+  let slot = $derived(/** @type {string} */ (answer?.noticeSlot ?? ""));
+  let channel = $derived(/** @type {string} */ (answer?.channel ?? ""));
   // Follows the address until another one is picked.
   let treatmentId = $derived(
     data.outcome === "shown" ? data.search.treatmentId : "",
@@ -29,7 +31,6 @@
   /** @type {HTMLElement | undefined} */
   let alertEl = $state();
 
-  const answer = $derived(/** @type {any} */ (form));
   const identityGone = $derived(
     expired || data.outcome === "unidentified" || answer?.unidentified,
   );
@@ -66,9 +67,9 @@
     ),
   );
   // The server decides; the mark only warns before sending.
-  let lateFor = $state("");
+
   const needsNotice = $derived(
-    Boolean(chosen && (chosen.lateNotice || lateFor === slot)),
+    Boolean(chosen && (chosen.lateNotice || answer?.noticeSlot === slot)),
   );
   const uncertain = $derived(lost || Boolean(answer?.uncertain));
 
@@ -84,7 +85,7 @@
     /** @type {Record<string, string>} */
     const found = {};
     if (!chosen) found.slot = rejectionMessage || "Elegí un horario.";
-    if (!fields.get("channel")) found.channel = "Elegí cómo lo pidió.";
+    if (!channel) found.channel = "Elegí cómo lo pidió.";
     if (needsNotice && !fields.get("lateNoticeGiven")) {
       found.lateNotice =
         "Avisale al paciente y marcá la casilla para reservar.";
@@ -133,7 +134,6 @@
     },
     onAnswer: async (result) => {
       const rejection = result.data;
-      if (rejection?.fieldErrors?.lateNotice) lateFor = slot;
       if (!rejection?.outdated) return;
       const reason = rejection.fieldErrors.slot.replace(/\.$/, "");
       rejectionMessage = `No se reservó ${sent}: ${reason}.`;
@@ -461,6 +461,7 @@
                 class="form-check-input"
                 name="channel"
                 value="PHONE"
+                bind:group={channel}
                 class:is-invalid={Boolean(errors.channel)}
                 aria-describedby={errors.channel ? "channel-error" : undefined}
                 onchange={() => corrected("channel")}
@@ -474,6 +475,7 @@
                 class="form-check-input"
                 name="channel"
                 value="COUNTER"
+                bind:group={channel}
                 class:is-invalid={Boolean(errors.channel)}
                 aria-describedby={errors.channel ? "channel-error" : undefined}
                 onchange={() => corrected("channel")}

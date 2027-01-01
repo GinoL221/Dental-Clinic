@@ -158,6 +158,8 @@ export const actions = {
       if (err.fieldErrors?.lateNoticeGiven) {
         return fail(409, {
           ...rejected,
+          noticeSlot: `${date}|${time}|${dentistId}`,
+          channel,
           fieldErrors: {
             lateNotice: "Avisale al paciente y marcá la casilla para reservar.",
           },
@@ -166,6 +168,7 @@ export const actions = {
       // The offered times may be out of date.
       return fail(err.status === 409 ? 409 : 400, {
         ...rejected,
+        channel,
         outdated: true,
         fieldErrors: {
           slot: usefulErrorMessage(err.message, err)

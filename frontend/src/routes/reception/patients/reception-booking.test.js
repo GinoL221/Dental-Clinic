@@ -317,6 +317,7 @@ describe("Booking action", () => {
     backend({ "/appointments": httpError(409, { message: "Ocupado" }) });
     expect((await run()).data).toEqual({
       success: false,
+      channel: FIELDS.channel,
       outdated: true,
       fieldErrors: { slot: "Ocupado" },
     });
@@ -327,6 +328,10 @@ describe("Booking action", () => {
       }),
     });
     const late = (await run()).data;
+    expect(late).toMatchObject({
+      noticeSlot: FIELDS.slot,
+      channel: FIELDS.channel,
+    });
     expect(Object.keys(late.fieldErrors)).toEqual(["lateNotice"]);
     expect(late.outdated).toBeUndefined();
     backend({ "/appointments": httpError(403) });
