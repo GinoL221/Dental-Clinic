@@ -9,16 +9,21 @@ import com.dh.dentalClinicMVC.dto.ReceptionPatientRegistrationResponseDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientSearchRequestDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientSearchResponseDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientSearchResultDTO;
+import com.dh.dentalClinicMVC.dto.ReceptionText;
 import com.dh.dentalClinicMVC.entity.Address;
 import com.dh.dentalClinicMVC.entity.Patient;
+import com.dh.dentalClinicMVC.entity.ReceptionIdentification;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
+import com.dh.dentalClinicMVC.repository.IReceptionIdentificationRepository;
 import com.dh.dentalClinicMVC.repository.IUserRepository;
 import com.dh.dentalClinicMVC.service.IReceptionPatientService;
 import com.dh.dentalClinicMVC.validation.PhoneValidator;
 import java.text.Normalizer;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +32,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Logs nothing: everything handled here is personal data. */
@@ -36,7 +42,7 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
   private static final int MAX_RESULTS = 10;
   private static final int MIN_NAME_LENGTH = 2;
   private static final int MAX_NAME_LENGTH = 255;
-  private static final int VISIBLE_DNI_DIGITS = 4;
+  private static final Duration IDENTIFICATION_LIFETIME = Duration.ofMinutes(30);
   private static final String SEARCH_MODE_MESSAGE =
       "Buscá por DNI, o por nombre y apellido con al menos 2 caracteres cada uno";
   private static final String MISMATCH_MESSAGE = "No pudimos confirmar la identidad con esos datos";
@@ -48,16 +54,19 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
   private final IUserRepository userRepository;
   private final UserPasswordPolicy passwordPolicy;
   private final ClinicClock clinicClock;
+  private final IReceptionIdentificationRepository identificationRepository;
 
   public ReceptionPatientServiceImpl(
       IPatientRepository patientRepository,
       IUserRepository userRepository,
       UserPasswordPolicy passwordPolicy,
-      ClinicClock clinicClock) {
+      ClinicClock clinicClock,
+      IReceptionIdentificationRepository identificationRepository) {
     this.patientRepository = patientRepository;
     this.userRepository = userRepository;
     this.passwordPolicy = passwordPolicy;
     this.clinicClock = clinicClock;
+    this.identificationRepository = identificationRepository;
   }
 
   @Override
@@ -90,9 +99,10 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
   }
 
   @Override
-  @Transactional(readOnly = true)
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public ReceptionPatientIdentificationResponseDTO identify(
-      ReceptionPatientIdentificationRequestDTO request) throws ResourceNotFoundException {
+      ReceptionPatientIdentificationRequestDTO request, Long accountId)
+      throws ResourceNotFoundException {
     // Every mismatch, the unknown DNI included, ends in the same exception.
     Patient patient =
         patientRepository
@@ -101,11 +111,15 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
             .filter(found -> lastNameMatches(found.getLastName(), request.lastName()))
             .filter(found -> givenNamesMatch(found.getFirstName(), request.firstName()))
             .orElseThrow(() -> new ResourceNotFoundException(MISMATCH_MESSAGE));
+    LocalDateTime now = clinicClock.now();
+    identificationRepository.deleteExpired(accountId, now);
+    identificationRepository.save(
+        new ReceptionIdentification(accountId, patient.getId(), now.plus(IDENTIFICATION_LIFETIME)));
     return new ReceptionPatientIdentificationResponseDTO(
         patient.getId(),
         patient.getFirstName(),
         patient.getLastName(),
-        mask(patient.getCardIdentity()),
+        ReceptionText.maskDni(patient.getCardIdentity()),
         patient.getPhone());
   }
 
@@ -141,7 +155,7 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
         saved.getFirstName(),
         saved.getLastName(),
         saved.getEmail(),
-        mask(saved.getCardIdentity()),
+        ReceptionText.maskDni(saved.getCardIdentity()),
         password.rawPassword());
   }
 
@@ -163,7 +177,7 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
         patient.getId(),
         patient.getFirstName(),
         patient.getLastName(),
-        mask(patient.getCardIdentity()),
+        ReceptionText.maskDni(patient.getCardIdentity()),
         !isPresent(patient.getPhone()));
   }
 
@@ -177,13 +191,6 @@ public class ReceptionPatientServiceImpl implements IReceptionPatientService {
     address.setLocation(dto.getLocation());
     address.setProvince(dto.getProvince());
     return address;
-  }
-
-  /** Shows the last four digits; a DNI of four or fewer shows none, never the whole number. */
-  private static String mask(Integer cardIdentity) {
-    String digits = String.valueOf(cardIdentity);
-    int visible = digits.length() > VISIBLE_DNI_DIGITS ? VISIBLE_DNI_DIGITS : 0;
-    return "*".repeat(digits.length() - visible) + digits.substring(digits.length() - visible);
   }
 
   private static boolean isSearchable(String name) {

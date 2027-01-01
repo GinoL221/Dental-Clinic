@@ -169,6 +169,9 @@ class DemoResetServiceTest {
             + " (appointment_id, occurred_at, action, actor_email, actor_role, reason_changed)"
             + " VALUES (?, CURRENT_TIMESTAMP, 'DELETED', 'admin@dentalclinic.com', 'ADMIN', false)",
         seededAppointment.getId());
+    jdbcTemplate.update(
+        "INSERT INTO reception_identifications (account_id, patient_id, expires_at)"
+            + " VALUES (1, 1, CURRENT_TIMESTAMP)");
 
     User demoAdminBefore = userRepository.findByEmail("admin@dentalclinic.com").orElseThrow();
     String adminToken = jwtService.generateToken(demoAdminBefore);
@@ -184,6 +187,10 @@ class DemoResetServiceTest {
     assertEquals(35, appointmentRepository.count());
     assertEquals(
         0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+    assertEquals(
+        0,
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM reception_identifications", Integer.class));
     // All but the two old demo appointments name their treatment again.
     assertEquals(
         33,

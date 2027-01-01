@@ -6,6 +6,7 @@ import com.dh.dentalClinicMVC.dto.ReceptionPatientRegistrationRequestDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientRegistrationResponseDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientSearchRequestDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientSearchResponseDTO;
+import com.dh.dentalClinicMVC.entity.User;
 import com.dh.dentalClinicMVC.exception.ErrorResponse;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
 import com.dh.dentalClinicMVC.service.IReceptionPatientService;
@@ -20,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -73,11 +75,12 @@ public class ReceptionPatientController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/identify")
   public ResponseEntity<ReceptionPatientIdentificationResponseDTO> identify(
-      @Valid @RequestBody ReceptionPatientIdentificationRequestDTO request)
+      @Valid @RequestBody ReceptionPatientIdentificationRequestDTO request,
+      @AuthenticationPrincipal User account)
       throws ResourceNotFoundException {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(receptionPatientService.identify(request));
+        .body(receptionPatientService.identify(request, account.getId()));
   }
 
   @Operation(summary = "Registra un paciente con contraseña temporal")

@@ -114,6 +114,15 @@ Solo `ADMIN` puede hacerlo: sin sesión `401`, rol insuficiente o cuenta demo pr
 
 Un `PUT` de paciente que leyó una versión anterior a la rotación responde `409`; un paciente cuya sesión quedó obsoleta durante su propio `PUT` responde `401`. Ninguno debe restaurar credenciales anteriores.
 
+### Caso especial: agenda desde recepción
+
+Dos `GET` de solo lectura para `RECEPTIONIST` y `ADMIN`, con `Cache-Control: no-store`.
+
+| Endpoint | Éxito | Rechazos propios |
+| --- | --- | --- |
+| `GET /api/reception/agenda?date=AAAA-MM-DD` (sin fecha, hoy) | `200` `{"date","appointments":[{"id","time","durationMinutes","treatmentName","status","dentistFirstName","dentistLastName","patientFirstName","patientLastName"}]}`, sin turnos cancelados | `400` si la fecha es inválida o anterior a hoy |
+| `GET /api/reception/patients/{id}/appointments` | `200` `{"firstName","lastName","maskedCardIdentity","identifiedUntil","secondsLeft","appointments":[{"id","date","time","durationMinutes","treatmentName","dentistFirstName","dentistLastName"}]}` | `403` `Identidad sin confirmar` si esa cuenta no identificó al paciente en los últimos 30 minutos, o si no existe |
+
 ### Caso especial: turnos superpuestos
 
 Implementado localmente, sin desplegar: `POST /api/appointments` y `PUT /api/appointments/{id}` responden **409** (`Recurso duplicado`) cuando el intervalo solicitado se superpone con otro turno no cancelado. El mensaje indica solo el participante, nunca datos del turno en conflicto: `El odontólogo ya tiene un turno en esa fecha y hora` o `El paciente ya tiene un turno en ese horario`. El turno completo debe caber entre las 08:00 y las 18:00.

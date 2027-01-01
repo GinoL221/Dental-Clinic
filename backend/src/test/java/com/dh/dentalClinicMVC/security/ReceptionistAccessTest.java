@@ -75,7 +75,7 @@ class ReceptionistAccessTest {
           "POST /auth/register/demo",
           "GET /auth/demo-config");
 
-  /** Reception patient endpoints: RECEPTIONIST and ADMIN only, with the status each one gets. */
+  /** Reception endpoints: RECEPTIONIST and ADMIN only, with the status each one gets. */
   static Stream<Arguments> receptionEndpoints() {
     return Stream.of(
         Arguments.of(
@@ -90,20 +90,25 @@ class ReceptionistAccessTest {
             "/reception/patients/identify",
             "{\"firstName\":\"Ana\",\"lastName\":\"Paz\",\"cardIdentity\":123,"
                 + "\"email\":\"ana@test.com\"}",
-            404));
+            404),
+        Arguments.of("GET", "/reception/agenda", "", 200),
+        // Also 403 for reception until it identifies the patient; see
+        // ReceptionAgendaControllerTest.
+        Arguments.of("GET", "/reception/patients/{patientId}/appointments", "", 403));
   }
 
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("receptionEndpoints")
   void onlyReceptionAndAdministrationUseTheReceptionEndpoints(
       String method, String path, String body, int allowed) throws Exception {
+    String url = path.replaceAll("\\{[^}]+}", "1");
     for (Role role : Role.values()) {
       boolean permitted = role == Role.RECEPTIONIST || role == Role.ADMIN;
       // A forbidden role is refused before its body is looked at.
       for (String content : permitted ? List.of(body) : List.of(body, "{}")) {
         mockMvc
             .perform(
-                request(HttpMethod.valueOf(method), path)
+                request(HttpMethod.valueOf(method), url)
                     .with(authAs(role))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(content))
@@ -116,7 +121,7 @@ class ReceptionistAccessTest {
 
     mockMvc
         .perform(
-            request(HttpMethod.valueOf(method), path)
+            request(HttpMethod.valueOf(method), url)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
         .andExpect(status().isUnauthorized());
@@ -124,7 +129,9 @@ class ReceptionistAccessTest {
 
   private static RequestPostProcessor authAs(Role role) {
     SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(AppUserAuthentication.of("role@test.com", role));
+    var authentication = AppUserAuthentication.of("role@test.com", role);
+    ((User) authentication.getPrincipal()).setId(20L);
+    context.setAuthentication(authentication);
     return SecurityMockMvcRequestPostProcessors.securityContext(context);
   }
 

@@ -47,7 +47,7 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 - CRUD de pacientes, odontólogos y turnos con permisos por rol.
 - Estados de turno con máquina de transiciones.
 - Dashboard de administración con métricas, filtros y gráficos.
-- Recepción: búsqueda, identificación y alta de pacientes (etapa 2A, local; sin agenda ni reservas).
+- Recepción: búsqueda, identificación y alta de pacientes (etapa 2A) y consulta de la agenda y de los próximos turnos de un paciente identificado (2D, solo lectura). Local, sin reservas.
 - Catálogo de prestaciones para administración (etapa 2B, local, sin desplegar): duraciones, reserva directa, activación y odontólogos habilitados.
 - Reservas con prestación y duraciones variables (etapa 2B, local, sin desplegar): se elige prestación, profesional, día y horario cada 15 minutos; al mover un turno se conservan prestación y duración, y las listas muestran el rango («10:00–10:45»).
 - Especialidades de odontólogos (API y gestión/visualización en `/dentists` y `/dentists/edit/[id]`).
@@ -72,6 +72,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Pacientes: generar clave temporal | Sí | — | — | — |
 | Pacientes: editar         | Sí      | —                                       | Solo el propio (sin email, DNI ni fecha de admisión) | —              |
 | Recepción: buscar, identificar y registrar pacientes | Sí | — | — | Sí |
+| Recepción: ver la agenda y los próximos turnos de un paciente identificado | Sí | — | — | Sí |
 | Odontólogos: listar           | Sí      | Sí                                      | Sí                                   | —              |
 | Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    | —              |
 | Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    | —              |
@@ -90,9 +91,9 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Prestaciones: leer y escribir | Sí  | —                                       | —                                    | —              |
 | Prestaciones: listar las reservables | Sí (reserva directa) | Sí (las que realiza) | Sí (reserva directa) | — |
 
-`RECEPTIONIST` no accede a `/patients` ni a ningún otro recurso de la matriz: además de iniciar sesión, consultar su sesión, cambiar contraseña y salir, solo usa `/reception/patients`, con respuestas mínimas y sin modificar fichas. El teléfono de una ficha lo leen `ADMIN` y el propio paciente (`DENTIST` no); recepción lo ve solo tras confirmar la identidad. Administración conserva sus permisos y es la única que lista, crea y regenera credenciales de recepción (`ReceptionistController.java`). El registro público no crea ese rol ni la edición de paciente u odontólogo puede asignarlo.
+`RECEPTIONIST` no accede a `/patients` ni a ningún otro recurso de la matriz: además de iniciar sesión, consultar su sesión, cambiar contraseña y salir, solo usa `/reception`, con respuestas mínimas y sin modificar fichas. El teléfono de una ficha lo leen `ADMIN` y el propio paciente (`DENTIST` no); recepción lo ve solo tras confirmar la identidad. Administración conserva sus permisos y es la única que lista, crea y regenera credenciales de recepción (`ReceptionistController.java`). El registro público no crea ese rol ni la edición de paciente u odontólogo puede asignarlo.
 
-Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`, `ReceptionPatientController.java`, `TreatmentController.java`, `BookableTreatmentController.java`.
+Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`, `ReceptionPatientController.java`, `ReceptionAgendaController.java`, `TreatmentController.java`, `BookableTreatmentController.java`.
 
 **Rutas públicas de la API:** `GET /api/auth/demo-config`, `POST /api/auth/register` (normal), `POST /api/auth/register/demo` (solo demo, sin datos de entrada) y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/register/demo`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`. Aparte, `POST /reception/patients/search` e `identify` comparten 100 solicitudes por hora y por cuenta (también `ADMIN`); al superarlas responden `429` con `Retry-After`.
 
@@ -182,9 +183,10 @@ El idioma de toda la interfaz es **español**.
 | `/users/register`         | Visitante          | Alta de paciente con teléfono, dirección y confirmación de contraseña.               |
 | `/users/change-password`  | Autenticado        | Cambio de contraseña actual o temporal obligatoria (`mustChangePassword`). |
 | `/users/logout`           | Autenticado        | Acción POST que borra las cookies y vuelve a `/`.                          |
-| `/reception`              | `RECEPTIONIST`     | Inicio con acceso a pacientes; la agenda aún no está disponible. |
+| `/reception`              | `RECEPTIONIST`, `ADMIN` | Agenda de hoy o de un día futuro, en solo lectura. Inicio de recepción. |
 | `/reception/patients`     | `RECEPTIONIST`, `ADMIN` | Buscar por DNI o por nombre y apellido; DNI parcialmente oculto. |
 | `/reception/patients/identify` | `RECEPTIONIST`, `ADMIN` | Confirmar identidad con nombre, DNI y correo. |
+| `/reception/patients/[id]` | `RECEPTIONIST`, `ADMIN` | Próximos turnos de un paciente identificado en los últimos 30 minutos. |
 | `/reception/patients/add` | `RECEPTIONIST`, `ADMIN` | Alta con clave temporal mostrada una sola vez. |
 | `/receptionists` y `/receptionists/add` | `ADMIN` | Listar, crear cuentas individuales y generar otra clave temporal. |
 | `/treatments`             | `ADMIN`            | Prestaciones agrupadas por especialidad (etapa 2B, local). Se llega desde el menú de usuario. |
@@ -226,7 +228,7 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 - [Odontólogo: decisiones aprobadas, todavía no implementadas](business-rules.md#odontólogo--decisiones-aprobadas-pendientes-de-implementación): jornada propia, ausencias con intervención administrativa, correcciones justificadas y directorio acotado.
 - [Administración y reglas compartidas](business-rules.md#administración-y-reglas-compartidas--aprobadas-pendientes-de-implementación): excepciones de última hora, reasignación aceptada, cierres y límites de atención. Aprobadas, no implementadas.
 - [Demo](business-rules.md#demo--implementación-local-de-e1): cuenta ficticia completa y motivos de ejemplo sin texto libre. Implementación local de E1, sin despliegue confirmado. El registro normal conserva sus requisitos.
-- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — etapas 1 y 2A implementadas localmente: cuentas individuales y búsqueda, identificación y alta de pacientes. La agenda y las reservas corresponden al resto de la etapa 2; llegadas y cuenta demo, a la etapa 3. No hay despliegue confirmado.
+- [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — etapas 1 y 2A implementadas localmente: cuentas individuales y búsqueda, identificación y alta de pacientes. También la agenda en solo lectura (2D). Las reservas corresponden al resto de la etapa 2; llegadas y cuenta demo, a la etapa 3. No hay despliegue confirmado.
 - [Prestaciones y duraciones](business-rules.md#prestaciones-y-duraciones--implementado-localmente-etapa-2b) — etapa 2B implementada localmente (catálogo, reservas y agenda), sin despliegue confirmado. [Indicaciones](business-rules.md#indicaciones--decisiones-aprobadas-pendientes-de-implementación) y [avisos](business-rules.md#avisos-al-paciente--aprobados-pendientes-de-implementación): próximos turnos indicados y correos simulados. Aprobados, no implementados.
 - [Historial de operaciones](business-rules.md#historial-de-operaciones) — registro de cambios de turnos implementado localmente (inicio de 2D), sin consulta por rol ni despliegue confirmado.
 - [Imágenes de perfil](business-rules.md#imágenes-de-perfil) — aprobado, no implementado. Galería opcional para pacientes, retratos individuales para odontólogos e ilustraciones por función para recepción y administración. Sin carga de archivos en la primera versión.

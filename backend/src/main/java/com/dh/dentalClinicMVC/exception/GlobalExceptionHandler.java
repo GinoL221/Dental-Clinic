@@ -172,6 +172,23 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
   }
 
+  // 403 - Recepción no confirmó la identidad del paciente, o ya venció
+  @ExceptionHandler(IdentificationRequiredException.class)
+  public ResponseEntity<ErrorResponse> handleIdentificationRequired(
+      IdentificationRequiredException e, WebRequest request) {
+    log.warn("Patient identification required at [{}]", request.getDescription(false));
+    ErrorResponse error =
+        ErrorResponse.builder()
+            .error("Identidad sin confirmar")
+            .message(e.getMessage())
+            .path(request.getDescription(false).replace("uri=", ""))
+            .status(HttpStatus.FORBIDDEN.value())
+            .timestamp(LocalDateTime.now())
+            .build();
+
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+  }
+
   // 400 - Bean Validation (@Valid) falla en el @RequestBody
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorResponse> handleMethodArgumentNotValid(
