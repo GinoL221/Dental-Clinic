@@ -35,7 +35,8 @@ public interface IAppointmentService {
   AppointmentDTO updateStatus(Long id, AppointmentStatus status) throws ResourceNotFoundException;
 
   /**
-   * Cancels a patient's own future scheduled appointment under lock and evicts dashboard metrics.
+   * Cancels a patient's own scheduled appointment, at least 60 minutes before it starts, under lock
+   * and evicts dashboard metrics.
    */
   AppointmentDTO cancelOwn(String patientEmail, Long id) throws ResourceNotFoundException;
 }

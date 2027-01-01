@@ -18,7 +18,9 @@ import com.dh.dentalClinicMVC.repository.IAppointmentRepository;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppointmentServiceImpl implements IAppointmentService {
 
   private static final Logger log = LoggerFactory.getLogger(AppointmentServiceImpl.class);
+  private static final Duration OWN_CANCELLATION_NOTICE = Duration.ofMinutes(60);
 
   private final IAppointmentRepository appointmentRepository;
   private final IDentistRepository dentistRepository;
@@ -349,8 +352,15 @@ public class AppointmentServiceImpl implements IAppointmentService {
       throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos programados");
     }
 
-    if (!appointment.getDate().atTime(appointment.getTime()).isAfter(clinicClock.now())) {
+    LocalDateTime start = appointment.getDate().atTime(appointment.getTime());
+    LocalDateTime now = clinicClock.now();
+    if (!start.isAfter(now)) {
       throw new InvalidStatusTransitionException("Solo se pueden cancelar turnos futuros");
+    }
+    if (now.isAfter(start.minus(OWN_CANCELLATION_NOTICE))) {
+      throw new InvalidStatusTransitionException(
+          "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web."
+              + " Comunicate con la clínica.");
     }
 
     appointment.setStatus(AppointmentStatus.CANCELLED);

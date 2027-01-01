@@ -334,7 +334,8 @@ public class AppointmentController {
             scopedPatient, scopedDentist, status, fromDate, toDate, pageable));
   }
 
-  @Operation(summary = "Cancela un turno propio futuro del paciente autenticado")
+  @Operation(
+      summary = "Cancela un turno propio del paciente autenticado, al menos 60 minutos antes")
   @ApiResponse(
       responseCode = "404",
       description = "Turno no encontrado",
@@ -344,7 +345,7 @@ public class AppointmentController {
               schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(
       responseCode = "409",
-      description = "Solo se pueden cancelar turnos programados y futuros",
+      description = "El turno no está programado o faltan menos de 60 minutos para su inicio",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
