@@ -42,9 +42,14 @@ export async function loadBookableTreatments(token) {
   return { treatments: [], treatmentsError: CATALOGUE_UNAVAILABLE_MESSAGE };
 }
 
+const INVALID_DURATION_MESSAGE =
+  "La duración elegida no es válida. Elegí una de las opciones.";
+
 /**
  * The treatment fields of a booking form. Absent ones are left out, so the
- * backend keeps the stored treatment or explains what is missing.
+ * backend keeps the stored treatment or explains what is missing. A submitted
+ * duration that is not a positive integer is an `error`, never left out, and
+ * is not sent back to the form.
  *
  * @param {FormData} data
  */
@@ -53,6 +58,7 @@ export function readTreatmentChoice(data) {
   const durationMinutes = String(data.get("durationMinutes") || "");
   const id = parseNumericId(treatmentId);
   const minutes = parseNumericId(durationMinutes);
+  const invalidDuration = data.has("durationMinutes") && !minutes;
   return {
     body: {
       ...(id ? { treatmentId: Number(id) } : {}),
@@ -60,7 +66,8 @@ export function readTreatmentChoice(data) {
     },
     oldData: {
       ...(treatmentId ? { treatmentId } : {}),
-      ...(durationMinutes ? { durationMinutes } : {}),
+      ...(minutes ? { durationMinutes } : {}),
     },
+    error: invalidDuration ? INVALID_DURATION_MESSAGE : "",
   };
 }

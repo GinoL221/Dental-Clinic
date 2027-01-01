@@ -41,7 +41,7 @@ Ejemplo de distribución de un lunes. Los profesionales son los del [catálogo d
 
 ### Compatibilidad con los datos actuales
 
-La implementación de referencia admite lunes a viernes de 08:00 a 18:00, con último inicio a las 17:30 y sin consultorio registrado. La nueva apertura no habilita tardes extendidas ni sábados a los profesionales existentes por sí sola. Las nuevas altas comienzan sin franjas (DEC-04a).
+La implementación admite lunes a viernes de 08:00 a 18:00 y no registra consultorios. Con la etapa 2B (local, sin desplegar) los inicios son cada 15 minutos y el turno completo debe terminar a las 18:00; `main@76785b4` conserva turnos de 30 minutos con último inicio a las 17:30. La nueva apertura no habilita tardes extendidas ni sábados a los profesionales existentes por sí sola. Las nuevas altas comienzan sin franjas (DEC-04a).
 
 Antes de asignar espacios a datos anteriores, comparar jornadas y reservas simultáneas con la capacidad real. **Ocho jornadas completas coincidentes no caben en cuatro consultorios exclusivos.** Si hay incompatibilidades, presentar el impacto y acordar la transición antes de activar la restricción. No inventar asignaciones históricas, recortar jornadas ni mover reservas por migración. El escenario ficticio no determina cuántos recursos debe tener una instalación existente.
 
@@ -59,7 +59,7 @@ Aprobado como escenario el 2026-12-30. Las duraciones son tiempos de agenda fict
 | Periodoncia | Evaluación periodontal (30) | Control (30), tratamiento periodontal (60) |
 | Pediátrica | Consulta inicial (30) y control preventivo (30), cuando se resuelva REC-13a | Restauración infantil (45) |
 
-Los cuatro primeros profesionales ya existen en los datos de demostración. Los otros cuatro y la especialidad General son parte del escenario futuro.
+Con la etapa 2B, la demo siembra localmente las filas del catálogo de las especialidades de sus cuatro odontólogos (todas menos General); las pediátricas, sin reserva directa. Los cuatro primeros profesionales ya existen en los datos de demostración. Los otros cuatro y la especialidad General son parte del escenario futuro.
 
 | Profesional | Especialidades |
 | --- | --- |
@@ -88,7 +88,7 @@ Los cuatro primeros profesionales ya existen en los datos de demostración. Los 
 | --- | --- |
 | 1 | Rol, cuentas, contraseñas y permisos. Implementada localmente, sin despliegue confirmado. |
 | 2A | Búsqueda, identificación y alta de pacientes, con teléfono. Implementada localmente, sin despliegue confirmado. |
-| 2B | Prestaciones y duraciones en la agenda común. |
+| 2B | Prestaciones y duraciones en la agenda común. Implementada localmente, sin despliegue confirmado. |
 | 2C | Jornadas y consultorios. |
 | 2D | Reservas desde recepción. |
 | 2E | Próximos turnos indicados. |

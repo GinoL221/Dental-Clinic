@@ -70,6 +70,34 @@ export function longListDates({ repeatEachIndex, retry }, count, from) {
   return Array.from({ length: count }, () => (date = nextUtcWeekday(date)));
 }
 
+const TREATMENT_SCENARIOS = [
+  "direct",
+  "several-durations",
+  "move",
+  "overlap",
+  "catalogue",
+];
+
+// The treatment scenarios get a whole weekday each, per browser and per
+// repeat/retry, between the near bookings and the long lists.
+/**
+ * @param {{ repeatEachIndex: number, retry: number, project: { name: string } }} testInfo
+ * @param {string} scenario
+ * @param {Date} [from]
+ */
+export function scenarioDate(testInfo, scenario, from) {
+  const index = TREATMENT_SCENARIOS.indexOf(scenario);
+  if (index < 0) throw new Error(`No date assigned to ${scenario}`);
+  const diagonal = testInfo.repeatEachIndex + testInfo.retry;
+  const block = (diagonal * (diagonal + 1)) / 2 + testInfo.retry;
+  const browser = testInfo.project.name === "fullstack-firefox" ? 1 : 0;
+  const position = (block * 2 + browser) * TREATMENT_SCENARIOS.length + index;
+  let date = new Date(from ?? Date.now());
+  date.setUTCDate(date.getUTCDate() + 30);
+  for (let i = 0; i <= position; i++) date = nextUtcWeekday(date);
+  return date;
+}
+
 /** @param {Date} date */
 export function toIsoDate(date) {
   return date.toISOString().slice(0, 10);
@@ -152,6 +180,41 @@ export async function bookableTreatment(page, name) {
   );
   expect(found, `${name} is bookable`).toBeTruthy();
   return found;
+}
+
+/**
+ * Appointments carrying this description, as the session of the page sees them.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} description
+ * @returns {Promise<any[]>}
+ */
+export async function appointmentsDescribed(page, description) {
+  const response = await page.request.get(`${backendUrl()}/api/appointments`, {
+    headers: await authHeaders(page),
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).filter(
+    (/** @type {any} */ a) => a.description === description,
+  );
+}
+
+/**
+ * Deletes only the appointments carrying this run's unique description. The
+ * lookup goes through the API so it works even if the test failed early.
+ *
+ * @param {import('@playwright/test').Page} adminPage
+ * @param {string} description
+ */
+export async function deleteAppointments(adminPage, description) {
+  const headers = await authHeaders(adminPage);
+  for (const { id } of await appointmentsDescribed(adminPage, description)) {
+    const deleted = await adminPage.request.delete(
+      `${backendUrl()}/api/appointments/${id}`,
+      { headers },
+    );
+    expect(deleted.status()).toBe(204);
+  }
 }
 
 // Role-based sessions created by auth.setup.js via real UI login (never

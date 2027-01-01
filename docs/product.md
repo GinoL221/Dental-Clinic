@@ -36,7 +36,7 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 
 - **Seguridad aplicada en el backend:** autenticación JWT stateless servida mediante cookies `httpOnly` en SvelteKit (`hooks.server.js`), reglas `@PreAuthorize` por rol, guardas explícitas contra IDOR en turnos, pacientes y odontólogos, rate limiting por IP/BFF en endpoints de autenticación (`AuthRateLimitFilter`), límite de intentos por cuenta en la búsqueda e identificación de recepción (`ReceptionPatientRateLimitInterceptor`), y contraseñas temporales aleatorias de 14 caracteres con cambio obligatorio en el primer inicio de sesión (`mustChangePassword`).
 - **Demo con datos compartidos (opt-in en `prod`):** cuando `APP_DEMO_ENABLED=true`, `DemoModeInitializer` siembra los datos iniciales, `DemoModePolicy` protege las cuentas demo compartidas contra borrado, rotación de contraseña y revocación compartida de sesión, y `DemoResetService`/`DemoResetScheduler` permiten restablecer el dataset de forma diaria opt-in (`APP_DEMO_RESET_ENABLED=true`).
-- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V7`, incluyendo consistencia `user_type`↔`role` y `token_version` para revocación server-side de JWT), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de 30 minutos por odontólogo y paciente.
+- **Esquema e integridad de datos:** migraciones versionadas con Flyway (`V1` a `V10`, incluyendo consistencia `user_type`↔`role`, `token_version` para revocación server-side de JWT y, en `V8` a `V10`, duración del turno, catálogo de prestaciones y prestación reservada; estas tres, sin desplegar), guarda `409 ResourceInUseException` al intentar eliminar pacientes u odontólogos con turnos asociados, restricción única de turnos activos por odontólogo, fecha y hora exacta, y control transaccional de superposición de intervalos (con la duración guardada) por odontólogo y paciente.
 - **Resiliencia BFF y calidad verificable:** timeouts acotados (`apiFetch`), degradación recuperable `503` sin destruir cookies válidas ante caídas del backend (`hooks.server.js` + `sessionGuard.js`), suites automatizadas en backend (JUnit 5 + MockMvc + Error Prone/NullAway + Checkstyle + JaCoCo), frontend (Vitest + `svelte-check` + `tsc`) y runner E2E full-stack con manejo limpio de procesos.
 
 ## 2. Alcance
@@ -48,12 +48,13 @@ Lo que distingue a este proyecto de un CRUD de plantilla es la consistencia entr
 - Estados de turno con máquina de transiciones.
 - Dashboard de administración con métricas, filtros y gráficos.
 - Recepción: búsqueda, identificación y alta de pacientes (etapa 2A, local; sin agenda ni reservas).
-- Catálogo de prestaciones para administración (etapa 2B, local, sin desplegar): duraciones, reserva directa, activación y odontólogos habilitados. Las reservas todavía no lo usan.
+- Catálogo de prestaciones para administración (etapa 2B, local, sin desplegar): duraciones, reserva directa, activación y odontólogos habilitados.
+- Reservas con prestación y duraciones variables (etapa 2B, local, sin desplegar): se elige prestación, profesional, día y horario cada 15 minutos; al mover un turno se conservan prestación y duración, y las listas muestran el rango («10:00–10:45»).
 - Especialidades de odontólogos (API y gestión/visualización en `/dentists` y `/dentists/edit/[id]`).
 
 **Fuera de alcance (no implementado)**
 
-- Historia clínica, odontograma, tratamientos y facturación.
+- Historia clínica, odontograma, registro clínico de tratamientos y facturación.
 - Notificaciones por email o SMS y recordatorios.
 - Disponibilidad horaria configurable por odontólogo (el horario es fijo, ver §5).
 - Recuperación autónoma de contraseña; administración puede generar otra clave temporal para recepción y pacientes.
@@ -79,7 +80,7 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       | —              |
 | Turnos: horarios libres   | Sí (por odontólogo y paciente opcional) | Sí (solo su agenda y paciente opcional) | Sí (para sí mismo)                   | —              |
 | Turnos: ver por id        | Sí      | Solo los suyos                          | —                                    | —              |
-| Turnos: crear             | Sí      | Sí (se fuerza su propio `dentistId`)    | Sí (se fuerza su propio `patientId`) | —              |
+| Turnos: crear             | Sí (solo reserva directa) | Sí (se fuerza su propio `dentistId`; cualquier prestación activa habilitada) | Sí (se fuerza su propio `patientId`; solo reserva directa) | — |
 | Turnos: editar            | Sí      | Solo los suyos, sin reasignar dentista  | —                                    | —              |
 | Turnos: cambiar estado    | Sí      | Solo los suyos                          | —                                    | —              |
 | Turnos: cancelar propio   | —       | —                                       | Sí (solo propios, programados y futuros) | —              |
@@ -87,10 +88,11 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Especialidades: leer      | Sí      | Sí                                      | —                                    | —              |
 | Especialidades: escribir  | Sí      | —                                       | —                                    | —              |
 | Prestaciones: leer y escribir | Sí  | —                                       | —                                    | —              |
+| Prestaciones: listar las reservables | Sí (reserva directa) | Sí (las que realiza) | Sí (reserva directa) | — |
 
 `RECEPTIONIST` no accede a `/patients` ni a ningún otro recurso de la matriz: además de iniciar sesión, consultar su sesión, cambiar contraseña y salir, solo usa `/reception/patients`, con respuestas mínimas y sin modificar fichas. El teléfono de una ficha lo leen `ADMIN` y el propio paciente (`DENTIST` no); recepción lo ve solo tras confirmar la identidad. Administración conserva sus permisos y es la única que lista, crea y regenera credenciales de recepción (`ReceptionistController.java`). El registro público no crea ese rol ni la edición de paciente u odontólogo puede asignarlo.
 
-Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`, `ReceptionPatientController.java`, `TreatmentController.java`.
+Fuentes: `PatientController.java`, `DentistController.java`, `AppointmentController.java`, `SpecialtyController.java`, `DashboardController.java`, `ReceptionPatientController.java`, `TreatmentController.java`, `BookableTreatmentController.java`.
 
 **Rutas públicas de la API:** `GET /api/auth/demo-config`, `POST /api/auth/register` (normal), `POST /api/auth/register/demo` (solo demo, sin datos de entrada) y `POST /api/auth/login` (`SecurityConfiguration.java`), más `GET /api/actuator/health` para healthchecks. `GET /api/auth/check-email` requiere rol `ADMIN` (`@PreAuthorize("hasRole('ADMIN')")` en `AuthenticationController.java`), mientras que `GET /api/auth/me`, `POST /api/auth/change-password` y `POST /api/auth/logout` exigen sesión autenticada. `AuthRateLimitFilter` limita `POST /auth/login`, `POST /auth/register`, `POST /auth/register/demo`, `POST /auth/change-password` y `GET`/`HEAD /auth/check-email` con soporte de ruta decodificada y verificación opcional `X-BFF-Auth`/`X-Client-IP`. Aparte, `POST /reception/patients/search` e `identify` comparten 100 solicitudes por hora y por cuenta (también `ADMIN`); al superarlas responden `429` con `Retry-After`.
 
@@ -104,14 +106,16 @@ User (id, firstName, lastName, email único, password solo escritura, role, must
  └─ Dentist  (registrationNumber único, specialties N:M)
 Address      (street, number, location, province)
 Specialty    (name único, description)
-Appointment  (patient, dentist, date, time, description ≤ 500, status)
+Treatment    (name único por especialidad, specialty, durations 30|45|60|90, directBooking, active, dentists N:M)
+Appointment  (patient, dentist, date, time, durationMinutes, treatment y treatmentName opcionales, description ≤ 500, status)
 ```
 
-Fuentes: `User.java:28-54`, `Patient.java:23-38`, `Dentist.java:23-35`, `Address.java:16-30`, `Specialty.java:17-26`, `Appointment.java:32-57`.
+Fuentes: `User.java:28-54`, `Patient.java:23-38`, `Dentist.java:23-35`, `Address.java:16-30`, `Specialty.java:17-26`, `Treatment.java`, `Appointment.java`.
 
 Reglas de integridad relevantes:
 
-- Un odontólogo no puede tener dos turnos **activos** en la misma fecha y hora: restricción única `uk_appointment_active_dentist_slot` sobre `(dentist_id, date, time, active_slot)`; `active_slot` es nulo cuando el turno está cancelado, así un horario cancelado queda libre.
+- Un odontólogo no puede tener dos turnos **activos** en la misma fecha y hora: restricción única `uk_appointment_active_dentist_slot` sobre `(dentist_id, date, time, active_slot)`; `active_slot` es nulo cuando el turno está cancelado, así un horario cancelado queda libre. Es un respaldo para inicios idénticos; la superposición entre intervalos la controla el servicio.
+- El turno copia el nombre y la duración de la prestación al confirmar y no sigue los cambios del catálogo. Los turnos anteriores a `V10` no tienen prestación («Sin prestación registrada») y duran 30 minutos.
 - DNI (`cardIdentity`), matrícula y email son únicos.
 - Si un `ADMIN` da de alta un paciente u odontólogo sin especificar contraseña, `UserPasswordPolicy.resolveForCreate(...)` genera una contraseña temporal aleatoria de 14 caracteres con `SecureRandom`, el servicio persiste `mustChangePassword = true` en el usuario y el servicio completa el DTO de respuesta con `temporaryPassword` para que el `POST` la devuelva por única vez (`UserPasswordPolicy.java:50-57`, `PatientServiceImpl.java:50-87`, `DentistServiceImpl.java:47-84`). En `/patients/add` y `/dentists/add`, el frontend muestra esa clave generada por única vez con botón de copia antes de volver al listado. En `/patients`, administración también puede generar una clave nueva para un paciente: invalida la anterior y sus sesiones y exige cambiarla. Las cuentas demo protegidas se rechazan; si se pierde la respuesta, puede generar otra y solo vale la última.
 
@@ -138,15 +142,18 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 - No se admiten fechas pasadas; el mismo día, tampoco horas anteriores a la actual.
 - «Hoy» y «ahora» se toman de la hora de Buenos Aires (`America/Argentina/Buenos_Aires`, `ClinicClock.java`), aunque el servidor esté en otra zona, tanto al crear y editar turnos como al consultar horarios libres. Las fechas y horas guardadas ya son hora local de la clínica y no se convierten. La agenda del frontend usa la misma zona (`clinicClock.js`). El dashboard y los datos demo mantienen su propia referencia de «hoy».
 - Solo lunes a viernes.
-- Cada turno dura 30 minutos. Los inicios van de `08:00` a `17:30`, en punto o y media, para todos los perfiles. Un turno histórico en otro minuto conserva su hora mientras no cambie la reserva.
-- Sin superposición: dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden empezar con menos de 30 minutos de diferencia (un turno de `10:15` bloquea `10:00` y `10:30`, y permite `09:30` y `11:00`). Responde `409`.
+- Implementado localmente (DEC-09): inicios cada 15 minutos desde las `08:00`, para todos los perfiles, y duración de 30, 45, 60 o 90 minutos según la prestación. El turno completo termina a las `18:00` como máximo. Un turno histórico fuera de la grilla conserva su hora mientras no cambie la reserva.
+- Sin superposición: los intervalos de dos turnos no cancelados del mismo odontólogo **o** del mismo paciente no pueden cruzarse, aunque empiecen a horas distintas (un turno de `09:00` a `09:45` bloquea uno de 45 minutos a las `08:30` y permite otro a las `09:45`). Responde `409`.
+- Toda reserva nueva lleva prestación. `PATIENT` y `ADMIN` reservan solo las activas de reserva directa; `DENTIST` también las que requieren indicación, en su agenda y eligiendo la duración si hay varias. El odontólogo debe estar habilitado ([reglas](business-rules.md#tur-02--crear-o-modificar-una-reserva)).
+- Al editar, mover un turno conserva prestación y duración; cambiar de odontólogo exige que esté habilitado. Un turno sin prestación solo permite cambiar el motivo hasta elegir una.
+- Con el catálogo vacío no se puede reservar y la pantalla explica qué falta; los turnos existentes siguen vigentes.
 - Se valida al crear y al editar (el turno editado no choca consigo mismo), también ante solicitudes simultáneas. Cancelar libera el horario.
 - En un turno programado con fecha pasada, en fin de semana o con un horario anterior a estas reglas se puede editar el motivo sin cambiar la fecha, la hora, el odontólogo ni el paciente. No se modifican los datos existentes.
 - En un turno en curso solo se puede editar el motivo; mover o reasignar responde `409`. Un turno completado o cancelado no se puede editar (`409`) y su pantalla lo muestra en modo lectura.
-- `PATIENT`, `DENTIST` y `ADMIN` pueden consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`): grilla de media hora de `08:00` a `17:30`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del paciente. `PATIENT` queda acotado a su propia agenda (ignora cualquier `patientId`), `DENTIST` queda acotado a su propia matrícula y puede indicar `patientId`, y `ADMIN` puede indicar `dentistId` y opcionalmente `patientId`. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En `/appointments/add`, el paciente elige solo entre horarios libres y `DENTIST`/`ADMIN` ven chips de horarios libres junto al selector manual de hora.
+- `PATIENT`, `DENTIST` y `ADMIN` pueden consultar los inicios libres de un odontólogo en una fecha (`GET /api/appointments/availability`), indicando la prestación (y la duración si hay varias) o, `ADMIN` y el odontólogo titular, el turno que se quiere mover: grilla de 15 minutos en la que cabe todo el intervalo hasta las `18:00`, sin horarios pasados y descontando los turnos no cancelados del odontólogo y del paciente (el turno que se mueve no cuenta). `PATIENT` queda acotado a su propia agenda (ignora cualquier `patientId`), `DENTIST` queda acotado a su propia matrícula y puede indicar `patientId`, y `ADMIN` puede indicar `dentistId` y opcionalmente `patientId`. No informa motivos ni datos de otras personas. Es informativa y no reserva: la creación del turno vuelve a validar. En `/appointments/add` se elige prestación, profesional, día y horario: el paciente solo entre horarios libres, y `DENTIST`/`ADMIN` ven chips de horarios libres junto al selector manual de hora.
 - Un `PATIENT` puede cancelar sus propios turnos (`PATCH /api/appointments/{id}/cancel`) cuando pertenecen al paciente autenticado, están en estado `SCHEDULED` y su inicio es estrictamente futuro en hora de Buenos Aires (`ClinicClock.now()`). La operación corre bajo bloqueo de fila y `READ_COMMITTED`, pasa el turno a `CANCELLED`, libera de inmediato la disponibilidad del horario para nuevas reservas y evicta el caché del dashboard (`dashboardSnapshot`).
-- La portada pide solo el día y lo conserva durante el acceso o registro. El último inicio para una reserva nueva es a las `17:30`. Desde Inicio y «Mis turnos», el paciente puede confirmar la cancelación de un turno propio programado y futuro.
-- **Resultado incierto al reservar (`PATIENT`):** si no se sabe si el turno se guardó (error `5xx`, timeout, respuesta perdida o respuesta exitosa sin el comprobante del turno: cuerpo vacío, HTML o sin `id`, fecha u hora), «Pedir turno» avisa, bloquea «Confirmar turno» —también por teclado o al cambiar de horario— y ofrece «Revisar Mis turnos». No recarga la página ni reintenta solo.
+- La portada pide solo el día y lo conserva durante el acceso o registro. El último inicio depende de la duración: `17:30` para 30 minutos y `16:30` para 90. Desde Inicio y «Mis turnos», el paciente puede confirmar la cancelación de un turno propio programado y futuro.
+- **Resultado incierto al reservar (`PATIENT`):** si no se sabe si el turno se guardó (error `5xx`, timeout, respuesta perdida o respuesta exitosa sin el comprobante del turno: cuerpo vacío, HTML o sin `id`, fecha, hora, prestación o duración), «Pedir turno» avisa, bloquea «Confirmar turno» —también por teclado o al cambiar de horario— y ofrece «Revisar Mis turnos». No recarga la página ni reintenta solo.
   - El bloqueo dura mientras la pantalla siga abierta, incluso al volver a pulsar «Pedir turno». Al salir, la reserva empieza de cero.
   - Límite: no se conserva tras recargar o cerrar la pestaña, ni comprueba que el paciente haya visto su lista. La API no tiene clave de idempotencia; la regla de superposición (`409`) solo impide repetir el mismo horario o uno cercano.
 
@@ -160,7 +167,7 @@ Además, un odontólogo puede tener **a lo sumo un turno `IN_PROGRESS` a la vez*
 | Teléfono   | dígitos, espacios, `+ - ( )`, de 8 a 15 dígitos y hasta 30 caracteres (`PhoneValidator.java`). |
 | Odontólogo | nombre y apellido ≥ 2, email válido, matrícula positiva.                                |
 | Dirección  | calle, localidad y provincia no vacías; número positivo.                                |
-| Turno      | odontólogo y paciente obligatorios, fecha, hora y descripción ≤ 500 caracteres.         |
+| Turno      | odontólogo y paciente obligatorios, fecha, hora, prestación al crear, duración (obligatoria si la prestación admite varias) y descripción ≤ 500 caracteres. |
 
 Fuentes: `PatientRequestDTO.java`, `PhoneValidator.java`, `DentistRequestDTO.java:14-29`, `AddressRequestDTO.java:12-25`, `AppointmentRequestDTO.java:13-28`.
 
@@ -189,9 +196,9 @@ El idioma de toda la interfaz es **español**.
 | `/dentists`               | `ADMIN`, `DENTIST`, `PATIENT`       | Tabla con filtro, alta, edición y borrado.                                 |
 | `/dentists/add`           | `ADMIN`            | Alta de odontólogo.                                                        |
 | `/dentists/edit/[id]`     | `ADMIN`, `DENTIST` | Edición con datos precargados.                                             |
-| `/appointments`           | `ADMIN`, `DENTIST`, `PATIENT`       | Tabla de turnos con estado, búsqueda y acciones.                           |
-| `/appointments/add`       | `ADMIN`, `DENTIST`, `PATIENT`       | Programar turno con vista previa del paciente.                             |
-| `/appointments/edit/[id]` | `ADMIN`, `DENTIST` | Reprogramar o editar un turno existente.                                   |
+| `/appointments`           | `ADMIN`, `DENTIST`, `PATIENT`       | Turnos con prestación, rango horario, estado, búsqueda y acciones. |
+| `/appointments/add`       | `ADMIN`, `DENTIST`, `PATIENT`       | Prestación → profesional → día → horario libre para esa duración. |
+| `/appointments/edit/[id]` | `ADMIN`, `DENTIST` | Mover, reasignar o cambiar la prestación de un turno existente. |
 
 Navegación: la barra superior cambia según el rol; «Dashboard» solo aparece para `ADMIN` (`+layout.svelte:30-170`).
 
@@ -220,6 +227,6 @@ Hallazgos verificados y estado de remediación en el plan de evolución:
 - [Administración y reglas compartidas](business-rules.md#administración-y-reglas-compartidas--aprobadas-pendientes-de-implementación): excepciones de última hora, reasignación aceptada, historial sin borrado habitual, cierres y límites de atención. Aprobadas, no implementadas.
 - [Demo](business-rules.md#demo--implementación-local-de-e1): cuenta ficticia completa y motivos de ejemplo sin texto libre. Implementación local de E1, sin despliegue confirmado. El registro normal conserva sus requisitos.
 - [Recepción y llegada del paciente](business-rules.md#recepción-y-llegada-del-paciente) — etapas 1 y 2A implementadas localmente: cuentas individuales y búsqueda, identificación y alta de pacientes. La agenda y las reservas corresponden al resto de la etapa 2; llegadas y cuenta demo, a la etapa 3. No hay despliegue confirmado.
-- [Prestaciones e indicaciones](business-rules.md#prestaciones-e-indicaciones--decisiones-aprobadas-pendientes-de-implementación), [historial](business-rules.md#historial-de-operaciones--aprobado-pendiente-de-implementación) y [avisos](business-rules.md#avisos-al-paciente--aprobados-pendientes-de-implementación): duraciones variables, próximos turnos indicados, autoría de los cambios y correos simulados. Del catálogo de prestaciones hay una primera parte implementada localmente (administración y semilla demo); reservar con prestaciones y duraciones variables todavía no. El resto está aprobado y no implementado.
+- [Prestaciones y duraciones](business-rules.md#prestaciones-y-duraciones--implementado-localmente-etapa-2b) — etapa 2B implementada localmente (catálogo, reservas y agenda), sin despliegue confirmado. [Indicaciones](business-rules.md#indicaciones--decisiones-aprobadas-pendientes-de-implementación), [historial](business-rules.md#historial-de-operaciones--aprobado-pendiente-de-implementación) y [avisos](business-rules.md#avisos-al-paciente--aprobados-pendientes-de-implementación): próximos turnos indicados, autoría de los cambios y correos simulados. Aprobados, no implementados.
 - [Imágenes de perfil](business-rules.md#imágenes-de-perfil) — aprobado, no implementado. Galería opcional para pacientes, retratos individuales para odontólogos e ilustraciones por función para recepción y administración. Sin carga de archivos en la primera versión.
 - Ver también las [decisiones de producto pendientes](business-rules.md#decisiones-de-producto-pendientes).

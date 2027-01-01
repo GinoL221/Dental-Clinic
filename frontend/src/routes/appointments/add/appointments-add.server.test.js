@@ -588,6 +588,27 @@ describe("Appointments Add Route Server Actions & Loader", () => {
       },
     );
 
+    it.each(["ADMIN", "PATIENT", "DENTIST"])(
+      "rejects an invalid duration from %s without calling the backend",
+      async (role) => {
+        const result = await actions.default(
+          /** @type {any} */ ({
+            request: {
+              formData: async () =>
+                new URLSearchParams("treatmentId=5&durationMinutes=abc"),
+            },
+            locals: { user: { id: 1, role }, authToken: "t" },
+          }),
+        );
+        expect(result).toMatchObject({
+          success: false,
+          error: "La duración elegida no es válida. Elegí una de las opciones.",
+          oldData: { treatmentId: "5" },
+        });
+        expect(api.apiFetch).not.toHaveBeenCalled();
+      },
+    );
+
     it.each([null, {}, "<!doctype html>", { id: "x" }])(
       "never announces a staff booking from the answer %j",
       async (receipt) => {

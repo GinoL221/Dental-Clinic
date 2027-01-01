@@ -12,32 +12,17 @@ import {
   backendUrl,
   readAuthToken,
   bookableTreatment,
+  deleteAppointments,
   DIRECT_TREATMENT,
 } from "./fixtures/e2e.js";
 import { BookingPage } from "./pages/booking.js";
 import { AppointmentsPage } from "./pages/appointments.js";
 
-/**
- * Deletes only the appointment carrying this run's unique description. The
- * lookup goes through the API so it works even if the test failed before
- * reading the row's id.
- * @param {import('@playwright/test').Page} page
- * @param {string} description
- */
-async function deleteBooking(page, description) {
-  const headers = { Authorization: `Bearer ${await readAuthToken(page)}` };
-  const listed = await page.request.get(`${backendUrl()}/api/appointments`, {
-    headers,
-  });
-  expect(listed.status()).toBe(200);
-  for (const appointment of await listed.json()) {
-    if (appointment.description !== description) continue;
-    const deleted = await page.request.delete(
-      `${backendUrl()}/api/appointments/${appointment.id}`,
-      { headers },
-    );
-    expect(deleted.status()).toBe(204);
-  }
+/** @param {string} start `HH:mm` of a 45-minute appointment */
+function endOf(start) {
+  const [hours, minutes] = start.split(":").map(Number);
+  const end = hours * 60 + minutes + 45;
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
 }
 
 test("UI booking proves persistence and rendering, not just a heading", async ({
@@ -64,7 +49,9 @@ test("UI booking proves persistence and rendering, not just a heading", async ({
     const expectedDisplayDate = date.split("-").reverse().join("/");
     expect(row.id, "edit link must expose a numeric id").not.toBeNull();
     expect(row.date).toBe(expectedDisplayDate);
-    expect(row.time).toBe(time);
+    const range = `${time}–${endOf(time)}`;
+    expect(row.range).toBe(range);
+    expect(row.treatment).toBe(DIRECT_TREATMENT);
     expect(row.description).toBe(description);
 
     const token = await readAuthToken(adminPage);
@@ -89,7 +76,7 @@ test("UI booking proves persistence and rendering, not just a heading", async ({
   } finally {
     // /appointments shows 10 rows, so repeats must not leave bookings behind.
     // A soft failure reports a broken cleanup without replacing the test error.
-    await deleteBooking(adminPage, description).catch((error) =>
+    await deleteAppointments(adminPage, description).catch((error) =>
       expect.soft(error, "cleanup of this test's booking").toBeUndefined(),
     );
   }

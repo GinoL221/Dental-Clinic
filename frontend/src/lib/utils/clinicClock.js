@@ -5,9 +5,7 @@
  */
 
 export const CLINIC_TIME_ZONE = "America/Argentina/Buenos_Aires";
-export const CLINIC_FIRST_START = "08:00";
 export const CLINIC_LAST_START = "17:30";
-export const CLINIC_SLOT_MINUTES = 30;
 
 const SHORT_DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const FULL_DAYS = [

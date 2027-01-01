@@ -80,12 +80,19 @@ describe("readTreatmentChoice", () => {
     });
   });
 
-  it.each(["abc", "-30", "1.5", "1e2", "0"])(
-    "leaves out the duration %s but keeps what was typed",
+  it.each(["abc", "-30", "1.5", "1e2", "0", ""])(
+    "rejects the submitted duration %j with a message",
     (value) => {
       const choice = read(`treatmentId=5&durationMinutes=${value}`);
-      expect(choice.body).toEqual({ treatmentId: 5 });
-      expect(choice.oldData.durationMinutes).toBe(value);
+      expect(choice.error).toBe(
+        "La duración elegida no es válida. Elegí una de las opciones.",
+      );
+      expect(choice.oldData).toEqual({ treatmentId: "5" });
     },
   );
+
+  it("has no error without a submitted duration", () => {
+    expect(read("treatmentId=5").error).toBe("");
+    expect(read("treatmentId=5").body).toEqual({ treatmentId: 5 });
+  });
 });
