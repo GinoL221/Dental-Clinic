@@ -318,6 +318,29 @@ class ReceptionBookingControllerTest {
     assertThat(stored()).isZero();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"RECEPTIONIST", "ADMIN"})
+  void multipleDurationsRequireADentistEvenForDirectBooking(Role role) throws Exception {
+    identify(ana, DESK).andExpect(status().isOk());
+    jdbcTemplate.update(
+        "INSERT INTO treatment_durations (treatment_id, minutes) VALUES (?, 30)", treatment);
+
+    mockMvc
+        .perform(get("/reception/treatments").with(account(DESK, role)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == " + treatment + ")]").isEmpty());
+    mockMvc
+        .perform(
+            get("/reception/patients/{id}/slots", ana.getId())
+                .param("treatmentId", String.valueOf(treatment))
+                .with(account(DESK, role)))
+        .andExpect(status().isConflict());
+    reserve(ana, role, booking(TODAY.plusDays(1), "09:00"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Elegí una duración para la prestación."));
+    assertThat(stored()).isZero();
+  }
+
   @Test
   void aTakenTimeIsRefusedAndNothingIsStored() throws Exception {
     book(luis, TODAY.plusDays(1), "09:00", AppointmentStatus.SCHEDULED);
