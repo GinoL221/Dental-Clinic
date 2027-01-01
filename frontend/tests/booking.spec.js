@@ -280,6 +280,41 @@ test.describe("Reserva por prestación (Mock E2E)", () => {
     await review(page, "patient-conflict");
   });
 
+  test("un conflicto tardío conserva el nuevo horario si sigue libre", async ({
+    page,
+    stack,
+  }) => {
+    await signIn(page, "patient");
+    await open(page, "/appointments/add");
+    await page.getByRole("radio", { name: /^Control/ }).check();
+    await page.getByRole("radio", { name: /González/ }).check();
+    await page.locator('input[name="dayChoice"]').nth(3).check();
+    const original = page.getByRole("radio", { name: "10:00–10:30" });
+    const replacement = page.getByRole("radio", { name: "12:00–12:30" });
+    await original.check();
+    await setBooking(stack.backendUrl, "reject=1");
+
+    /** @type {() => void} */
+    let release = () => {};
+    const held = new Promise((resolve) => (release = () => resolve(null)));
+    await page.route("**/appointments/add", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await held;
+      await route.continue();
+    });
+    const sent = page.waitForRequest((r) => r.method() === "POST");
+    await page.getByRole("button", { name: "Confirmar turno" }).click();
+    await sent;
+    try {
+      await replacement.check();
+    } finally {
+      release();
+    }
+    await expect(page.locator("#form-alert")).toBeFocused();
+    await expect(replacement).toBeChecked();
+    await expect(original).not.toBeChecked();
+  });
+
   test("salir mientras se guarda ignora la respuesta", async ({ page }) => {
     await signIn(page, "admin");
     await open(page, "/appointments/add");

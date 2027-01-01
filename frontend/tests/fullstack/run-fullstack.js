@@ -347,6 +347,9 @@ function buildCliOptions() {
             ...process.env,
             SPRING_PROFILES_ACTIVE: "e2e",
             SERVER_PORT: String(ports.backend),
+            // Every browser signs in from one address, so a fast run exceeds the
+            // default 20 attempts per minute. The backend tests cover the limit.
+            APP_AUTH_RATE_LIMIT_MAX_REQUESTS: "200",
           },
           stdio: "inherit",
           detached: true,

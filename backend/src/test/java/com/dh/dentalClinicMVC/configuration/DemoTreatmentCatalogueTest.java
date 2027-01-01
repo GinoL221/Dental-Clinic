@@ -116,7 +116,8 @@ class DemoTreatmentCatalogueTest {
   void whatAnAdministratorChangedSurvivesARestart() throws Exception {
     TreatmentResponseDTO consultation = find("Ortodoncia", "Consulta inicial");
     treatmentService.update(
-        consultation.id(), new TreatmentUpdateDTO("Primera consulta", List.of(45), false, false));
+        consultation.id(),
+        new TreatmentUpdateDTO("Primera consulta", List.of(45), false, false, null));
     treatmentService.disableDentist(consultation.id(), consultation.dentists().getFirst().id());
     List<String> changed = DemoCatalogueExpectation.rows(treatmentService);
 

@@ -8,10 +8,12 @@ const navigations = [];
 /** @type {Array<(result: any) => Promise<void>>} */
 const pending = [];
 const submits = vi.fn();
+const applyReceipt = vi.fn();
+const refresh = vi.hoisted(() => vi.fn());
 
 vi.mock("$app/navigation", () => ({
   afterNavigate: (/** @type {any} */ callback) => navigations.push(callback),
-  refreshAll: vi.fn(),
+  refreshAll: refresh,
 }));
 vi.mock("$app/forms", () => ({
   enhance: (
@@ -27,7 +29,16 @@ vi.mock("$app/forms", () => ({
       });
       if (cancelled || !callback) return;
       submits();
-      pending.push((result) => callback({ result, update: vi.fn() }));
+      pending.push((result) =>
+        callback({
+          result,
+          // Kit refreshes data before applying a successful action result.
+          update: async ({ refreshAll } = { refreshAll: true }) => {
+            if (refreshAll) await refresh();
+            applyReceipt(result);
+          },
+        }),
+      );
     };
     formEl.addEventListener("submit", onSubmit);
     return { destroy: () => formEl.removeEventListener("submit", onSubmit) };
@@ -93,6 +104,8 @@ beforeEach(() => {
   navigations.length = 0;
   pending.length = 0;
   submits.mockClear();
+  applyReceipt.mockClear();
+  refresh.mockReset();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(JSON.stringify(["10:00", "10:30"]))),
@@ -137,6 +150,26 @@ describe.each([
     ).toHaveAttribute("href", "/appointments");
     expect(button()).toBeDisabled();
     expect(document.body).not.toHaveTextContent("Tu turno está confirmado");
+  });
+
+  it("keeps the warning if navigation occurs during the success refresh", async () => {
+    await send();
+    let release = () => {};
+    refresh.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(null))),
+    );
+    const finished = answer(SAVED);
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    await again();
+    release();
+    await finished;
+    expect(applyReceipt).not.toHaveBeenCalled();
+    expect(document.body).toHaveTextContent(UNKNOWN);
+    expect(document.body).not.toHaveTextContent(WAITING);
+    expect(button()).toBeDisabled();
+    expect(
+      screen.getByRole("link", { name: "Revisar Mis turnos" }),
+    ).toHaveAttribute("href", "/appointments");
   });
 
   it("is free again after a clear rejection", async () => {
