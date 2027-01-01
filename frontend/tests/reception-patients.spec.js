@@ -335,6 +335,39 @@ test.describe("Recepción: pacientes", () => {
     }
   });
 
+  test("conserva lo elegido sin JavaScript si falta un dato", async ({
+    page,
+    browser,
+  }) => {
+    await openBooking(page);
+    const native = await browser.newPage({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const submit = native.getByRole("button", { name: "Reservar turno" });
+      const phone = native.getByLabel("Por teléfono");
+
+      await native.goto(page.url());
+      await firstAt(native, /08:00/).check();
+      await submit.click();
+      await expect(native.locator(".field-error")).toHaveText([
+        "Elegí cómo lo pidió.",
+      ]);
+      await expect(firstAt(native, /08:00/)).toBeChecked();
+
+      await native.goto(page.url());
+      await phone.check();
+      await submit.click();
+      await expect(native.locator(".field-error")).toHaveText([
+        "Elegí un horario.",
+      ]);
+      await expect(phone).toBeChecked();
+    } finally {
+      await native.close();
+    }
+  });
+
   test("reserva un turno para el paciente identificado", async ({ page }) => {
     await signIn(page);
     await page.goto("/reception/patients/100/book");

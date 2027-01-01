@@ -127,7 +127,13 @@ export const actions = {
       fieldErrors.channel = "Elegí cómo lo pidió.";
     }
     if (Object.keys(fieldErrors).length > 0) {
-      return fail(400, { ...rejected, fieldErrors });
+      // Without JavaScript the page is rebuilt: give back what was right.
+      return fail(400, {
+        ...rejected,
+        fieldErrors,
+        ...(fieldErrors.slot ? {} : { slot: `${date}|${time}|${dentistId}` }),
+        ...(fieldErrors.channel ? {} : { channel }),
+      });
     }
 
     let booked;

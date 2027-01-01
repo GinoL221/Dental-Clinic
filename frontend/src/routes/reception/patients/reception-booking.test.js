@@ -273,6 +273,15 @@ describe("Booking action", () => {
   const run = (/** @type {any} */ fields = FIELDS) =>
     /** @type {any} */ (actions.default(eventFor({ fields })));
 
+  it("gives back the valid choice when the other one is missing", async () => {
+    const noChannel = (await run({ ...FIELDS, channel: "" })).data;
+    expect(noChannel.slot).toBe(FIELDS.slot);
+    expect(noChannel).not.toHaveProperty("channel");
+    const noSlot = (await run({ ...FIELDS, slot: "nada" })).data;
+    expect(noSlot.channel).toBe(FIELDS.channel);
+    expect(noSlot).not.toHaveProperty("slot");
+  });
+
   it("books and opens the patient's appointments", async () => {
     backend({ "/appointments": { id: 55 } });
     await expect(run({ ...FIELDS, lateNoticeGiven: "on" })).rejects.toEqual(

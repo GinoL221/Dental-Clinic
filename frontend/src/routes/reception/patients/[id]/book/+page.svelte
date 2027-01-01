@@ -20,7 +20,7 @@
   let expired = $state(false);
   // The answer only fills these on load, for a form sent without JavaScript.
   // Later answers must not undo what was chosen while waiting.
-  let slot = $state(untrack(() => answer?.noticeSlot ?? ""));
+  let slot = $state(untrack(() => answer?.slot ?? answer?.noticeSlot ?? ""));
   let channel = $state(untrack(() => answer?.channel ?? ""));
   // Follows the address until another one is picked.
   let treatmentId = $derived(
