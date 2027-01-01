@@ -492,8 +492,9 @@ const maskDni = (dni) => `****${String(dni).slice(-4)}`;
  * @param {import('http').ServerResponse} res
  * @param {string} path
  * @param {any} payload
+ * @param {DeskSession} session
  */
-function receptionPatientsApi(res, path, payload) {
+function receptionPatientsApi(res, path, payload, session) {
   const send = (/** @type {number} */ status, /** @type {unknown} */ data) => {
     res.writeHead(status);
     res.end(JSON.stringify(data));
@@ -545,7 +546,7 @@ function receptionPatientsApi(res, path, payload) {
         message: "No pudimos confirmar la identidad con esos datos",
       });
     }
-    identifiedPatients.add(byDni.id);
+    session.identifiedPatients.add(byDni.id);
     return send(200, {
       id: byDni.id,
       firstName: byDni.firstName,
@@ -571,8 +572,18 @@ function receptionPatientsApi(res, path, payload) {
   });
 }
 
-/** Patients already identified; a process-wide stand-in for the 30 minutes. */
-const identifiedPatients = new Set();
+// Each browser login has its own patients, appointments and one-shot failures.
+let deskSessionId = 0;
+class DeskSession {
+  /** @type {Set<number>} */
+  identifiedPatients = new Set();
+  /** @type {Map<number, any[]>} */
+  deskBookings = new Map();
+  /** @type {Set<string>} */
+  rejectedDeskDates = new Set();
+}
+/** @type {Map<string, DeskSession>} */
+const deskSessions = new Map();
 
 /** @param {number} days calendar days from today at the clinic */
 function clinicDay(days) {
@@ -621,12 +632,6 @@ function receptionAgenda(/** @type {string} */ date) {
   };
 }
 
-/**
- * Bookings made through the mock, by patient.
- * @type {Map<number, any[]>}
- */
-const deskBookings = new Map();
-
 const deskDentists = [
   { id: 2, firstName: "Carlos", lastName: "Pérez" },
   { id: 1, firstName: "María", lastName: "González" },
@@ -656,9 +661,6 @@ const clock = (minutes) =>
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
 
-// Dates reserved for exercising a rejected booking followed by a lost slot list.
-const rejectedDeskDates = new Set();
-
 /** Three quarter-hour starts on the day asked; 08:30 is taken on confirming. */
 function deskSlots(/** @type {URLSearchParams} */ params) {
   const treatment = deskTreatments.find(
@@ -685,8 +687,9 @@ function deskSlots(/** @type {URLSearchParams} */ params) {
   };
 }
 
-/** @param {number} id @param {any} payload @returns {[number, unknown]} */
-function bookAtDesk(id, payload) {
+/** @param {number} id @param {any} payload @param {DeskSession} session @returns {[number, unknown]} */
+function bookAtDesk(id, payload, session) {
+  const { identifiedPatients, deskBookings, rejectedDeskDates } = session;
   if (!identifiedPatients.has(id)) {
     return [403, { message: "Identidad sin confirmar" }];
   }
@@ -713,8 +716,9 @@ function bookAtDesk(id, payload) {
   return [201, { id: saved.id }];
 }
 
-/** @param {number} id */
-function receptionUpcoming(id) {
+/** @param {number} id @param {DeskSession} session */
+function receptionUpcoming(id, session) {
+  const { identifiedPatients, deskBookings } = session;
   const patient = receptionPatients.find((p) => p.id === id);
   if (!patient || !identifiedPatients.has(id)) return null;
   return {
@@ -771,7 +775,12 @@ function resolveUserByAuthHeader(authHeader) {
     return receptionUser();
   }
   // A receptionist that already changed the password; shares no state.
-  if (authHeader === "Bearer mock-frontdesk-token") {
+  if (
+    authHeader === "Bearer mock-frontdesk-token" ||
+    (authHeader &&
+      deskSessions.has(authHeader) &&
+      /^Bearer mock-frontdesk-token-\d+$/.test(authHeader))
+  ) {
     return {
       id: 21,
       firstName: "Lara",
@@ -1041,10 +1050,12 @@ const server = http.createServer((req, res) => {
           return;
         }
         if (payload.email === "frontdesk@dentalclinic.com") {
+          const token = `mock-frontdesk-token-${++deskSessionId}`;
+          deskSessions.set(`Bearer ${token}`, new DeskSession());
           res.writeHead(200);
           res.end(
             JSON.stringify({
-              token: "mock-frontdesk-token",
+              token,
               ...resolveUserByAuthHeader("Bearer mock-frontdesk-token"),
             }),
           );
@@ -1241,6 +1252,11 @@ const server = http.createServer((req, res) => {
       return;
     }
 
+    const key = req.headers.authorization ?? "";
+    const desk = deskSessions.get(key) ?? new DeskSession();
+    if (url.pathname.startsWith("/api/reception/") && user) {
+      deskSessions.set(key, desk);
+    }
     const deskPath = url.pathname.match(
       /^\/api\/reception\/patients\/(\d+)\/(slots|appointments)$/,
     );
@@ -1249,17 +1265,18 @@ const server = http.createServer((req, res) => {
       /** @type {[number, unknown] | null} */
       let answer = null;
       if (req.method === "POST" && deskPath) {
-        answer = bookAtDesk(deskPatient, JSON.parse(body || "{}"));
+        answer = bookAtDesk(deskPatient, JSON.parse(body || "{}"), desk);
       } else if (url.pathname === "/api/reception/treatments") {
         answer = [200, deskTreatments];
       } else if (
         deskPath?.[2] === "slots" &&
-        identifiedPatients.has(deskPatient)
+        desk.identifiedPatients.has(deskPatient)
       ) {
         const date = url.searchParams.get("from");
-        if (rejectedDeskDates.has(date) && date === "2099-01-06") {
+        const rejected = date && desk.rejectedDeskDates.delete(date);
+        if (rejected && date === "2099-01-06") {
           answer = [200, { ...deskSlots(url.searchParams), options: [] }];
-        } else if (rejectedDeskDates.has(date) && date === "2099-01-07") {
+        } else if (rejected && date === "2099-01-07") {
           answer = [500, { message: "boom" }];
         } else {
           answer = [200, deskSlots(url.searchParams)];
@@ -1280,7 +1297,7 @@ const server = http.createServer((req, res) => {
         user?.role !== "RECEPTIONIST" && user?.role !== "ADMIN"
           ? null
           : match
-            ? receptionUpcoming(Number(match[1]))
+            ? receptionUpcoming(Number(match[1]), desk)
             : receptionAgenda(url.searchParams.get("date") ?? clinicDay(0));
       res.writeHead(answer ? 200 : 403);
       res.end(JSON.stringify(answer ?? { message: "Identidad sin confirmar" }));
@@ -1296,7 +1313,7 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ message: "Acceso denegado" }));
         return;
       }
-      receptionPatientsApi(res, url.pathname, JSON.parse(body || "{}"));
+      receptionPatientsApi(res, url.pathname, JSON.parse(body || "{}"), desk);
       return;
     }
 
