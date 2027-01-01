@@ -24,6 +24,28 @@ export function formatTimeRange(start, duration) {
   return `${start}–${toClock(hours * 60 + minutes + duration)}`;
 }
 
+export const NO_TREATMENT_LABEL = "Sin prestación registrada";
+
+/**
+ * How every view names the treatment of an appointment.
+ *
+ * @param {{ treatmentName?: string | null }} appointment
+ */
+export function appointmentTreatment(appointment) {
+  return appointment.treatmentName || NO_TREATMENT_LABEL;
+}
+
+/**
+ * «10:00–10:45» from the stored duration, or empty without a start.
+ *
+ * @param {{ time?: string, durationMinutes?: number | null }} appointment
+ */
+export function appointmentRange({ time, durationMinutes }) {
+  return time
+    ? formatTimeRange(time, durationMinutes || DEFAULT_DURATION_MINUTES)
+    : "";
+}
+
 /** @param {number} duration minutes */
 export function latestStart(duration) {
   return toClock(CLOSING_MINUTES - duration);

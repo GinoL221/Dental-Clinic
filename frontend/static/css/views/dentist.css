@@ -293,7 +293,8 @@
 }
 
 .dentist-spot-time strong {
-  font-size: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
+  font-size: clamp(1.5rem, 1.25rem + 0.8vw, 2rem);
+  white-space: nowrap;
   line-height: 1;
   font-weight: 900;
   letter-spacing: -0.03em;
@@ -355,7 +356,7 @@
 
 .dentist-day-list li {
   display: grid;
-  grid-template-columns: 4.75rem minmax(0, 1fr) auto auto;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--s-3) var(--s-4);
   padding-block: var(--s-3);
@@ -366,7 +367,8 @@
 }
 
 .dentist-row-time {
-  font-size: var(--fs-4);
+  white-space: nowrap;
+  font-size: var(--fs-3);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -382,6 +384,18 @@
   font-weight: 800;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+
+.dentist-row-treatment,
+.dentist-spot-treatment {
+  font-size: var(--fs-2);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.dentist-spot-treatment {
+  margin: 0;
 }
 
 .dentist-row-reason {

@@ -5,6 +5,10 @@
   import EmptyState from "#lib/components/EmptyState.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
   import {
+    appointmentRange,
+    appointmentTreatment,
+  } from "#lib/utils/booking.js";
+  import {
     buildDailyLoadItems,
     buildDentistBreakdownItems,
     buildStatusBreakdownItems,
@@ -80,7 +84,7 @@
   let successTimer = null;
   /** @type {HTMLElement | null} */
   let msgSlotEl = null;
-  /** @type {{ id: any; patientName: string; time: string } | null} */
+  /** @type {{ id: any; patientName: string; time: string; treatmentName?: string | null; durationMinutes?: number | null } | null} */
   let pendingCancel = null;
 
   /**
@@ -102,6 +106,8 @@
       id: appointment.id,
       patientName: appointment.patientName,
       time: appointment.time,
+      treatmentName: appointment.treatmentName,
+      durationMinutes: appointment.durationMinutes,
     };
   }
 
@@ -220,16 +226,17 @@
 
   /**
    * Formats conflict date/time concisely (omits date when on the same day).
-   * @param {{ patientName: string, date: string, time: string }} conflict
+   * @param {{ patientName: string, date: string, time: string, treatmentName?: string | null, durationMinutes?: number | null }} conflict
    * @param {string} appointmentDate
    * @returns {string}
    */
   function formatConflictMessage(conflict, appointmentDate) {
+    const range = appointmentRange(conflict);
     const when =
       conflict.date && conflict.date !== appointmentDate
-        ? `${formatDayMonthShort(conflict.date)} ${conflict.time}`
-        : conflict.time;
-    return `En curso con ${conflict.patientName} (${when})`;
+        ? `${formatDayMonthShort(conflict.date)} ${range}`
+        : range;
+    return `En curso con ${conflict.patientName} (${when}, ${appointmentTreatment(conflict)})`;
   }
 
   onDestroy(() => {
@@ -500,7 +507,9 @@
                 {@const target = `${appointment.patientName} (${appointment.time})`}
                 <li class="admin-upcoming-item" data-id={appointment.id}>
                   <div class="admin-upcoming-clock">
-                    <span class="admin-upcoming-time">{appointment.time}</span>
+                    <span class="admin-upcoming-time"
+                      >{appointmentRange(appointment)}</span
+                    >
                     <span class="admin-upcoming-day">
                       {formatUpcomingDayLabel(appointment.date, clinicTodayIso)}
                     </span>
@@ -518,7 +527,7 @@
                       {/if}
                     </div>
                     <span class="admin-upcoming-sub">
-                      Dr/a. {appointment.dentistName}
+                      {appointmentTreatment(appointment)} · Dr/a. {appointment.dentistName}
                     </span>
                     {#if conflict}
                       <span class="admin-upcoming-conflict">
@@ -779,7 +788,7 @@
   variant="danger"
   title="Cancelar turno"
   message={pendingCancel
-    ? `¿Cancelar el turno de ${pendingCancel.patientName} (${pendingCancel.time})? Esta acción no se puede deshacer.`
+    ? `¿Cancelar el turno de ${pendingCancel.patientName} (${appointmentRange(pendingCancel)}, ${appointmentTreatment(pendingCancel)})? Esta acción no se puede deshacer.`
     : ""}
   confirmLabel="Sí, cancelar"
   cancelLabel="Mantener turno"

@@ -5,8 +5,19 @@ import { parseNumericId } from "../validation/routeId.js";
 /** @param {any} treatment */
 const isTreatment = (treatment) =>
   Boolean(treatment?.id) &&
+  Boolean(treatment.specialty?.id && treatment.specialty.name) &&
   Array.isArray(treatment.durations) &&
   Array.isArray(treatment.dentists);
+
+/**
+ * Only the failure's shape: never the message, token or account data.
+ *
+ * @param {{ status?: number, kind?: string }} failure
+ */
+function logCatalogueFailure({ status, kind }) {
+  // eslint-disable-next-line no-console -- utils/logger-server.js is CommonJS and cannot be imported here.
+  console.error("Bookable treatments load failed", { status, kind });
+}
 
 /**
  * What this user can book now. A failure is reported apart from an empty
@@ -23,8 +34,10 @@ export async function loadBookableTreatments(token) {
     if (Array.isArray(treatments) && treatments.every(isTreatment)) {
       return { treatments, treatmentsError: "" };
     }
+    logCatalogueFailure({ kind: "malformed" });
   } catch (err) {
     if (isAuthInvalidError(err)) throw err;
+    logCatalogueFailure(/** @type {any} */ (err) ?? {});
   }
   return { treatments: [], treatmentsError: CATALOGUE_UNAVAILABLE_MESSAGE };
 }
@@ -39,10 +52,11 @@ export function readTreatmentChoice(data) {
   const treatmentId = String(data.get("treatmentId") || "");
   const durationMinutes = String(data.get("durationMinutes") || "");
   const id = parseNumericId(treatmentId);
+  const minutes = parseNumericId(durationMinutes);
   return {
     body: {
       ...(id ? { treatmentId: Number(id) } : {}),
-      ...(durationMinutes ? { durationMinutes: Number(durationMinutes) } : {}),
+      ...(minutes ? { durationMinutes: Number(minutes) } : {}),
     },
     oldData: {
       ...(treatmentId ? { treatmentId } : {}),

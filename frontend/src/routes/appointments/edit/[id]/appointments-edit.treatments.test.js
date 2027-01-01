@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import Page from "./+page.svelte";
 
@@ -220,11 +220,43 @@ describe("Editing what cannot move", () => {
   });
 
   it.each([
-    [STORED, "Ajuste (45 min)"],
-    [{ treatmentName: null }, "Sin prestación registrada (30 min)"],
-  ])("shows the treatment of a finished one", (appointment, label) => {
-    const { container } = renderEdit({ ...appointment, status: "COMPLETED" });
-    expect(container).toHaveTextContent(label);
-    expect(container).toHaveTextContent("10:00–10:");
+    [STORED, "Ajuste (45 min)", "10:00–10:45"],
+    [
+      { treatmentName: null },
+      "Sin prestación registrada (30 min)",
+      "10:00–10:30",
+    ],
+  ])(
+    "shows the treatment and range of a finished one",
+    (appointment, label, range) => {
+      const { container } = renderEdit({ ...appointment, status: "COMPLETED" });
+      expect(container).toHaveTextContent(label);
+      expect(screen.getByText(range)).toBeInTheDocument();
+    },
+  );
+
+  it.each(["SCHEDULED", "IN_PROGRESS"])(
+    "shows the booked range while %s",
+    (status) => {
+      const { container } = renderEdit({ ...STORED, status });
+      expect(container).toHaveTextContent("Reservado: 08/07/2030, 10:00–10:45");
+    },
+  );
+
+  it("asks for the duration before sending, until one is chosen", async () => {
+    const user = userEvent.setup();
+    const { container } = renderEdit();
+    await user.selectOptions(treatmentSelect(), "5");
+    await user.selectOptions(screen.getByLabelText(/^Odontólogo/), "20");
+    await user.click(screen.getByRole("button", { name: "Actualizar Turno" }));
+    expect(screen.getByText("Elegí la duración.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "60 min" })).toHaveFocus(),
+    );
+    await user.click(screen.getByRole("radio", { name: "90 min" }));
+    expect(screen.queryByText("Elegí la duración.")).toBeNull();
+    expect(
+      container.querySelector('input[name="durationMinutes"]'),
+    ).toHaveValue("90");
   });
 });

@@ -226,6 +226,8 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
   @Test
   void resetReseedsWhatAnotherTransactionDeletedWhileItWaited() throws Exception {
     demoSeedService.seedIfEmpty();
+    // Seeded appointments name treatments. Removed up front, since the reset locks them first.
+    jdbcTemplate.update("DELETE FROM appointments");
     DemoModePolicy policy = mock(DemoModePolicy.class);
     when(policy.isEnabled()).thenReturn(true);
     DemoResetProperties properties = mock(DemoResetProperties.class);
@@ -260,6 +262,7 @@ class MySqlTreatmentCatalogueConcurrencyTest extends AbstractMySqlIntegrationTes
     }
     assertEquals(15, count("users"));
     assertTrue(count("treatments") > 0, "the catalogue was seeded again");
+    assertEquals(35, count("appointments"));
   }
 
   @Test

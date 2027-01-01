@@ -12,10 +12,12 @@
  * @param {(lost: boolean) => void | Promise<void>} options.onDone
  * @param {(result: any) => void | Promise<void>} [options.onAnswer] Follows an
  *   answer that was applied to the page.
+ * @param {(result: any) => void} [options.onIgnored] Receives an answer that
+ *   arrived after leaving, which the page does not apply.
  * @returns {import('$app/forms').SubmitFunction & { leave: () => void }}
  *   `leave` drops the pending answer of a page that is reused in place.
  */
-export function createKeepingEnhance({ onStart, onDone, onAnswer }) {
+export function createKeepingEnhance({ onStart, onDone, onAnswer, onIgnored }) {
   let waiting = false;
   let visit = 0;
 
@@ -36,7 +38,9 @@ export function createKeepingEnhance({ onStart, onDone, onAnswer }) {
         visit !== sentIn ||
         formElement?.isConnected === false;
       try {
-        if (!left && result.type !== "error") {
+        if (left) {
+          onIgnored?.(result);
+        } else if (result.type !== "error") {
           const data = /** @type {any} */ (
             "data" in result ? result.data : undefined
           );

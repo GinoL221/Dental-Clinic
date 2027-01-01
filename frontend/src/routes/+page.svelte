@@ -8,6 +8,10 @@
   import PatientCancelDialog from "#lib/components/PatientCancelDialog.svelte";
   import PatientPosterDate from "#lib/components/PatientPosterDate.svelte";
   import {
+    appointmentRange,
+    appointmentTreatment,
+  } from "#lib/utils/booking.js";
+  import {
     compareAppointmentsAsc,
     formatClinicDateLong,
     formatDentistDisplayName,
@@ -37,10 +41,10 @@
   const canonicalUrl = $derived(`${origin}/`);
   const ogImageUrl = $derived(`${origin}/assets/og-preview.png`);
   const metaDescription =
-    "Dental Clinic — Pedí tu turno odontológico online de lunes a viernes, de 08:00 a 17:30 (último inicio). Proyecto full-stack con Spring Boot 4 (Java 21), SvelteKit 3 y MySQL.";
+    "Dental Clinic — Pedí tu turno odontológico online de lunes a viernes, de 08:00 a 18:00. Proyecto full-stack con Spring Boot 4 (Java 21), SvelteKit 3 y MySQL.";
   const ogTitle = "Dental Clinic — Pedí tu turno odontológico online";
   const ogDescription =
-    "Pedí tu turno de lunes a viernes de 08:00 a 17:30 (último inicio) sin llamar por teléfono. Sistema full-stack con Spring Boot 4, SvelteKit 3, MySQL y control de acceso por rol.";
+    "Pedí tu turno de lunes a viernes de 08:00 a 18:00 sin llamar por teléfono. Sistema full-stack con Spring Boot 4, SvelteKit 3, MySQL y control de acceso por rol.";
 
   const now = new Date();
   const todayIso = toIsoDate(now);
@@ -114,10 +118,17 @@
       typeof nextAppointment.description === "string"
         ? nextAppointment.description.trim()
         : "";
-    return [specs, desc].filter(Boolean).join(" · ") || "Turno programado";
+    return [
+      appointmentTreatment(nextAppointment),
+      appointmentRange(nextAppointment),
+      specs,
+      desc,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   });
 
-  /** @type {{ id: number | string; date: string; time: string; dentistName: string } | null} */
+  /** @type {{ id: number | string; date: string; time: string; dentistName: string; treatmentName?: string | null; durationMinutes?: number | null } | null} */
   let cancellingAppointment = $state(null);
   let cancelBusy = $state(false);
 
@@ -174,7 +185,7 @@
     return reason;
   }
 
-  /** @type {{ id: number | string; date: string; time: string; patientName: string } | null} */
+  /** @type {{ id: number | string; date: string; time: string; patientName: string; treatmentName?: string | null; durationMinutes?: number | null } | null} */
   let dentistCancelling = $state(null);
   let dentistStatusBusy = $state(false);
   /** @type {HTMLElement | null} */
@@ -403,6 +414,8 @@
                 date: nextAppointment.date,
                 time: nextAppointment.time,
                 dentistName: nextDentistName,
+                treatmentName: nextAppointment.treatmentName,
+                durationMinutes: nextAppointment.durationMinutes,
               };
             }}
           >
@@ -417,7 +430,9 @@
       <div class="patient-wrap">
         <p>
           {#if secondAppointment}
-            Después, el {formatClinicDateLong(secondAppointment.date)} a las {secondAppointment.time}.
+            Después, el {formatClinicDateLong(secondAppointment.date)}, {appointmentRange(
+              secondAppointment,
+            )}: {appointmentTreatment(secondAppointment)}.
           {:else}
             No tenés otro turno después de este.
           {/if}
@@ -473,7 +488,10 @@
         />
       </svg>
       <h1>{patientFirstName}, todavía no tenés un turno.</h1>
-      <p>Elegí con quién y qué día. Te mostramos solo los horarios libres.</p>
+      <p>
+        Elegí qué necesitás, con quién y qué día. Te mostramos solo los horarios
+        libres.
+      </p>
       <a href="/appointments/add" class="btn btn-primary poster-btn-lg">
         Pedir turno
       </a>
@@ -599,8 +617,10 @@
                   >Tenés un turno en curso pendiente de cierre</strong
                 >
                 <span class="alert-text">
-                  {lingeringPatient} · {formatLocalDate(lingering.date)} a las {lingering.time}.
-                  Cerralo antes de iniciar otro turno.
+                  {lingeringPatient} · {formatLocalDate(lingering.date)}, {appointmentRange(
+                    lingering,
+                  )} · {appointmentTreatment(lingering)}. Cerralo antes de
+                  iniciar otro turno.
                 </span>
               </div>
             </div>
@@ -702,7 +722,7 @@
                 : "Próximo turno"}
             >
               <div class="dentist-spot-time">
-                <strong>{spot.time}</strong>
+                <strong>{appointmentRange(spot)}</strong>
                 <span class="dentist-chip {spotChip.cls}">
                   <i class="bi {spotChip.icon}" aria-hidden="true"></i>
                   {spotChip.label}
@@ -710,6 +730,9 @@
               </div>
               <div class="dentist-spot-body">
                 <h2>{spotPatient}</h2>
+                <p class="dentist-spot-treatment">
+                  {appointmentTreatment(spot)}
+                </p>
                 <p class="dentist-spot-detail">{getSpotlightDetail(spot)}</p>
               </div>
               <div class="dentist-spot-actions">
@@ -727,6 +750,8 @@
                           date: spot.date,
                           time: spot.time,
                           patientName: spotPatient,
+                          treatmentName: spot.treatmentName,
+                          durationMinutes: spot.durationMinutes,
                         };
                       }}
                     >
@@ -793,9 +818,14 @@
                     hasOtherActive,
                   )}
                   <li class:is-muted={isMuted}>
-                    <span class="dentist-row-time">{appt.time}</span>
+                    <span class="dentist-row-time"
+                      >{appointmentRange(appt)}</span
+                    >
                     <div class="dentist-row-main">
                       <span class="dentist-row-patient">{patientName}</span>
+                      <span class="dentist-row-treatment">
+                        {appointmentTreatment(appt)}
+                      </span>
                       <span class="dentist-row-reason">
                         {appt.description || "Sin motivo registrado"}
                       </span>
@@ -821,6 +851,8 @@
                                 date: appt.date,
                                 time: appt.time,
                                 patientName,
+                                treatmentName: appt.treatmentName,
+                                durationMinutes: appt.durationMinutes,
                               };
                             }}
                           >
@@ -1016,8 +1048,8 @@
         </form>
 
         <p class="poster-foot-note">
-          Atendemos de lunes a viernes. Turnos de 30 minutos, con inicios de
-          08:00 a 17:30.
+          Atendemos de lunes a viernes, de 08:00 a 18:00. La duración depende de
+          la prestación y los turnos empiezan cada 15 minutos.
         </p>
       </div>
     </section>
@@ -1044,7 +1076,7 @@
             </li>
             <li>
               <div>
-                <h3>Elegí odontólogo, día y hora</h3>
+                <h3>Elegí qué necesitás, con quién, día y hora</h3>
                 <p>
                   Si ese horario ya está ocupado, te avisamos para que elijas
                   otro.
@@ -1062,7 +1094,8 @@
           <div class="poster-hours">
             <p>
               <strong
-                >Lunes a viernes, de 8 a 18 (último turno a las 17:30).</strong
+                >Lunes a viernes, de 8 a 18. Cada turno termina antes del
+                cierre.</strong
               >
             </p>
             <p>Sábados y domingos no damos turnos.</p>

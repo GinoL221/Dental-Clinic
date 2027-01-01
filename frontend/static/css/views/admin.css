@@ -409,7 +409,7 @@
 
 .admin-upcoming-item {
   display: grid;
-  grid-template-columns: 5.25rem minmax(0, 1fr) auto;
+  grid-template-columns: 6.75rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s-3);
   padding-block: 0.75rem;
@@ -427,7 +427,8 @@
 }
 
 .admin-upcoming-time {
-  font-size: 1.05rem;
+  white-space: nowrap;
+  font-size: var(--fs-2);
   font-weight: 700;
   line-height: 1.15;
   color: var(--ink);
@@ -693,7 +694,7 @@
 
 @media (max-width: 44rem) {
   .admin-upcoming-item {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-columns: 6.25rem minmax(0, 1fr);
     gap: var(--s-2) var(--s-3);
     align-items: start;
     padding-block: var(--s-3);

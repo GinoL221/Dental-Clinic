@@ -2,7 +2,6 @@ package com.dh.dentalClinicMVC.configuration;
 
 import com.dh.dentalClinicMVC.entity.Address;
 import com.dh.dentalClinicMVC.entity.Appointment;
-import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
@@ -18,6 +17,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -64,14 +65,25 @@ public class DemoSeedService {
   /** The catalogue is checked apart: an earlier demo database has its people but no treatments. */
   @Transactional
   public void seedIfEmpty() {
-    seedPeopleIfEmpty();
+    Optional<People> seeded = seedPeopleIfEmpty();
     treatmentCatalogue.seedIfEmpty();
+    // Appointments name a treatment, so they come after the catalogue.
+    seeded.ifPresent(
+        people -> {
+          saveAppointments(people.patients(), people.dentists());
+          log.info(
+              "DemoSeedService: seed completado — {} usuarios, {} citas.",
+              userRepository.count(),
+              appointmentRepository.count());
+        });
   }
 
-  private void seedPeopleIfEmpty() {
+  private record People(Map<String, Patient> patients, Map<String, Dentist> dentists) {}
+
+  private Optional<People> seedPeopleIfEmpty() {
     if (userRepository.findByEmail("admin@dentalclinic.com").isPresent()) {
       log.info("DemoSeedService: datos demo ya presentes, omitiendo seed.");
-      return;
+      return Optional.empty();
     }
     log.info("DemoSeedService: insertando datos demo...");
 
@@ -258,24 +270,20 @@ public class DemoSeedService {
             "CABA",
             LocalDate.now().minusMonths(1));
 
-    saveAppointments(
-        Map.of(
-            "juan", juan,
-            "mlopez", mlopez,
-            "cgarcia", cgarcia,
-            "ana2", ana2,
-            "pedro", pedro,
-            "laura", laura,
-            "diego", diego,
-            "sofia", sofia,
-            "lucas", lucas,
-            "valeria", valeria),
-        Map.of("maria", maria, "carlos", carlos, "ana", ana, "luis", luis));
-
-    log.info(
-        "DemoSeedService: seed completado — {} usuarios, {} citas.",
-        userRepository.count(),
-        appointmentRepository.count());
+    return Optional.of(
+        new People(
+            Map.of(
+                "juan", juan,
+                "mlopez", mlopez,
+                "cgarcia", cgarcia,
+                "ana2", ana2,
+                "pedro", pedro,
+                "laura", laura,
+                "diego", diego,
+                "sofia", sofia,
+                "lucas", lucas,
+                "valeria", valeria),
+            Map.of("maria", maria, "carlos", carlos, "ana", ana, "luis", luis)));
   }
 
   private Specialty saveSpecialty(String name, String description) {
@@ -340,32 +348,43 @@ public class DemoSeedService {
     return patientRepository.save(p);
   }
 
-  private void saveAppointment(
-      Patient patient,
-      Dentist dentist,
-      LocalDate date,
-      String time,
-      String description,
-      AppointmentStatus status) {
-    Appointment a = new Appointment();
-    a.setPatient(patient);
-    a.setDentist(dentist);
-    a.setDate(date);
-    a.setTime(LocalTime.parse(time));
-    a.setDescription(description);
-    a.setStatus(status);
-    appointmentRepository.save(a);
+  private void saveAppointments(Map<String, Patient> patients, Map<String, Dentist> dentists) {
+    LocalDate today = LocalDate.now();
+    for (DevAppointmentFixtures.AppointmentFixture fixture : DevAppointmentFixtures.CATALOG) {
+      Dentist dentist = dentists.get(fixture.dentistKey());
+      Appointment a = new Appointment();
+      a.setPatient(patients.get(fixture.patientKey()));
+      a.setDentist(dentist);
+      a.setDate(DevAppointmentFixtures.dateFor(today, fixture.dayOffset()));
+      a.setTime(LocalTime.parse(fixture.time()));
+      a.setDescription(fixture.description());
+      a.setStatus(fixture.status());
+      assignTreatment(a, dentist, fixture.treatment());
+      appointmentRepository.save(a);
+    }
   }
 
-  private void saveAppointments(Map<String, Patient> patients, Map<String, Dentist> dentists) {
-    for (DevAppointmentFixtures.AppointmentFixture fixture : DevAppointmentFixtures.CATALOG) {
-      saveAppointment(
-          patients.get(fixture.patientKey()),
-          dentists.get(fixture.dentistKey()),
-          LocalDate.now().plusDays(fixture.dayOffset()),
-          fixture.time(),
-          fixture.description(),
-          fixture.status());
+  /**
+   * Only a treatment the dentist performs with that duration. A catalogue that administration
+   * changed may no longer offer it, and then the appointment stays without one.
+   */
+  private void assignTreatment(
+      Appointment appointment, Dentist dentist, DevAppointmentFixtures.@Nullable Choice choice) {
+    if (choice == null) {
+      return;
     }
+    dentist.getTreatments().stream()
+        .filter(
+            treatment ->
+                treatment.getName().equals(choice.name())
+                    && treatment.getSpecialty().getName().equals(choice.specialty())
+                    && treatment.getDurations().contains(choice.minutes()))
+        .findFirst()
+        .ifPresent(
+            treatment -> {
+              appointment.setTreatment(treatment);
+              appointment.setTreatmentName(treatment.getName());
+              appointment.setDurationMinutes(choice.minutes());
+            });
   }
 }

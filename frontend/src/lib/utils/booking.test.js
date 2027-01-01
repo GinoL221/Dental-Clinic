@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  appointmentRange,
+  appointmentTreatment,
   availabilityUrl,
   durationFor,
   formatTimeRange,
@@ -57,5 +59,28 @@ describe("booking helpers", () => {
     ).toBe(
       "/api/appointments/availability?dentistId=2&date=2030-07-08&treatmentId=5&durationMinutes=90",
     );
+  });
+});
+
+describe("appointment labels", () => {
+  it("use the stored treatment and duration", () => {
+    const appointment = {
+      time: "10:00",
+      durationMinutes: 45,
+      treatmentName: "Limpieza",
+    };
+    expect(appointmentRange(appointment)).toBe("10:00–10:45");
+    expect(appointmentTreatment(appointment)).toBe("Limpieza");
+  });
+
+  it("say what an old appointment lacks and give it half an hour", () => {
+    expect(appointmentRange({ time: "09:30" })).toBe("09:30–10:00");
+    expect(appointmentTreatment({ treatmentName: null })).toBe(
+      "Sin prestación registrada",
+    );
+  });
+
+  it("has no range without a start", () => {
+    expect(appointmentRange({})).toBe("");
   });
 });

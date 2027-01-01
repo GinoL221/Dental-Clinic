@@ -1,7 +1,9 @@
+import { appointmentRange, appointmentTreatment } from "./booking.js";
+
 /**
  * Clinical schedule hours help text shown beneath appointment date/time inputs.
- * Mirrors the Monday–Friday 30-minute slot window (starts from 08:00 to 17:30)
- * enforced in `backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java`.
+ * Mirrors the Monday–Friday schedule (quarter-hour starts from 08:00, ending by
+ * 18:00) enforced in `backend/src/main/java/com/dh/dentalClinicMVC/service/impl/AppointmentScheduleValidator.java`.
  */
 export const APPOINTMENT_HOURS_HELP =
   "Atención de lunes a viernes, de 08:00 a 18:00. Los turnos empiezan cada 15 minutos, por ejemplo 10:00 o 10:15.";
@@ -158,10 +160,25 @@ function sanitizeCsvCell(raw) {
  */
 export function generateAppointmentsCsv(items) {
   if (!items || !items.length) return "";
-  const keys = ["id", "patientName", "dentistName", "date", "time", "status"];
-  const rows = items.map((it) =>
-    keys.map((k) => sanitizeCsvCell(it[k])).join(","),
-  );
+  const keys = [
+    "id",
+    "patientName",
+    "dentistName",
+    "date",
+    "time",
+    "endTime",
+    "treatment",
+    "status",
+  ];
+  const rows = items.map((it) => {
+    /** @type {Record<string, unknown>} */
+    const row = {
+      ...it,
+      endTime: appointmentRange(it).split("–")[1],
+      treatment: appointmentTreatment(it),
+    };
+    return keys.map((k) => sanitizeCsvCell(row[k])).join(",");
+  });
   return [keys.join(","), ...rows].join("\r\n");
 }
 
