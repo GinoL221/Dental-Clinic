@@ -489,36 +489,6 @@
         },
         "type" : "object"
       },
-      "Item" : {
-        "properties" : {
-          "date" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "dentistFirstName" : {
-            "type" : "string"
-          },
-          "dentistLastName" : {
-            "type" : "string"
-          },
-          "durationMinutes" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "id" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "time" : {
-            "format" : "time-local",
-            "type" : "string"
-          },
-          "treatmentName" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "MonthlyStatsDTO" : {
         "properties" : {
           "appointmentCount" : {
@@ -732,12 +702,48 @@
         "properties" : {
           "appointments" : {
             "items" : {
-              "$ref" : "#/components/schemas/Item"
+              "$ref" : "#/components/schemas/ReceptionAgendaItem"
             },
             "type" : "array"
           },
           "date" : {
             "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReceptionAgendaItem" : {
+        "properties" : {
+          "dentistFirstName" : {
+            "type" : "string"
+          },
+          "dentistLastName" : {
+            "type" : "string"
+          },
+          "durationMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "patientFirstName" : {
+            "type" : "string"
+          },
+          "patientLastName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "time" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "treatmentName" : {
             "type" : "string"
           }
         },
@@ -772,11 +778,41 @@
         "required" : [ "channel", "date", "dentistId", "time", "treatmentId" ],
         "type" : "object"
       },
+      "ReceptionPatientAppointmentItem" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "dentistFirstName" : {
+            "type" : "string"
+          },
+          "dentistLastName" : {
+            "type" : "string"
+          },
+          "durationMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "time" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "treatmentName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ReceptionPatientAppointmentsDTO" : {
         "properties" : {
           "appointments" : {
             "items" : {
-              "$ref" : "#/components/schemas/Item"
+              "$ref" : "#/components/schemas/ReceptionPatientAppointmentItem"
             },
             "type" : "array"
           },

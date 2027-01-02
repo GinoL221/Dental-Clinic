@@ -56,7 +56,7 @@ test.describe("Formularios con campos bloqueados por rol (Mock E2E)", () => {
       firstName: "María Editada",
       lastName: "González",
       email: "dentist@dentalclinic.com",
-      registrationNumber: "MAT-2002",
+      registrationNumber: "2002",
     });
   });
 

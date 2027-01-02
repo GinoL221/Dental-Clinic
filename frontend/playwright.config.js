@@ -28,6 +28,8 @@ export default defineConfig({
     },
   ],
   retries: process.env.CI ? 2 : 0,
+  // Fails the run when the mock answered something the API contract does not allow.
+  globalTeardown: "./tests/mock-contract.teardown.js",
   testDir: "tests",
   testMatch: /.*\.spec\.js/,
   testIgnore: "**/fullstack/**",
