@@ -1,5 +1,6 @@
 <script>
   import { enhance } from "$app/forms";
+  import Field from "#lib/components/Field.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
@@ -49,92 +50,43 @@
 
       <div class="row">
         <div class="col-md-6 mb-3">
-          <label for="firstName" class="form-label"
-            >Nombre <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "firstName"))}
-            id="firstName"
+          <Field
             name="firstName"
+            label="Nombre"
             autocomplete="given-name"
+            maxlength={255}
             placeholder="Ingresá el nombre"
-            value={errorForm?.oldData ? errorForm.oldData.firstName : ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "firstName")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "firstName")
-              ? "firstName-error"
-              : undefined}
-            maxlength="255"
+            value={errorForm?.oldData?.firstName}
+            error={fieldErrorFor(fieldErrors, "firstName")}
             required
           />
-          {#if fieldErrorFor(fieldErrors, "firstName")}
-            <p id="firstName-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "firstName")}
-            </p>
-          {/if}
         </div>
         <div class="col-md-6 mb-3">
-          <label for="lastName" class="form-label"
-            >Apellido <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "lastName"))}
-            id="lastName"
+          <Field
             name="lastName"
+            label="Apellido"
             autocomplete="family-name"
+            maxlength={255}
             placeholder="Ingresá el apellido"
-            value={errorForm?.oldData ? errorForm.oldData.lastName : ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "lastName")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "lastName")
-              ? "lastName-error"
-              : undefined}
-            maxlength="255"
+            value={errorForm?.oldData?.lastName}
+            error={fieldErrorFor(fieldErrors, "lastName")}
             required
           />
-          {#if fieldErrorFor(fieldErrors, "lastName")}
-            <p id="lastName-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "lastName")}
-            </p>
-          {/if}
         </div>
       </div>
 
       <div class="mb-3">
-        <label for="email" class="form-label"
-          >Email <span aria-hidden="true">*</span></label
-        >
-        <input
-          type="email"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "email"))}
-          id="email"
+        <Field
           name="email"
+          label="Email"
+          type="email"
           autocomplete="email"
-          autocapitalize="none"
-          spellcheck="false"
+          maxlength={255}
           placeholder="ejemplo@email.com"
-          value={errorForm?.oldData ? errorForm.oldData.email : ""}
-          aria-invalid={fieldErrorFor(fieldErrors, "email")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "email")
-            ? "email-error"
-            : undefined}
-          maxlength="255"
+          value={errorForm?.oldData?.email}
+          error={fieldErrorFor(fieldErrors, "email")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "email")}
-          <p id="email-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "email")}
-          </p>
-        {/if}
       </div>
 
       <p class="auth-help-text">
