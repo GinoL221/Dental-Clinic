@@ -1,5 +1,5 @@
 <script>
-  import FieldError from "#lib/components/FieldError.svelte";
+  import FieldFrame from "#lib/components/FieldFrame.svelte";
 
   /**
    * A text field with its label, its required mark and its error.
@@ -39,40 +39,30 @@
     maxlength,
     placeholder,
   } = $props();
-
-  const describedBy = $derived(
-    [error && `${name}-error`, lockedNote && `${name}-role-note`]
-      .filter(Boolean)
-      .join(" ") || undefined,
-  );
 </script>
 
-<label for={id} class="form-label"
-  >{label}
-  {#if required}<span aria-hidden="true">*</span>{/if}</label
->
-{#if lockedNote}
-  <input type="hidden" {name} {value} />
-{/if}
-<input
-  {id}
-  name={lockedNote ? undefined : name}
-  class="form-control auth-input"
-  class:is-invalid={Boolean(error)}
-  {type}
-  {inputmode}
-  {autocomplete}
-  {maxlength}
-  {placeholder}
-  autocapitalize={type === "email" ? "none" : undefined}
-  spellcheck={type === "email" ? "false" : undefined}
-  defaultValue={value ?? ""}
-  disabled={Boolean(lockedNote)}
-  aria-invalid={error ? "true" : undefined}
-  aria-describedby={describedBy}
-  {required}
-/>
-{#if lockedNote}
-  <div id="{name}-role-note" class="auth-help-text">{lockedNote}</div>
-{/if}
-<FieldError {name} {error} />
+<FieldFrame {name} {id} {label} {error} {required} note={lockedNote}>
+  {#snippet children(field)}
+    {#if lockedNote}
+      <input type="hidden" {name} {value} />
+    {/if}
+    <input
+      {id}
+      name={lockedNote ? undefined : name}
+      class="form-control auth-input"
+      class:is-invalid={field.invalid}
+      {type}
+      {inputmode}
+      {autocomplete}
+      {maxlength}
+      {placeholder}
+      autocapitalize={type === "email" ? "none" : undefined}
+      spellcheck={type === "email" ? "false" : undefined}
+      defaultValue={value ?? ""}
+      disabled={Boolean(lockedNote)}
+      aria-invalid={field.invalid ? "true" : undefined}
+      aria-describedby={field.describedBy}
+      {required}
+    />
+  {/snippet}
+</FieldFrame>

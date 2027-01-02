@@ -5,6 +5,8 @@
   import { restoreLegacyReason } from "./legacyReason.js";
   import AppointmentReasonSelect from "#lib/components/AppointmentReasonSelect.svelte";
   import DurationChoice from "#lib/components/DurationChoice.svelte";
+  import FieldError from "#lib/components/FieldError.svelte";
+  import FieldFrame from "#lib/components/FieldFrame.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import StaffSlots from "#lib/components/StaffSlots.svelte";
   import {
@@ -385,37 +387,35 @@
 
       <!-- Seleccionar Paciente -->
       <div class="mb-3">
-        <label for="patientSelect" class="form-label"
-          >Seleccionar Paciente <span aria-hidden="true">*</span></label
-        >
-        <select
-          class="form-select auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "patientId"))}
+        <FieldFrame
+          name="patientId"
           id="patientSelect"
-          name={isInProgress ? undefined : "patientId"}
-          bind:value={selectedPatientId}
-          disabled={isInProgress}
-          aria-invalid={fieldErrorFor(fieldErrors, "patientId")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "patientId")
-            ? "patientId-error"
-            : undefined}
+          label="Seleccionar Paciente"
+          error={fieldErrorFor(fieldErrors, "patientId")}
           required
         >
-          <option value="" disabled>Elegí un paciente</option>
-          {#each data.patients as patient (patient.id)}
-            <option value={String(patient.id)}>
-              {patient.firstName}
-              {patient.lastName} - {patient.email}
-            </option>
-          {/each}
-        </select>
-        {#if fieldErrorFor(fieldErrors, "patientId")}
-          <p id="patientId-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "patientId")}
-          </p>
-        {/if}
+          {#snippet children(field)}
+            <select
+              class="form-select auth-input"
+              class:is-invalid={field.invalid}
+              id="patientSelect"
+              name={isInProgress ? undefined : "patientId"}
+              bind:value={selectedPatientId}
+              disabled={isInProgress}
+              aria-invalid={field.invalid ? "true" : undefined}
+              aria-describedby={field.describedBy}
+              required
+            >
+              <option value="" disabled>Elegí un paciente</option>
+              {#each data.patients as patient (patient.id)}
+                <option value={String(patient.id)}>
+                  {patient.firstName}
+                  {patient.lastName} - {patient.email}
+                </option>
+              {/each}
+            </select>
+          {/snippet}
+        </FieldFrame>
       </div>
 
       <!-- Información del paciente seleccionado -->
@@ -518,111 +518,101 @@
       <!-- Seleccionar Odontólogo -->
       <div class="row">
         <div class="col-md-12 mb-3">
-          <label for="dentistId" class="form-label"
-            >Odontólogo <span aria-hidden="true">*</span></label
-          >
-          {#if isDentistRole || isInProgress}
-            <input type="hidden" name="dentistId" value={selectedDentistId} />
-          {/if}
-          <select
-            class="form-select auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "dentistId"))}
-            id="dentistId"
-            name={isDentistRole || isInProgress ? undefined : "dentistId"}
-            bind:value={selectedDentistId}
-            disabled={isDentistRole || isInProgress}
-            aria-invalid={fieldErrorFor(fieldErrors, "dentistId")
-              ? "true"
+          <FieldFrame
+            name="dentistId"
+            label="Odontólogo"
+            error={fieldErrorFor(fieldErrors, "dentistId")}
+            note={isDentistRole
+              ? "No podés reasignar el odontólogo del turno."
               : undefined}
-            aria-describedby={[
-              fieldErrorFor(fieldErrors, "dentistId")
-                ? "dentistId-error"
-                : null,
-              isDentistRole ? "dentistId-role-note" : null,
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined}
             required
           >
-            <option value="" disabled>Elegí un odontólogo</option>
-            {#each dentistOptions as dentist (dentist.id)}
-              <option value={String(dentist.id)}>
-                Dr/a. {dentist.firstName}
-                {dentist.lastName} (Mat. {dentist.registrationNumber})
-              </option>
-            {/each}
-          </select>
-          {#if isDentistRole}
-            <div id="dentistId-role-note" class="auth-help-text">
-              No podés reasignar el odontólogo del turno.
-            </div>
-          {/if}
-          {#if fieldErrorFor(fieldErrors, "dentistId")}
-            <p id="dentistId-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "dentistId")}
-            </p>
-          {/if}
+            {#snippet children(field)}
+              {#if isDentistRole || isInProgress}
+                <input
+                  type="hidden"
+                  name="dentistId"
+                  value={selectedDentistId}
+                />
+              {/if}
+              <select
+                class="form-select auth-input"
+                class:is-invalid={field.invalid}
+                id="dentistId"
+                name={isDentistRole || isInProgress ? undefined : "dentistId"}
+                bind:value={selectedDentistId}
+                disabled={isDentistRole || isInProgress}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              >
+                <option value="" disabled>Elegí un odontólogo</option>
+                {#each dentistOptions as dentist (dentist.id)}
+                  <option value={String(dentist.id)}>
+                    Dr/a. {dentist.firstName}
+                    {dentist.lastName} (Mat. {dentist.registrationNumber})
+                  </option>
+                {/each}
+              </select>
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
       <!-- Fecha y Hora -->
       <div class="row">
         <div class="col-md-6 mb-2">
-          <label for="appointmentDate" class="form-label"
-            >Fecha <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="date"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "date"))}
-            id="appointmentDate"
+          <FieldFrame
             name="appointmentDate"
-            bind:value={selectedDate}
-            readonly={isInProgress}
-            aria-invalid={fieldErrorFor(fieldErrors, "date")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "date")
-              ? "appointmentDate-error appointment-hours-help"
-              : "appointment-hours-help"}
+            label="Fecha"
+            error={fieldErrorFor(fieldErrors, "date")}
+            helpId="appointment-hours-help"
             required
-          />
-          {#if fieldErrorFor(fieldErrors, "date")}
-            <p id="appointmentDate-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "date")}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="date"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="appointmentDate"
+                name="appointmentDate"
+                bind:value={selectedDate}
+                readonly={isInProgress}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
         <div class="col-md-6 mb-2">
-          <label for="appointmentTime" class="form-label"
-            >Hora <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="time"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "time"))}
-            id="appointmentTime"
+          <FieldFrame
             name="appointmentTime"
-            min={keepsReservation ? undefined : "08:00"}
-            max={keepsReservation
-              ? undefined
-              : latestStart(duration ?? storedDuration)}
-            step={keepsReservation ? undefined : 900}
-            bind:value={selectedTime}
-            readonly={isInProgress}
-            aria-invalid={fieldErrorFor(fieldErrors, "time")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "time")
-              ? "appointmentTime-error appointment-hours-help"
-              : "appointment-hours-help"}
+            label="Hora"
+            error={fieldErrorFor(fieldErrors, "time")}
+            helpId="appointment-hours-help"
             required
-          />
-          {#if fieldErrorFor(fieldErrors, "time")}
-            <p id="appointmentTime-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "time")}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="time"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="appointmentTime"
+                name="appointmentTime"
+                min={keepsReservation ? undefined : "08:00"}
+                max={keepsReservation
+                  ? undefined
+                  : latestStart(duration ?? storedDuration)}
+                step={keepsReservation ? undefined : 900}
+                bind:value={selectedTime}
+                readonly={isInProgress}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
       <div id="appointment-hours-help" class="auth-help-text mb-3">
@@ -647,41 +637,35 @@
 
       <!-- Descripción -->
       <div class="mb-3">
-        <label for="description" class="form-label">Descripción / Motivo</label>
-        {#if data.demo?.demoMode}
-          <AppointmentReasonSelect
-            class="form-select auth-input"
-            reasons={data.demo.appointmentReasons}
-            bind:value={description}
-            current={data.appointment?.description || ""}
-            invalid={Boolean(fieldErrorFor(fieldErrors, "description"))}
-            describedby={fieldErrorFor(fieldErrors, "description")
-              ? "description-error"
-              : undefined}
-          />
-        {:else}
-          <textarea
-            class="form-control auth-input"
-            class:is-invalid={Boolean(
-              fieldErrorFor(fieldErrors, "description"),
-            )}
-            id="description"
-            name="description"
-            rows="3"
-            placeholder="Ingresá el motivo de la consulta"
-            bind:value={description}
-            aria-invalid={fieldErrorFor(fieldErrors, "description")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "description")
-              ? "description-error"
-              : undefined}></textarea>
-        {/if}
-        {#if fieldErrorFor(fieldErrors, "description")}
-          <p id="description-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "description")}
-          </p>
-        {/if}
+        <FieldFrame
+          name="description"
+          label="Descripción / Motivo"
+          error={fieldErrorFor(fieldErrors, "description")}
+        >
+          {#snippet children(field)}
+            {#if data.demo?.demoMode}
+              <AppointmentReasonSelect
+                class="form-select auth-input"
+                reasons={data.demo.appointmentReasons}
+                bind:value={description}
+                current={data.appointment?.description || ""}
+                invalid={field.invalid}
+                describedby={field.describedBy}
+              />
+            {:else}
+              <textarea
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="description"
+                name="description"
+                rows="3"
+                placeholder="Ingresá el motivo de la consulta"
+                bind:value={description}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}></textarea>
+            {/if}
+          {/snippet}
+        </FieldFrame>
       </div>
 
       <!-- Estado del turno (solo transiciones válidas; design.md §6.3/§7).
@@ -713,11 +697,10 @@
               <option value={option}>{getStatusLabel(option)}</option>
             {/each}
           </select>
-          {#if fieldErrorFor(fieldErrors, "status")}
-            <p id="status-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "status")}
-            </p>
-          {/if}
+          <FieldError
+            name="status"
+            error={fieldErrorFor(fieldErrors, "status")}
+          />
         {/if}
       </div>
 
