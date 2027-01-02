@@ -121,37 +121,43 @@ describe("patient cancellation cutoff", () => {
   ])(
     "uses refreshed loader time after a cancellation conflict on %s",
     async (_name, Page, extra) => {
-      const data = {
-        ...extra,
-        user: as("PATIENT"),
-        patients: [PATIENT],
-        dentists: [DENTIST],
-        clinicNowIso: "2030-07-08T12:00:00.000Z",
-        appointments: [rows()[0]],
-      };
-      const view = render(/** @type {any} */ (Page), {
-        props: { data, form: null },
-      });
-      expect(
-        screen.getByRole("button", { name: /^Cancelar turno/ }),
-      ).toBeInTheDocument();
-      await view.rerender({
-        data: { ...data, clinicNowIso: "2030-07-08T12:00:00.001Z" },
-        form: {
-          cancelError:
-            "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web. Comunicate con la clínica.",
-          cancelConflict: true,
-        },
-      });
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "ya no podés cancelarlo desde la web",
-      );
-      expect(
-        screen.queryByRole("button", { name: /^Cancelar turno/ }),
-      ).not.toBeInTheDocument();
-      expect(view.container).toHaveTextContent(
-        "Falta menos de una hora: para cancelarlo, comunicate con la clínica.",
-      );
+      // Exactly at the limit: with the real clock one more millisecond expires it.
+      vi.useFakeTimers();
+      try {
+        const data = {
+          ...extra,
+          user: as("PATIENT"),
+          patients: [PATIENT],
+          dentists: [DENTIST],
+          clinicNowIso: "2030-07-08T12:00:00.000Z",
+          appointments: [rows()[0]],
+        };
+        const view = render(/** @type {any} */ (Page), {
+          props: { data, form: null },
+        });
+        expect(
+          screen.getByRole("button", { name: /^Cancelar turno/ }),
+        ).toBeInTheDocument();
+        await view.rerender({
+          data: { ...data, clinicNowIso: "2030-07-08T12:00:00.001Z" },
+          form: {
+            cancelError:
+              "Falta menos de una hora para el turno: ya no podés cancelarlo desde la web. Comunicate con la clínica.",
+            cancelConflict: true,
+          },
+        });
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "ya no podés cancelarlo desde la web",
+        );
+        expect(
+          screen.queryByRole("button", { name: /^Cancelar turno/ }),
+        ).not.toBeInTheDocument();
+        expect(view.container).toHaveTextContent(
+          "Falta menos de una hora: para cancelarlo, comunicate con la clínica.",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     },
   );
 
