@@ -18,6 +18,7 @@ import com.dh.dentalClinicMVC.service.impl.AppointmentAvailabilityQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.SchemaProperty;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -77,6 +78,14 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "201", description = "Registro creado")
+  @ApiResponse(
+      responseCode = "404",
+      description = "Paciente, odontólogo o prestación no encontrados",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public ResponseEntity<AppointmentDTO> save(
@@ -110,6 +119,14 @@ public class AppointmentController {
   @ApiResponse(
       responseCode = "404",
       description = "Odontólogo no encontrado",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Horarios de inicio libres, HH:mm")
+  @ApiResponse(
+      responseCode = "409",
+      description = "La prestación no está habilitada para esa reserva",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -166,6 +183,7 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos del registro")
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
   public ResponseEntity<AppointmentDTO> findById(@PathVariable Long id, Authentication auth)
@@ -211,6 +229,7 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos actualizados")
   @PutMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
   public ResponseEntity<AppointmentDTO> update(
@@ -254,6 +273,7 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Eliminado, sin contenido")
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> delete(@PathVariable Long id) throws ResourceNotFoundException {
@@ -350,6 +370,7 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Turno cancelado")
   @PatchMapping("/{id}/cancel")
   @PreAuthorize("hasRole('PATIENT')")
   public ResponseEntity<AppointmentDTO> cancelOwn(@PathVariable Long id, Authentication auth)
@@ -372,9 +393,18 @@ public class AppointmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Turno con su nuevo estado")
+  @io.swagger.v3.oas.annotations.parameters.RequestBody(
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schemaProperties =
+                  @SchemaProperty(
+                      name = "status",
+                      schema = @Schema(implementation = AppointmentStatus.class))))
   @PatchMapping("/{id}/status")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
-  public ResponseEntity<?> updateStatus(
+  public ResponseEntity<AppointmentDTO> updateStatus(
       @PathVariable Long id, @RequestBody Map<String, String> body, Authentication auth)
       throws ResourceNotFoundException {
     // Fix 4: DENTIST can only change status of their own appointments

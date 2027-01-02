@@ -67,6 +67,22 @@ public class ReceptionBookingController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Hasta tres horarios libres")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "La prestación no está habilitada, no es de reserva directa o tiene varias duraciones",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "Prestación no encontrada",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
   @GetMapping("/patients/{patientId}/slots")
   public ResponseEntity<ReceptionSlotsDTO> slots(
       @PathVariable Long patientId,
@@ -100,6 +116,13 @@ public class ReceptionBookingController {
       description =
           "Horario ocupado o prestación no disponible. Con fieldErrors.lateNoticeGiven, falta"
               + " avisar al paciente porque el turno empieza en menos de 60 minutos",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "Odontólogo o prestación no encontrados",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,

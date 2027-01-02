@@ -61,6 +61,7 @@ public class TreatmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "201", description = "Registro creado")
   @PostMapping
   public ResponseEntity<TreatmentResponseDTO> save(@Valid @RequestBody TreatmentRequestDTO request)
       throws ResourceNotFoundException {
@@ -82,6 +83,7 @@ public class TreatmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos actualizados")
   @PutMapping("/{id}")
   public ResponseEntity<TreatmentResponseDTO> update(
       @PathVariable Long id, @Valid @RequestBody TreatmentUpdateDTO request)
@@ -104,6 +106,7 @@ public class TreatmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Profesional habilitado")
   @PutMapping("/{id}/dentists/{dentistId}")
   public ResponseEntity<Void> enableDentist(@PathVariable Long id, @PathVariable Long dentistId)
       throws ResourceNotFoundException {
@@ -119,6 +122,7 @@ public class TreatmentController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Profesional deshabilitado")
   @DeleteMapping("/{id}/dentists/{dentistId}")
   public ResponseEntity<Void> disableDentist(@PathVariable Long id, @PathVariable Long dentistId)
       throws ResourceNotFoundException {
