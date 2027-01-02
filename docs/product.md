@@ -76,7 +76,6 @@ Roles definidos en `Role.java:3-7`. La autorización real vive en el backend (`@
 | Recepción: reservar a pedido de un paciente identificado | Sí | — | — | Sí |
 | Odontólogos: listar           | Sí      | Sí                                      | Sí                                   | —              |
 | Odontólogos: ver por id       | Sí      | Solo el propio                          | —                                    | —              |
-| Odontólogos: ver por matrícula| Sí      | Solo el propio                          | —                                    | —              |
 | Odontólogos: crear/borrar     | Sí      | —                                       | —                                    | —              |
 | Odontólogos: editar           | Sí      | Solo el propio (sin email ni matrícula) | —                                    | —              |
 | Turnos: listar / buscar   | Todos   | Solo los suyos                          | Solo los suyos                       | —              |

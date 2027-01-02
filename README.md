@@ -135,7 +135,7 @@ Para detalles de payloads y respuestas, ver Swagger UI en dev (`/api/swagger-ui/
 
 ## Seguridad
 
-- En los endpoints cubiertos de pacientes, dentistas (incluyendo búsqueda por ID y por matrícula) y citas, el backend aplica controles de rol y pertenencia basados en el principal autenticado (no en campos del body); esta cobertura no implica que todos los posibles casos de IDOR o escalación de privilegios estén cerrados.
+- En los endpoints cubiertos de pacientes, dentistas (incluyendo búsqueda por ID) y citas, el backend aplica controles de rol y pertenencia basados en el principal autenticado (no en campos del body); esta cobertura no implica que todos los posibles casos de IDOR o escalación de privilegios estén cerrados.
 - `AuthRateLimitFilter` aplica rate limiting por IP (o por IP de cliente autenticada vía `X-BFF-Auth`/`X-Client-IP`) sobre rutas normalizadas de `/auth/login`, `/auth/register`, `/auth/register/demo` y `/auth/change-password`.
 - La búsqueda e identificación de pacientes desde recepción tienen un límite por cuenta (100 por hora; `app.rate-limit.reception-patients.*` en `application.properties`).
 - Renderizado seguro en Svelte (escape por defecto sin `{@html}` sobre datos de usuario) y cabeceras de seguridad HTTP aplicadas desde `hooks.server.js` (incluyendo CSP, `X-Frame-Options` y `X-Content-Type-Options`).
