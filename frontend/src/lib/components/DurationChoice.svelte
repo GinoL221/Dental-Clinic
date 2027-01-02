@@ -1,4 +1,6 @@
 <script>
+  import FieldError from "#lib/components/FieldError.svelte";
+
   /**
    * Asked only when a treatment admits several durations.
    *
@@ -36,7 +38,5 @@
       </label>
     {/each}
   </div>
-  {#if error}
-    <p id="duration-error" class="field-error">{error}</p>
-  {/if}
+  <FieldError name="duration" {error} />
 </fieldset>

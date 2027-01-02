@@ -227,7 +227,6 @@
         required={false}
         invalid={Boolean(fieldErrorFor(fieldErrors, "password"))}
         errorText={fieldErrorFor(fieldErrors, "password")}
-        errorId="password-error"
         helpId="password-help"
         helpText="Si se deja en blanco, el sistema genera una clave temporal aleatoria que el profesional deberá cambiar al ingresar."
       />

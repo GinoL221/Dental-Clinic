@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from "svelte";
+  import FieldError from "#lib/components/FieldError.svelte";
 
   /** @type {string} */
   export let id;
@@ -31,8 +32,6 @@
   export let helpId = undefined;
   /** @type {string | undefined} */
   export let errorText = undefined;
-  /** @type {string | undefined} */
-  export let errorId = undefined;
   /** @type {string} */
   export let toggleLabel = "Mostrar contraseña";
   /** @type {string} */
@@ -46,7 +45,7 @@
   $: computedDescribedBy =
     [
       describedBy,
-      errorText && errorId ? errorId : null,
+      errorText ? `${id}-error` : null,
       helpText && helpId ? helpId : null,
     ]
       .filter(Boolean)
@@ -96,9 +95,7 @@
       ></i>
     </button>
   </div>
-  {#if errorText && errorId}
-    <p id={errorId} class="field-error">{errorText}</p>
-  {/if}
+  <FieldError name={id} error={errorText} />
   {#if helpText && helpId}
     <div id={helpId} class="auth-help-text">{helpText}</div>
   {/if}

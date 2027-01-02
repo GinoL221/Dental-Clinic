@@ -13,26 +13,15 @@ const sources = /** @type {Record<string, string>} */ (
   })
 );
 
-// The patient screens have their own look and `patient-field-error`, which is not
-// counted here.
-// Screens that still write their errors by hand. Take out each one that moves to
-// the shared components; never add one.
-const PENDING = [
-  "/src/lib/components/DurationChoice.svelte",
-  "/src/lib/components/PasswordField.svelte",
-  "/src/lib/components/TreatmentFields.svelte",
-  "/src/routes/reception/patients/identify/+page.svelte",
-  "/src/routes/receptionists/add/+page.svelte",
-  "/src/routes/users/register/+page.svelte",
-];
-
 describe("form fields", () => {
-  it("writes errors by hand only on the pending screens", () => {
+  // The patient screens have their own look and `patient-field-error`, which is
+  // not counted here.
+  it("never writes an error by hand", () => {
     const byHand = Object.keys(sources)
       .filter((path) => /class="([^"]* )?field-error[ "]/.test(sources[path]))
       .filter((path) => !path.endsWith("/FieldError.svelte"))
       .sort();
-    expect(byHand).toEqual(PENDING);
+    expect(byHand).toEqual([]);
   });
 
   it("ties a field to its label and its error", () => {

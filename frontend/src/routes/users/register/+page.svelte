@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { tick } from "svelte";
   import DemoRegistration from "#lib/components/DemoRegistration.svelte";
+  import FieldFrame from "#lib/components/FieldFrame.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import PasswordField from "#lib/components/PasswordField.svelte";
   import {
@@ -197,141 +198,144 @@
 
       <div class="row mb-3">
         <div class="col-md-6">
-          <label for="firstName" class="form-label"
-            >Nombre <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.firstName}
-            id="firstName"
+          <FieldFrame
             name="firstName"
-            autocomplete="given-name"
-            placeholder="Ingresá tu nombre"
-            bind:value={values.firstName}
-            on:blur={() => handleBlur("firstName")}
-            on:input={() => handleInput("firstName")}
-            aria-invalid={fieldErrors.firstName ? "true" : "false"}
-            aria-describedby={fieldErrors.firstName
-              ? "firstName-error"
-              : undefined}
+            label="Nombre"
+            error={fieldErrors.firstName}
             required
-            minlength="2"
-          />
-          {#if fieldErrors.firstName}
-            <p id="firstName-error" class="field-error">
-              {fieldErrors.firstName}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="firstName"
+                name="firstName"
+                autocomplete="given-name"
+                placeholder="Ingresá tu nombre"
+                bind:value={values.firstName}
+                on:blur={() => handleBlur("firstName")}
+                on:input={() => handleInput("firstName")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+                minlength="2"
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
         <div class="col-md-6">
-          <label for="lastName" class="form-label"
-            >Apellido <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.lastName}
-            id="lastName"
+          <FieldFrame
             name="lastName"
-            autocomplete="family-name"
-            placeholder="Ingresá tu apellido"
-            bind:value={values.lastName}
-            on:blur={() => handleBlur("lastName")}
-            on:input={() => handleInput("lastName")}
-            aria-invalid={fieldErrors.lastName ? "true" : "false"}
-            aria-describedby={fieldErrors.lastName
-              ? "lastName-error"
-              : undefined}
+            label="Apellido"
+            error={fieldErrors.lastName}
             required
-            minlength="2"
-          />
-          {#if fieldErrors.lastName}
-            <p id="lastName-error" class="field-error">
-              {fieldErrors.lastName}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="lastName"
+                name="lastName"
+                autocomplete="family-name"
+                placeholder="Ingresá tu apellido"
+                bind:value={values.lastName}
+                on:blur={() => handleBlur("lastName")}
+                on:input={() => handleInput("lastName")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+                minlength="2"
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
       <!-- Correo & DNI -->
       <div class="row mb-3">
         <div class="col-md-6">
-          <label for="email" class="form-label"
-            >Correo electrónico <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="email"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.email}
-            id="email"
+          <FieldFrame
             name="email"
-            autocomplete="username"
-            spellcheck="false"
-            placeholder="ejemplo@correo.com"
-            bind:value={values.email}
-            on:blur={() => handleBlur("email")}
-            on:input={() => handleInput("email")}
-            aria-invalid={fieldErrors.email ? "true" : "false"}
-            aria-describedby={fieldErrors.email ? "email-error" : undefined}
+            label="Correo electrónico"
+            error={fieldErrors.email}
             required
-          />
-          {#if fieldErrors.email}
-            <p id="email-error" class="field-error">{fieldErrors.email}</p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="email"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="email"
+                name="email"
+                autocomplete="username"
+                spellcheck="false"
+                placeholder="ejemplo@correo.com"
+                bind:value={values.email}
+                on:blur={() => handleBlur("email")}
+                on:input={() => handleInput("email")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
         <div class="col-md-6">
-          <label for="cardIdentity" class="form-label"
-            >DNI <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.cardIdentity}
-            id="cardIdentity"
+          <FieldFrame
             name="cardIdentity"
-            inputmode="numeric"
-            placeholder="12345678"
-            bind:value={values.cardIdentity}
-            on:blur={() => handleBlur("cardIdentity")}
-            on:input={() => handleInput("cardIdentity")}
-            aria-invalid={fieldErrors.cardIdentity ? "true" : "false"}
-            aria-describedby={fieldErrors.cardIdentity
-              ? "cardIdentity-error"
-              : undefined}
+            label="DNI"
+            error={fieldErrors.cardIdentity}
             required
-          />
-          {#if fieldErrors.cardIdentity}
-            <p id="cardIdentity-error" class="field-error">
-              {fieldErrors.cardIdentity}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="cardIdentity"
+                name="cardIdentity"
+                inputmode="numeric"
+                placeholder="12345678"
+                bind:value={values.cardIdentity}
+                on:blur={() => handleBlur("cardIdentity")}
+                on:input={() => handleInput("cardIdentity")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
       <div class="row mb-3">
         <div class="col-md-6">
-          <label for="phone" class="form-label"
-            >Teléfono <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="tel"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.phone}
-            id="phone"
+          <FieldFrame
             name="phone"
-            autocomplete="tel"
-            placeholder="11 1234-5678"
-            bind:value={values.phone}
-            on:blur={() => handleBlur("phone")}
-            on:input={() => handleInput("phone")}
-            aria-invalid={fieldErrors.phone ? "true" : "false"}
-            aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+            label="Teléfono"
+            error={fieldErrors.phone}
             required
-          />
-          {#if fieldErrors.phone}
-            <p id="phone-error" class="field-error">{fieldErrors.phone}</p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="tel"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="phone"
+                name="phone"
+                autocomplete="tel"
+                placeholder="11 1234-5678"
+                bind:value={values.phone}
+                on:blur={() => handleBlur("phone")}
+                on:input={() => handleInput("phone")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
@@ -342,110 +346,114 @@
 
       <div class="row mb-3">
         <div class="col-md-6">
-          <label for="street" class="form-label"
-            >Calle <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.street}
-            id="street"
+          <FieldFrame
             name="street"
-            autocomplete="street-address"
-            placeholder="Av. Principal"
-            bind:value={values.street}
-            on:blur={() => handleBlur("street")}
-            on:input={() => handleInput("street")}
-            aria-invalid={fieldErrors.street ? "true" : "false"}
-            aria-describedby={fieldErrors.street ? "street-error" : undefined}
+            label="Calle"
+            error={fieldErrors.street}
             required
-          />
-          {#if fieldErrors.street}
-            <p id="street-error" class="field-error">{fieldErrors.street}</p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="street"
+                name="street"
+                autocomplete="street-address"
+                placeholder="Av. Principal"
+                bind:value={values.street}
+                on:blur={() => handleBlur("street")}
+                on:input={() => handleInput("street")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
         <div class="col-md-6">
-          <label for="number" class="form-label"
-            >Número <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            inputmode="numeric"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.number}
-            id="number"
+          <FieldFrame
             name="number"
-            placeholder="123"
-            pattern="[0-9]+"
-            maxlength="10"
-            title="Ingresá solo números (ej: 123)"
-            bind:value={values.number}
-            on:blur={() => handleBlur("number")}
-            on:input={() => handleInput("number")}
-            aria-invalid={fieldErrors.number ? "true" : "false"}
-            aria-describedby={fieldErrors.number ? "number-error" : undefined}
+            label="Número"
+            error={fieldErrors.number}
             required
-          />
-          {#if fieldErrors.number}
-            <p id="number-error" class="field-error">{fieldErrors.number}</p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                inputmode="numeric"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="number"
+                name="number"
+                placeholder="123"
+                pattern="[0-9]+"
+                maxlength="10"
+                title="Ingresá solo números (ej: 123)"
+                bind:value={values.number}
+                on:blur={() => handleBlur("number")}
+                on:input={() => handleInput("number")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
       <div class="row mb-3">
         <div class="col-md-6">
-          <label for="location" class="form-label"
-            >Localidad <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.location}
-            id="location"
+          <FieldFrame
             name="location"
-            autocomplete="address-level2"
-            placeholder="Ciudad"
-            bind:value={values.location}
-            on:blur={() => handleBlur("location")}
-            on:input={() => handleInput("location")}
-            aria-invalid={fieldErrors.location ? "true" : "false"}
-            aria-describedby={fieldErrors.location
-              ? "location-error"
-              : undefined}
+            label="Localidad"
+            error={fieldErrors.location}
             required
-          />
-          {#if fieldErrors.location}
-            <p id="location-error" class="field-error">
-              {fieldErrors.location}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="location"
+                name="location"
+                autocomplete="address-level2"
+                placeholder="Ciudad"
+                bind:value={values.location}
+                on:blur={() => handleBlur("location")}
+                on:input={() => handleInput("location")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
         <div class="col-md-6">
-          <label for="province" class="form-label"
-            >Provincia <span aria-hidden="true">*</span></label
-          >
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={fieldErrors.province}
-            id="province"
+          <FieldFrame
             name="province"
-            autocomplete="address-level1"
-            placeholder="Provincia"
-            bind:value={values.province}
-            on:blur={() => handleBlur("province")}
-            on:input={() => handleInput("province")}
-            aria-invalid={fieldErrors.province ? "true" : "false"}
-            aria-describedby={fieldErrors.province
-              ? "province-error"
-              : undefined}
+            label="Provincia"
+            error={fieldErrors.province}
             required
-          />
-          {#if fieldErrors.province}
-            <p id="province-error" class="field-error">
-              {fieldErrors.province}
-            </p>
-          {/if}
+          >
+            {#snippet children(field)}
+              <input
+                type="text"
+                class="form-control auth-input"
+                class:is-invalid={field.invalid}
+                id="province"
+                name="province"
+                autocomplete="address-level1"
+                placeholder="Provincia"
+                bind:value={values.province}
+                on:blur={() => handleBlur("province")}
+                on:input={() => handleInput("province")}
+                aria-invalid={field.invalid ? "true" : undefined}
+                aria-describedby={field.describedBy}
+                required
+              />
+            {/snippet}
+          </FieldFrame>
         </div>
       </div>
 
@@ -467,7 +475,6 @@
           bind:value={values.password}
           invalid={Boolean(fieldErrors.password)}
           errorText={fieldErrors.password}
-          errorId="password-error"
           on:blur={() => handleBlur("password")}
           on:input={(e) => {
             values.password = e.detail?.currentTarget?.value ?? values.password;
@@ -486,7 +493,6 @@
           bind:value={values.confirmPassword}
           invalid={Boolean(fieldErrors.confirmPassword)}
           errorText={fieldErrors.confirmPassword}
-          errorId="confirmPassword-error"
           on:blur={() => handleBlur("confirmPassword")}
           on:input={(e) => {
             values.confirmPassword =

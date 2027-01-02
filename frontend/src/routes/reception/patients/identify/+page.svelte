@@ -2,6 +2,7 @@
   import { onDestroy, tick } from "svelte";
   import { enhance } from "$app/forms";
   import { beforeNavigate } from "$app/navigation";
+  import Field from "#lib/components/Field.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import FrontDeskNote from "#lib/components/FrontDeskNote.svelte";
   import { createFrontDeskEnhance } from "#lib/utils/frontDeskEnhance.js";
@@ -119,28 +120,19 @@
     <form method="POST" class="auth-form" use:enhance={submit}>
       <p class="auth-required-legend">Todos los campos son obligatorios.</p>
       {#each FIELDS as field (field.name)}
-        {@const invalid = fieldErrorFor(fieldErrors, field.name)}
         <div class="mb-3">
-          <label for={field.name} class="form-label">{field.label}</label>
-          <input
-            id={field.name}
+          <Field
             name={field.name}
-            class="form-control auth-input"
-            class:is-invalid={Boolean(invalid)}
-            type="text"
+            label={field.label}
             inputmode={field.mode}
             autocomplete="off"
-            autocapitalize={field.mode === "email" ? "none" : undefined}
-            spellcheck="false"
-            maxlength="255"
+            spellcheck={false}
+            maxlength={255}
             value={typed[field.name]}
-            aria-invalid={invalid ? "true" : undefined}
-            aria-describedby={invalid ? `${field.name}-error` : undefined}
+            error={fieldErrorFor(fieldErrors, field.name)}
             required
+            showMark={false}
           />
-          {#if invalid}
-            <p id="{field.name}-error" class="field-error">{invalid}</p>
-          {/if}
         </div>
       {/each}
       <div class="auth-actions">

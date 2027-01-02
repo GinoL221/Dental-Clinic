@@ -44,7 +44,6 @@ describe("PasswordField", () => {
         name: "newPassword",
         label: "Nueva contraseña",
         errorText: "Mínimo 6 caracteres",
-        errorId: "newPassword-error",
         helpText: "Usá letras y números",
         helpId: "newPassword-help",
       },

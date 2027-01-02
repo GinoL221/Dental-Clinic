@@ -1,4 +1,6 @@
 <script>
+  import FieldError from "#lib/components/FieldError.svelte";
+  import FieldFrame from "#lib/components/FieldFrame.svelte";
   import { TREATMENT_DURATIONS } from "#lib/utils/treatments.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
 
@@ -39,25 +41,23 @@
 </script>
 
 <div class="mb-3">
-  <label for="name" class="form-label"
-    >Nombre <span aria-hidden="true">*</span></label
-  >
-  <input
-    type="text"
-    class="form-control auth-input"
-    class:is-invalid={Boolean(nameError)}
-    id="name"
-    name="name"
-    autocomplete="off"
-    maxlength="100"
-    required
-    bind:value={name}
-    aria-invalid={nameError ? "true" : undefined}
-    aria-describedby={nameError ? "name-error" : undefined}
-  />
-  {#if nameError}
-    <p id="name-error" class="field-error">{nameError}</p>
-  {/if}
+  <FieldFrame name="name" label="Nombre" error={nameError} required>
+    {#snippet children(field)}
+      <input
+        type="text"
+        class="form-control auth-input"
+        class:is-invalid={field.invalid}
+        id="name"
+        name="name"
+        autocomplete="off"
+        maxlength="100"
+        required
+        bind:value={name}
+        aria-invalid={field.invalid ? "true" : undefined}
+        aria-describedby={field.describedBy}
+      />
+    {/snippet}
+  </FieldFrame>
 </div>
 
 <slot />
@@ -86,9 +86,7 @@
   <p id="durations-help" class="auth-help-text">
     Marcá más de una si el odontólogo define cuánto dura en cada caso.
   </p>
-  {#if durationsError}
-    <p id="durations-error" class="field-error">{durationsError}</p>
-  {/if}
+  <FieldError name="durations" error={durationsError} />
 </fieldset>
 
 <div class="mb-3">

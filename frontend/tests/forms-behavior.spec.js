@@ -77,7 +77,12 @@ test.describe("Formularios con campos bloqueados por rol (Mock E2E)", () => {
     await expect(page.locator("#street_edit")).toHaveValue("Av. Corrientes");
   });
 
-  for (const path of ["/patients/add", "/dentists/add", "/patients/edit/1"]) {
+  for (const path of [
+    "/patients/add",
+    "/dentists/add",
+    "/patients/edit/1",
+    "/receptionists/add",
+  ]) {
     test(`conserva lo escrito en ${path} antes de cargar JavaScript`, async ({
       page,
     }) => {
