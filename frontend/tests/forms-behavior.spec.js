@@ -60,6 +60,45 @@ test.describe("Formularios con campos bloqueados por rol (Mock E2E)", () => {
     });
   });
 
+  test("una edición rechazada conserva los demás datos", async ({ page }) => {
+    await loginAs(page, "admin@dentalclinic.com", "Admin123!");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto("/patients/edit/1");
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    await page.fill("#lastName", "Falla");
+    await page.click('.auth-actions button[type="submit"]');
+    await expect(page.locator("#lastName")).toHaveAccessibleDescription(
+      "El apellido no es válido",
+    );
+    await expect(page.locator("#lastName")).toHaveValue("Falla");
+    await expect(page.locator("#firstName")).toHaveValue("Juan");
+    await expect(page.locator("#email")).toHaveValue("juan@example.com");
+    await expect(page.locator("#phone")).toHaveValue("11 5555-0001");
+    await expect(page.locator("#street_edit")).toHaveValue("Av. Corrientes");
+  });
+
+  for (const path of ["/patients/add", "/dentists/add", "/patients/edit/1"]) {
+    test(`conserva lo escrito en ${path} antes de cargar JavaScript`, async ({
+      page,
+    }) => {
+      await loginAs(page, "admin@dentalclinic.com", "Admin123!");
+      await expect(page).toHaveURL(/\/dashboard$/);
+      const gate = Promise.withResolvers();
+      await page.route("**/_app/**/*.js", async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+      await page.goto(path, { waitUntil: "commit" });
+      await page.fill("#firstName", "Nora");
+      gate.resolve(undefined);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-hydrated",
+        "true",
+      );
+      await expect(page.locator("#firstName")).toHaveValue("Nora");
+    });
+  }
+
   test("DENTIST en /appointments/add tiene odontólogo precargado y bloqueado", async ({
     page,
   }) => {

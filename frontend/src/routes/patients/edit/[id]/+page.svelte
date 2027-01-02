@@ -1,6 +1,7 @@
 <script>
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
+  import Field from "#lib/components/Field.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import { createSubmitEnhance } from "#lib/utils/formEnhance.js";
   import { fieldErrorFor } from "#lib/utils/formatters.js";
@@ -52,217 +53,86 @@
     </p>
 
     <div class="mb-3">
-      <label for="cardIdentity" class="form-label"
-        >DNI <span aria-hidden="true">*</span></label
-      >
-      {#if isPatientRole}
-        <input
-          type="hidden"
-          name="cardIdentity"
-          value={patient.cardIdentity || ""}
-        />
-      {/if}
-      <input
-        type="text"
+      <Field
+        name="cardIdentity"
+        label="DNI"
         inputmode="numeric"
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "cardIdentity"))}
-        id="cardIdentity"
-        name={isPatientRole ? undefined : "cardIdentity"}
         placeholder="Ingresá el DNI"
         value={patient.cardIdentity || ""}
-        disabled={isPatientRole}
-        aria-invalid={fieldErrorFor(fieldErrors, "cardIdentity")
-          ? "true"
+        lockedNote={isPatientRole
+          ? "Solo lectura para el paciente; lo gestiona administración."
           : undefined}
-        aria-describedby={[
-          fieldErrorFor(fieldErrors, "cardIdentity")
-            ? "cardIdentity-error"
-            : null,
-          isPatientRole ? "cardIdentity-role-note" : null,
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined}
+        error={fieldErrorFor(fieldErrors, "cardIdentity")}
         required
       />
-      {#if isPatientRole}
-        <div id="cardIdentity-role-note" class="auth-help-text">
-          Solo lectura para el paciente; lo gestiona administración.
-        </div>
-      {/if}
-      {#if fieldErrorFor(fieldErrors, "cardIdentity")}
-        <p id="cardIdentity-error" class="field-error">
-          {fieldErrorFor(fieldErrors, "cardIdentity")}
-        </p>
-      {/if}
     </div>
 
     <div class="row">
       <div class="col-md-6 mb-3">
-        <label for="firstName" class="form-label"
-          >Nombre <span aria-hidden="true">*</span></label
-        >
-        <input
-          type="text"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "firstName"))}
-          id="firstName"
+        <Field
           name="firstName"
+          label="Nombre"
           autocomplete="given-name"
           placeholder="Ingresá el nombre"
           value={patient.firstName || ""}
-          aria-invalid={fieldErrorFor(fieldErrors, "firstName")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "firstName")
-            ? "firstName-error"
-            : undefined}
+          error={fieldErrorFor(fieldErrors, "firstName")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "firstName")}
-          <p id="firstName-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "firstName")}
-          </p>
-        {/if}
       </div>
       <div class="col-md-6 mb-3">
-        <label for="lastName" class="form-label"
-          >Apellido <span aria-hidden="true">*</span></label
-        >
-        <input
-          type="text"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "lastName"))}
-          id="lastName"
+        <Field
           name="lastName"
+          label="Apellido"
           autocomplete="family-name"
           placeholder="Ingresá el apellido"
           value={patient.lastName || ""}
-          aria-invalid={fieldErrorFor(fieldErrors, "lastName")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "lastName")
-            ? "lastName-error"
-            : undefined}
+          error={fieldErrorFor(fieldErrors, "lastName")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "lastName")}
-          <p id="lastName-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "lastName")}
-          </p>
-        {/if}
       </div>
     </div>
 
     <div class="mb-3">
-      <label for="email" class="form-label"
-        >Email <span aria-hidden="true">*</span></label
-      >
-      {#if isPatientRole}
-        <input type="hidden" name="email" value={patient.email || ""} />
-      {/if}
-      <input
+      <Field
+        name="email"
+        label="Email"
         type="email"
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "email"))}
-        id="email"
-        name={isPatientRole ? undefined : "email"}
         autocomplete="email"
-        autocapitalize="none"
-        spellcheck="false"
         placeholder="Ingresá el email"
         value={patient.email || ""}
-        disabled={isPatientRole}
-        aria-invalid={fieldErrorFor(fieldErrors, "email") ? "true" : undefined}
-        aria-describedby={[
-          fieldErrorFor(fieldErrors, "email") ? "email-error" : null,
-          isPatientRole ? "email-role-note" : null,
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined}
+        lockedNote={isPatientRole
+          ? "Solo lectura para el paciente; lo gestiona administración."
+          : undefined}
+        error={fieldErrorFor(fieldErrors, "email")}
         required
       />
-      {#if isPatientRole}
-        <div id="email-role-note" class="auth-help-text">
-          Solo lectura para el paciente; lo gestiona administración.
-        </div>
-      {/if}
-      {#if fieldErrorFor(fieldErrors, "email")}
-        <p id="email-error" class="field-error">
-          {fieldErrorFor(fieldErrors, "email")}
-        </p>
-      {/if}
     </div>
 
     <div class="mb-3">
-      <label for="phone" class="form-label"
-        >Teléfono {#if phoneRequired}<span aria-hidden="true">*</span
-          >{/if}</label
-      >
-      <input
-        type="tel"
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "phone"))}
-        id="phone"
+      <Field
         name="phone"
+        label="Teléfono"
+        type="tel"
         autocomplete="tel"
         placeholder="11 1234-5678"
         value={patient.phone || ""}
-        aria-invalid={fieldErrorFor(fieldErrors, "phone") ? "true" : undefined}
-        aria-describedby={fieldErrorFor(fieldErrors, "phone")
-          ? "phone-error"
-          : undefined}
+        error={fieldErrorFor(fieldErrors, "phone")}
         required={phoneRequired}
       />
-      {#if fieldErrorFor(fieldErrors, "phone")}
-        <p id="phone-error" class="field-error">
-          {fieldErrorFor(fieldErrors, "phone")}
-        </p>
-      {/if}
     </div>
 
     <div class="mb-3">
-      <label for="admissionDate" class="form-label"
-        >Fecha de Admisión <span aria-hidden="true">*</span></label
-      >
-      {#if isPatientRole}
-        <input
-          type="hidden"
-          name="admissionDate"
-          value={patient.admissionDate || ""}
-        />
-      {/if}
-      <input
+      <Field
+        name="admissionDate"
+        label="Fecha de Admisión"
         type="date"
-        class="form-control auth-input"
-        class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "admissionDate"))}
-        id="admissionDate"
-        name={isPatientRole ? undefined : "admissionDate"}
         value={patient.admissionDate || ""}
-        disabled={isPatientRole}
-        aria-invalid={fieldErrorFor(fieldErrors, "admissionDate")
-          ? "true"
+        lockedNote={isPatientRole
+          ? "Solo lectura para el paciente; lo gestiona administración."
           : undefined}
-        aria-describedby={[
-          fieldErrorFor(fieldErrors, "admissionDate")
-            ? "admissionDate-error"
-            : null,
-          isPatientRole ? "admissionDate-role-note" : null,
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined}
+        error={fieldErrorFor(fieldErrors, "admissionDate")}
         required
       />
-      {#if isPatientRole}
-        <div id="admissionDate-role-note" class="auth-help-text">
-          Solo lectura para el paciente; lo gestiona administración.
-        </div>
-      {/if}
-      {#if fieldErrorFor(fieldErrors, "admissionDate")}
-        <p id="admissionDate-error" class="field-error">
-          {fieldErrorFor(fieldErrors, "admissionDate")}
-        </p>
-      {/if}
     </div>
 
     <div class="mb-3">
@@ -272,111 +142,51 @@
 
       <div class="row">
         <div class="col-md-8 mb-2">
-          <label for="street_edit" class="form-label">Calle</label>
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(
-              fieldErrorFor(fieldErrors, "address.street"),
-            )}
-            id="street_edit"
+          <Field
             name="street"
+            id="street_edit"
+            label="Calle"
             autocomplete="street-address"
             placeholder="Nombre de la calle"
             value={patient.address?.street ?? patient.street ?? ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "address.street")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "address.street")
-              ? "street-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "address.street")}
           />
-          {#if fieldErrorFor(fieldErrors, "address.street")}
-            <p id="street-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "address.street")}
-            </p>
-          {/if}
         </div>
         <div class="col-md-4 mb-2">
-          <label for="number_edit" class="form-label">Número</label>
-          <input
-            type="text"
-            inputmode="numeric"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(
-              fieldErrorFor(fieldErrors, "address.number"),
-            )}
-            id="number_edit"
+          <Field
             name="number"
+            id="number_edit"
+            label="Número"
+            inputmode="numeric"
             placeholder="Nº"
             value={patient.address?.number ?? patient.number ?? ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "address.number")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "address.number")
-              ? "number-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "address.number")}
           />
-          {#if fieldErrorFor(fieldErrors, "address.number")}
-            <p id="number-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "address.number")}
-            </p>
-          {/if}
         </div>
       </div>
 
       <div class="row">
         <div class="col-md-6 mb-2">
-          <label for="location_edit" class="form-label">Localidad</label>
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(
-              fieldErrorFor(fieldErrors, "address.location"),
-            )}
-            id="location_edit"
+          <Field
             name="location"
+            id="location_edit"
+            label="Localidad"
             autocomplete="address-level2"
             placeholder="Ciudad/Localidad"
             value={patient.address?.location ?? patient.location ?? ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "address.location")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "address.location")
-              ? "location-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "address.location")}
           />
-          {#if fieldErrorFor(fieldErrors, "address.location")}
-            <p id="location-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "address.location")}
-            </p>
-          {/if}
         </div>
         <div class="col-md-6 mb-2">
-          <label for="province_edit" class="form-label">Provincia</label>
-          <input
-            type="text"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(
-              fieldErrorFor(fieldErrors, "address.province"),
-            )}
-            id="province_edit"
+          <Field
             name="province"
+            id="province_edit"
+            label="Provincia"
             autocomplete="address-level1"
             placeholder="Provincia"
             value={patient.address?.province ?? patient.province ?? ""}
-            aria-invalid={fieldErrorFor(fieldErrors, "address.province")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "address.province")
-              ? "province-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "address.province")}
           />
-          {#if fieldErrorFor(fieldErrors, "address.province")}
-            <p id="province-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "address.province")}
-            </p>
-          {/if}
         </div>
       </div>
     </div>
