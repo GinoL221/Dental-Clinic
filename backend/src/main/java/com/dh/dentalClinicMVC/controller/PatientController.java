@@ -51,6 +51,7 @@ public class PatientController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "201", description = "Registro creado")
   @PostMapping
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<PatientResponseDTO> save(
@@ -82,6 +83,7 @@ public class PatientController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos actualizados")
   @PutMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','PATIENT')")
   public ResponseEntity<PatientResponseDTO> update(
@@ -174,6 +176,7 @@ public class PatientController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Eliminado, sin contenido")
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> delete(@PathVariable Long id) throws ResourceNotFoundException {
@@ -190,6 +193,7 @@ public class PatientController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos del registro")
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public ResponseEntity<PatientResponseDTO> findById(@PathVariable Long id, Authentication auth)

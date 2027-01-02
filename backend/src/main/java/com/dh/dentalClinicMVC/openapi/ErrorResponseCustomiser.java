@@ -12,6 +12,7 @@ import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -29,8 +30,31 @@ public class ErrorResponseCustomiser {
       registerErrorSchema(openApi);
       openApi.getPaths().values().stream()
           .flatMap(pathItem -> pathItem.readOperations().stream())
-          .forEach(operation -> addCommonErrorResponses(operation.getResponses()));
+          .forEach(
+              operation -> {
+                addCommonErrorResponses(operation.getResponses());
+                operation.getResponses().values().forEach(this::declareJson);
+              });
     };
+  }
+
+  /** Names each operation after its controller: the default numbers depend on the loading order. */
+  @Bean
+  public OperationCustomizer stableOperationIds() {
+    return (operation, handler) ->
+        operation.operationId(
+            handler.getBeanType().getSimpleName().replace("Controller", "")
+                + "_"
+                + handler.getMethod().getName());
+  }
+
+  /** The API only answers JSON, but without an explicit type the document says any. */
+  private void declareJson(ApiResponse response) {
+    Content content = response.getContent();
+    MediaType any = content == null ? null : content.remove("*/*");
+    if (any != null) {
+      content.addMediaType("application/json", any);
+    }
   }
 
   private void registerErrorSchema(OpenAPI openApi) {
@@ -53,7 +77,8 @@ public class ErrorResponseCustomiser {
                 "fieldErrors",
                 new MapSchema()
                     .additionalProperties(new StringSchema())
-                    .description("Errores por campo; solo en respuestas de validación (400)"));
+                    .description(
+                        "Errores por campo: validaciones (400) y avisos por confirmar (409)"));
     components.addSchemas(ErrorResponse.class.getSimpleName(), schema);
   }
 

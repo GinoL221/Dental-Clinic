@@ -6,6 +6,8 @@ import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.exception.StalePrincipalException;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.ITreatmentRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Prestaciones")
 public class BookableTreatmentController {
   private final BookableTreatmentQuery query;
 
@@ -22,6 +25,9 @@ public class BookableTreatmentController {
     this.query = query;
   }
 
+  @Operation(
+      summary = "Prestaciones que se pueden reservar",
+      description = "ADMIN y PATIENT ven las de reserva directa; DENTIST, las propias.")
   @GetMapping("/treatments/bookable")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public List<BookableTreatment> bookable(Authentication auth) {

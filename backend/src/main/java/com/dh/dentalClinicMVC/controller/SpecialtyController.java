@@ -46,6 +46,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos del registro")
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
   public ResponseEntity<SpecialtyDTO> findById(@PathVariable Long id)
@@ -61,6 +62,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "201", description = "Registro creado")
   @PostMapping
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<SpecialtyDTO> save(@Valid @RequestBody SpecialtyDTO specialty)
@@ -84,6 +86,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos actualizados")
   @PutMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<SpecialtyDTO> update(
@@ -108,6 +111,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Eliminado, sin contenido")
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> delete(@PathVariable Long id)
@@ -131,6 +135,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Especialidad asignada")
   @PostMapping("/dentists/{dentistId}/specialties/{specialtyId}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> assignSpecialty(
@@ -155,6 +160,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Especialidad quitada")
   @DeleteMapping("/dentists/{dentistId}/specialties/{specialtyId}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> removeSpecialty(
@@ -172,6 +178,7 @@ public class SpecialtyController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Datos del registro")
   @GetMapping("/dentists/{dentistId}/specialties")
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
   public ResponseEntity<List<SpecialtyDTO>> findByDentistId(@PathVariable Long dentistId)

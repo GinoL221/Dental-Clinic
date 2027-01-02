@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -43,6 +44,8 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Cuenta creada y sesión iniciada")
+  @SecurityRequirements
   @PostMapping("/register")
   public ResponseEntity<AuthenticationResponse> register(
       @Valid @RequestBody RegisterRequest request) {
@@ -50,6 +53,7 @@ public class AuthenticationController {
   }
 
   @Operation(summary = "Describe el modo demo vigente")
+  @SecurityRequirements
   @GetMapping("/demo-config")
   public ResponseEntity<DemoConfigResponse> demoConfig() {
     return ResponseEntity.ok(demoConfigService.current());
@@ -78,6 +82,7 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @SecurityRequirements
   @PostMapping("/register/demo")
   public ResponseEntity<DemoRegistrationResponse> registerDemo(HttpServletRequest request)
       throws IOException, ResourceNotFoundException {
@@ -99,6 +104,8 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "Sesión iniciada")
+  @SecurityRequirements
   @PostMapping("/login")
   public ResponseEntity<AuthenticationResponse> login(
       @Valid @RequestBody AuthenticationRequest request) {
@@ -114,6 +121,7 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "200", description = "true si el email ya está registrado")
   @GetMapping("/check-email")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
@@ -142,6 +150,7 @@ public class AuthenticationController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "204", description = "Contraseña cambiada")
   @PostMapping("/change-password")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> changePassword(
@@ -151,6 +160,14 @@ public class AuthenticationController {
   }
 
   @Operation(summary = "Cierra sesión e invalida los tokens JWT emitidos previamente")
+  @ApiResponse(responseCode = "204", description = "Sesión cerrada")
+  @ApiResponse(
+      responseCode = "409",
+      description = "La sesión cambió antes de completar la operación",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/logout")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> logout(Authentication authentication) {

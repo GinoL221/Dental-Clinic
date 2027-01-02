@@ -129,7 +129,7 @@ Para reservar, los mismos roles usan estas rutas. Las dos de un paciente respond
 | --- | --- | --- |
 | `GET /api/reception/treatments` | `200` `[{"id","name","specialty":{"id","name"},"durationMinutes","dentists":[{"id","firstName","lastName"}]}]`: activas, de reserva directa, con una sola duración y algún profesional | — |
 | `GET /api/reception/patients/{id}/slots?treatmentId=&dentistId=&from=&after=&afterDate=&period=` (solo `treatmentId` es obligatorio; `period` es `MORNING` o `AFTERNOON`; `after=HH:mm` omite los inicios hasta esa hora de `afterDate` (por defecto `from`); al continuar se conserva `from` y el límite inclusivo de 30 días. `afterDate` requiere `after` y una fecha dentro de ese período) | `200` `{"durationMinutes","searchedUntil","options":[{"date","time","lateNotice","dentists"}]}`, hasta tres inicios | `400` sin prestación, fecha pasada o valor inválido; `409` si recepción no puede reservar la prestación |
-| `POST /api/reception/patients/{id}/appointments` con `{"treatmentId","dentistId","date","time","channel","lateNoticeGiven"?}` (`channel` es `PHONE` o `COUNTER`) | `201` `{"id"}` | `400` datos inválidos, prestación con varias duraciones (`Elegí una duración para la prestación.`; recepción no puede elegirla) o inicio ya pasado al confirmar (`La hora seleccionada ya pasó`); `409` horario ocupado o prestación no disponible; `409` con `fieldErrors.lateNoticeGiven` si faltan menos de 60 minutos y no se confirmó el aviso |
+| `POST /api/reception/patients/{id}/appointments` con `{"treatmentId","dentistId","date","time","channel","lateNoticeGiven"?}` (`channel` es `PHONE` o `COUNTER`) | `201` `{"id"}` | `400` datos inválidos, prestación con varias duraciones (`Elegí una duración para la prestación.`; recepción no puede elegirla) o inicio ya pasado al confirmar (`La hora seleccionada ya pasó`); `404` profesional o prestación inexistente; `409` horario ocupado o prestación no disponible; `409` con `fieldErrors.lateNoticeGiven` si faltan menos de 60 minutos y no se confirmó el aviso |
 
 ### Caso especial: turnos superpuestos
 
@@ -193,4 +193,19 @@ En desarrollo, springdoc expone la API documentada (deshabilitado en `prod`):
 - Swagger UI: `http://localhost:8080/api/swagger-ui/index.html`
 - Documento OpenAPI: `http://localhost:8080/api/v3/api-docs`
 
-El esquema `ErrorResponse` está registrado globalmente por `ErrorResponseCustomiser` y cada operación declara sus 404/409 específicos vía `@ApiResponse`. Un smoke test (`OpenApiDocsSmokeTest`) verifica en cada corrida que el documento describe la superficie real de la API.
+El esquema `ErrorResponse` está registrado globalmente por `ErrorResponseCustomiser` y cada operación declara sus 404/409 específicos vía `@ApiResponse`. `OpenApiDocsSmokeTest` comprueba que todo error documentado use ese esquema.
+
+### Contrato versionado
+
+[`openapi.json`](openapi.json) es el documento que genera la API. `OpenApiContractTest` corre con la suite de backend, también en CI, y falla si:
+
+- una ruta, un parámetro, un campo o un código documentado cambia y el archivo no se actualizó;
+- una operación no tiene descripción o no declara su respuesta exitosa.
+
+Después de un cambio intencional, desde `backend/`:
+
+```bash
+./mvnw test -Dtest=OpenApiContractTest -Dopenapi.update=true
+```
+
+Revisá la diferencia antes de commitearla: es lo que van a notar quienes usan la API. La prueba compara la documentación, no cada respuesta en ejecución: un código que la API devuelve y nadie anotó no se detecta.
