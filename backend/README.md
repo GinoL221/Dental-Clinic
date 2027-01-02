@@ -49,7 +49,7 @@ backend/
 
 1. Clonar el repositorio.
 2. Copiar `backend/.env.example` a `backend/.env` y completar `JWT_SECRET` (y, en `prod`, `DB_URL` / `DB_USER` / `DB_PASS`).
-3. El perfil por defecto es `dev` (H2 en memoria, `DataInitializer`). Producción usa `SPRING_PROFILES_ACTIVE=prod` (MySQL + migraciones Flyway `V1`–`V12` con `ddl-auto=validate`).
+3. El perfil por defecto es `dev` (H2 en memoria, `DataInitializer`). Producción usa `SPRING_PROFILES_ACTIVE=prod` (MySQL + migraciones Flyway `V1`–`V13` con `ddl-auto=validate`).
 4. Compilar, verificar formato y correr tests:
    ```bash
    ./mvnw spotless:check

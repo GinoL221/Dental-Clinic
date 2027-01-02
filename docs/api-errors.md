@@ -21,9 +21,9 @@ Todas las respuestas de error del backend (Spring Boot, bajo `/api`) comparten u
 | `path`        | string              | sí               | Ruta solicitada.                                                                        |
 | `status`      | int                 | sí               | Código HTTP, redundante con el status de la respuesta.                                  |
 | `timestamp`   | string (date-time)  | sí               | Momento del error.                                                                      |
-| `fieldErrors` | map campo → mensaje | solo validación  | **Aditivo:** presente únicamente en 400 por `@Valid`; los demás cuerpos no lo incluyen. |
+| `fieldErrors` | map campo → mensaje | no               | Validación (`400`) o aviso pendiente en recepción (`409`, `lateNoticeGiven`). |
 
-Reglas de compatibilidad: el frontend consume `message` (para mensajes de dominio `4xx` tras sanitizar errores de transporte/5xx) y `fieldErrors` (para errores por campo en respuestas `400` de validación); agregar campos nuevos es seguro, mientras que cambiar `error`/`message` exige revisar los textos esperados en `+page.server.js` y tests.
+Reglas de compatibilidad: el frontend consume `message` (para mensajes de dominio `4xx` tras sanitizar errores de transporte/5xx) y `fieldErrors` (para errores de validación `400` y el aviso de última hora `409` en recepción); agregar campos nuevos es seguro, mientras que cambiar `error`/`message` exige revisar los textos esperados en `+page.server.js` y tests.
 
 ## Códigos HTTP y cuándo se usan
 
@@ -122,6 +122,14 @@ Dos `GET` de solo lectura para `RECEPTIONIST` y `ADMIN`, con `Cache-Control: no-
 | --- | --- | --- |
 | `GET /api/reception/agenda?date=AAAA-MM-DD` (sin fecha, hoy) | `200` `{"date","appointments":[{"id","time","durationMinutes","treatmentName","status","dentistFirstName","dentistLastName","patientFirstName","patientLastName"}]}`, sin turnos cancelados | `400` si la fecha es inválida o anterior a hoy |
 | `GET /api/reception/patients/{id}/appointments` | `200` `{"firstName","lastName","maskedCardIdentity","identifiedUntil","secondsLeft","appointments":[{"id","date","time","durationMinutes","treatmentName","dentistFirstName","dentistLastName"}]}` | `403` `Identidad sin confirmar` si esa cuenta no identificó al paciente en los últimos 30 minutos, o si no existe |
+
+Para reservar, los mismos roles usan estas rutas. Las dos de un paciente responden el mismo `403` sin identidad vigente.
+
+| Endpoint | Éxito | Rechazos propios |
+| --- | --- | --- |
+| `GET /api/reception/treatments` | `200` `[{"id","name","specialty":{"id","name"},"durationMinutes","dentists":[{"id","firstName","lastName"}]}]`: activas, de reserva directa, con una sola duración y algún profesional | — |
+| `GET /api/reception/patients/{id}/slots?treatmentId=&dentistId=&from=&after=&afterDate=&period=` (solo `treatmentId` es obligatorio; `period` es `MORNING` o `AFTERNOON`; `after=HH:mm` omite los inicios hasta esa hora de `afterDate` (por defecto `from`); al continuar se conserva `from` y el límite inclusivo de 30 días. `afterDate` requiere `after` y una fecha dentro de ese período) | `200` `{"durationMinutes","searchedUntil","options":[{"date","time","lateNotice","dentists"}]}`, hasta tres inicios | `400` sin prestación, fecha pasada o valor inválido; `409` si recepción no puede reservar la prestación |
+| `POST /api/reception/patients/{id}/appointments` con `{"treatmentId","dentistId","date","time","channel","lateNoticeGiven"?}` (`channel` es `PHONE` o `COUNTER`) | `201` `{"id"}` | `400` datos inválidos, prestación con varias duraciones (`Elegí una duración para la prestación.`; recepción no puede elegirla) o inicio ya pasado al confirmar (`La hora seleccionada ya pasó`); `409` horario ocupado o prestación no disponible; `409` con `fieldErrors.lateNoticeGiven` si faltan menos de 60 minutos y no se confirmó el aviso |
 
 ### Caso especial: turnos superpuestos
 

@@ -10,20 +10,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dh.dentalClinicMVC.configuration.ClinicClock;
 import com.dh.dentalClinicMVC.dto.AppointmentDTO;
+import com.dh.dentalClinicMVC.dto.ReceptionBookingRequestDTO;
 import com.dh.dentalClinicMVC.dto.ReceptionPatientIdentificationRequestDTO;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.exception.DuplicateResourceException;
+import com.dh.dentalClinicMVC.exception.IdentificationRequiredException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.repository.IDentistRepository;
 import com.dh.dentalClinicMVC.repository.IPatientRepository;
 import com.dh.dentalClinicMVC.service.IAppointmentService;
+import com.dh.dentalClinicMVC.service.IReceptionBookingService;
 import com.dh.dentalClinicMVC.service.IReceptionPatientService;
 import com.dh.dentalClinicMVC.support.AppUserAuthentication;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +57,7 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
 
   @Autowired private IAppointmentService appointmentService;
   @Autowired private IReceptionPatientService receptionPatientService;
+  @Autowired private IReceptionBookingService receptionBookingService;
   @Autowired private IDentistRepository dentistRepository;
   @Autowired private IPatientRepository patientRepository;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -121,6 +126,78 @@ class MySqlAppointmentConcurrencyTest extends AbstractMySqlIntegrationTest {
               "SELECT COUNT(*) FROM reception_identifications"
                   + " WHERE account_id = 20 AND expires_at > '2020-01-01'",
               Integer.class));
+    }
+  }
+
+  @Test
+  void identificationMustStillBeLiveWhenTheParticipantLockIsReleased() throws Exception {
+    long dentist = dentist(1);
+    long patient = patient(1);
+    receptionPatientService.identify(
+        new ReceptionPatientIdentificationRequestDTO("Patient", "Race", 1, "patient1@race.test"),
+        20L);
+    var request =
+        new ReceptionBookingRequestDTO(
+            treatment,
+            dentist,
+            LocalDate.parse(date),
+            LocalTime.of(10, 0),
+            ReceptionBookingRequestDTO.DeskChannel.PHONE,
+            null);
+
+    whileHoldingLock(
+        () -> {
+          jdbcTemplate.queryForObject(
+              "SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, patient);
+          // The competing booking sees the old expiry until this transaction commits.
+          assertEquals(
+              1,
+              jdbcTemplate.update(
+                  "UPDATE reception_identifications SET expires_at = '2020-01-01' WHERE account_id = 20 AND patient_id = ?",
+                  patient));
+        },
+        () ->
+            assertThrows(
+                IdentificationRequiredException.class,
+                () ->
+                    as(
+                        "desk@race.test",
+                        Role.RECEPTIONIST,
+                        () -> receptionBookingService.book(20L, patient, request))));
+    assertEquals(0, activeAppointments());
+    assertEquals(
+        0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+  }
+
+  @Test
+  void receptionAndAnotherBookingCompeteForOneTimeAndOnlyOneWins() throws Exception {
+    long dentist = dentist(1);
+    long identified = patient(1);
+    long other = patient(2);
+    var identity =
+        new ReceptionPatientIdentificationRequestDTO("Patient", "Race", 1, "patient1@race.test");
+    receptionPatientService.identify(identity, 20L);
+    var request =
+        new ReceptionBookingRequestDTO(
+            treatment,
+            dentist,
+            LocalDate.parse(date),
+            LocalTime.of(10, 0),
+            ReceptionBookingRequestDTO.DeskChannel.PHONE,
+            null);
+    for (int round = 0; round < ROUNDS; round++) {
+      assertOneWinner(
+          () ->
+              as(
+                  "desk@race.test",
+                  Role.RECEPTIONIST,
+                  () -> receptionBookingService.book(20L, identified, request)),
+          () -> save(dentist, other, "10:00"));
+      assertEquals(1, activeAppointments());
+      assertEquals(
+          1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM appointment_events", Integer.class));
+      jdbcTemplate.update("DELETE FROM appointments");
+      jdbcTemplate.update("DELETE FROM appointment_events");
     }
   }
 

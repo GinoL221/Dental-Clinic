@@ -168,7 +168,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 ## Recepción y llegada del paciente
 
-**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) la etapa 2A (búsqueda, identificación y alta de pacientes) y la consulta de la agenda en solo lectura (2D). Las reservas (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
+**Implementado localmente, sin despliegue confirmado:** la etapa 1 (`RECEPTIONIST` con cuenta individual, inicio restringido y credenciales administradas por `ADMIN`, REC-01) la etapa 2A (búsqueda, identificación y alta de pacientes) la consulta de la agenda y el alta de reservas a pedido del paciente (2D). Reprogramar y cancelar desde recepción (resto de la etapa 2) y las llegadas y la cuenta demo (etapa 3) siguen pendientes. Las reglas sobre ellas expresan decisiones futuras, no permisos vigentes.
 
 | ID | Responsabilidad | Límite |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ Referencia: revisión de producto del 2026-12-28, demo y modo normal. Complement
 
 **Ejemplo:** para un turno de las 10:00, recepción marca la llegada a las 09:50. El odontólogo ve «En espera desde las 09:50». El turno sigue programado y no se interrumpe la atención anterior. Para iniciar el nuevo turno debe respetarse TUR-04 y DEC-03a. Si no hay personal en recepción, la falta de una marca de llegada no impide iniciar.
 
-### Etapa 2 — 2A y agenda implementadas localmente; las reservas, pendientes
+### Etapa 2 — 2A, agenda y alta de reservas implementadas localmente; reprogramar y cancelar, pendientes
 
 Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede permisos nuevos hasta implementarse.
 
@@ -190,7 +190,10 @@ Referencia: definición de producto del 2026-12-30. Amplía REC-02; no concede p
 | REC-08 a REC-13 | Implementadas localmente (2A), sin despliegue confirmado. |
 | REC-07 | Implementada localmente en solo lectura (2D), sin despliegue confirmado. La agenda muestra el día completo, incluidos los turnos de hoy ya atendidos: paciente, prestación, profesional, horario y estado, sin turnos cancelados, motivo de consulta ni datos de contacto. De un paciente identificado se ven solo los turnos programados que todavía no empezaron. |
 | REC-09 · Vigencia | La identidad confirmada dura 30 minutos y vale solo para ese paciente y la cuenta que lo identificó, también en administración. Volver a confirmarla inicia otros 30 minutos. Un intento fallido no habilita nada. Implementada localmente (2D). |
-| REC-14 en adelante | Pendiente la parte de reservas. |
+| REC-14 | Implementada localmente el alta (2D): solo prestaciones de reserva directa con una única duración, para un paciente con identidad vigente. Si faltan menos de 60 minutos, el servidor no reserva hasta que se confirma el aviso al paciente. No se pide motivo de consulta. Pendiente reprogramar. |
+| REC-15 | Implementada en parte: se elige cualquier prestación habilitada, con un profesional o con cualquiera que la realice. La demo todavía no tiene la especialidad General ni su evaluación. |
+| REC-16 | Implementada localmente (2D): tres primeros inicios desde la fecha elegida, hasta 30 días, con todos los profesionales libres en cada uno. Mañana: empieza antes de las 13:00. Tarde: desde las 13:00. |
+| REC-17 | Pendiente. |
 
 | ID | Regla | Ejemplo o límite |
 | --- | --- | --- |
@@ -243,7 +246,7 @@ Referencia: definición de producto del 2026-12-30. Implementado localmente, sin
 | DEC-09 · Duración | Inicios cada 15 minutos y duraciones de 30, 45, 60 o 90. Administración configura las prestaciones y qué profesionales las realizan, según su especialidad. | Si la jornada termina a las 12:00, una prestación de 45 minutos empieza a más tardar a las 11:15. Cambiar el catálogo no altera reservas confirmadas. | Implementada localmente, con la jornada fija de lunes a viernes de 08:00 a 18:00. Las prestaciones se desactivan, no se borran, y no se puede quitar una especialidad con prestaciones habilitadas. `AppointmentGridTest`, `AppointmentOverlapTest`, `TreatmentControllerTest` y `treatment-booking.spec.js`. |
 | DEC-09a · Opciones | Si una prestación admite varias duraciones, el odontólogo indica cuál corresponde. | Recepción y el paciente no estiman ni acortan tiempos. | Implementada localmente: hasta las indicaciones (2E), solo el odontólogo las reserva, en su agenda. `treatment-booking.spec.js`. |
 | DEC-09b · Motivo | Es opcional y breve. En demo se mantiene DEM-04. | No se exige contar síntomas para reservar. | Implementada localmente: hasta 500 caracteres. `DemoAppointmentReasonTest`. |
-| DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Las listas muestran prestación y rango, «10:00–10:45». | Implementada localmente para paciente, odontólogo y administración. Las reservas de recepción siguen sin habilitarse. |
+| DEC-09c · Transición | La agenda común se adapta para todos los roles antes de habilitar las reservas de recepción. | Las listas muestran prestación y rango, «10:00–10:45». | Implementada localmente para paciente, odontólogo y administración. Recepción reserva desde su propia pantalla (REC-14). |
 
 ## Indicaciones — decisiones aprobadas, pendientes de implementación
 
@@ -261,7 +264,7 @@ Referencia: definición de producto del 2026-12-30.
 
 **Implementación local parcial (2D).** Cada alta, edición, cambio de estado, cancelación o borrado de un turno guarda un evento en la misma transacción. Si falla el registro, se revierte la operación. Los rechazos y las operaciones sin cambios no generan eventos. No se reconstruye el pasado de los turnos existentes.
 
-Se registran la cuenta y el rol de quien actuó, la hora de Buenos Aires, la acción y los valores anteriores y nuevos de estado, profesional, paciente, fecha, hora, duración y prestación. Del motivo de consulta solo se registra si cambió, no el texto. En autoservicio el solicitante es el paciente y el canal es web. Para el personal ambos datos quedan vacíos porque aún no se preguntan.
+Se registran la cuenta y el rol de quien actuó, la hora de Buenos Aires, la acción y los valores anteriores y nuevos de estado, profesional, paciente, fecha, hora, duración y prestación. Del motivo de consulta solo se registra si cambió, no el texto. En autoservicio el solicitante es el paciente y el canal es web. En las reservas de recepción el solicitante es el paciente y el canal, obligatorio, es teléfono o mostrador. En las demás operaciones del personal ambos datos quedan vacíos porque aún no se preguntan.
 
 Los eventos sobreviven al borrado del turno o de la cuenta. Solo el reinicio de la demo limpia su historial. Quedan pendientes las demás operaciones, las categorías y explicaciones de AUD-03 y la consulta por rol de AUD-04. No hay un endpoint de lectura.
 

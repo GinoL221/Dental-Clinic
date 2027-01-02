@@ -21,6 +21,7 @@ export async function load({ locals, url, params }) {
     if (Array.isArray(answer?.appointments)) {
       return {
         outcome: /** @type {const} */ ("shown"),
+        id,
         patient: {
           name: `${answer.firstName} ${answer.lastName}`,
           maskedCardIdentity: answer.maskedCardIdentity,

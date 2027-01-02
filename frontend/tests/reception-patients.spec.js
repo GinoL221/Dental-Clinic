@@ -14,6 +14,48 @@ async function signIn(
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
 }
 
+/** @param {import('@playwright/test').Page} page */
+async function openBooking(page) {
+  await signIn(page);
+  await page.goto("/reception/patients/identify");
+  await page.getByLabel(/^Nombre/).fill("Marta");
+  await page.getByLabel(/Apellido/).fill("Gómez 1");
+  await page.getByLabel(/DNI/).fill("30000000");
+  await page.getByLabel(/Email/).fill("marta0@example.com");
+  await page.getByRole("button", { name: "Confirmar identidad" }).click();
+  await expect(
+    page.getByRole("link", { name: "Ver próximos turnos" }),
+  ).toBeVisible();
+  await page.goto("/reception/patients/100/book?treatmentId=1&from=2099-01-05");
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {RegExp} time
+ */
+function firstAt(page, time) {
+  return page.getByRole("group", { name: time }).getByRole("radio").first();
+}
+
+/**
+ * Holds the booking request until it is released.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {(route: import('@playwright/test').Route) => Promise<void>} finish
+ */
+async function holdBooking(page, finish) {
+  const gate = Promise.withResolvers();
+  const arrived = Promise.withResolvers();
+  await page.route("**/book**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    arrived.resolve(undefined);
+    await gate.promise;
+    await finish(route);
+  });
+  return { arrived: arrived.promise, release: () => gate.resolve(undefined) };
+}
+
 /**
  * Saves a screenshot only when a directory is asked for.
  *
@@ -50,7 +92,11 @@ async function checkLayout(page, name) {
       .locator("main :is(a, button, input):visible")
       .evaluateAll((elements) =>
         elements
-          .filter((element) => element.getBoundingClientRect().height < 43.5)
+          .filter((element) => {
+            // A radio or checkbox is pressed through its label.
+            const target = element.closest("label") ?? element;
+            return target.getBoundingClientRect().height < 43.5;
+          })
           .map((element) => element.outerHTML.slice(0, 120)),
       );
     expect(small, `${name} small targets at ${width}`).toEqual([]);
@@ -238,6 +284,288 @@ test.describe("Recepción: pacientes", () => {
     ).toBeVisible();
     await expect(page.getByText("Peralta")).toHaveCount(0);
     await checkLayout(page, "unidentified");
+  });
+
+  test("confirma el aviso de última hora sin JavaScript", async ({
+    page,
+    browser,
+  }) => {
+    await signIn(page);
+    await page.goto("/reception/patients/identify");
+    await page.getByLabel(/^Nombre/).fill("Marta");
+    await page.getByLabel(/Apellido/).fill("Gómez 1");
+    await page.getByLabel(/DNI/).fill("30000000");
+    await page.getByLabel(/Email/).fill("marta0@example.com");
+    await page.getByRole("button", { name: "Confirmar identidad" }).click();
+    await expect(
+      page.getByRole("link", { name: "Ver próximos turnos" }),
+    ).toBeVisible();
+    const native = await browser.newPage({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      await native.goto(
+        new URL(
+          "/reception/patients/100/book?treatmentId=2&from=2099-01-05",
+          page.url(),
+        ).href,
+      );
+      const time = native
+        .getByRole("group", { name: /08:00/ })
+        .getByRole("radio");
+      const phone = native.getByLabel("Por teléfono");
+      await time.check();
+      await phone.check();
+      const submit = native.getByRole("button", { name: "Reservar turno" });
+      await submit.click();
+      const notice = native.getByLabel("Ya se lo avisé al paciente");
+      await expect(notice).toBeVisible();
+      await expect(notice).toHaveAccessibleDescription(/marcá la casilla/);
+      await expect(time).toBeChecked();
+      await expect(phone).toBeChecked();
+      await notice.check();
+      await submit.click();
+      await expect(native).toHaveURL(/\/reception\/patients\/100\?booked=\d+$/);
+      await expect(native.getByRole("status")).toContainText(
+        "Turno reservado:",
+      );
+    } finally {
+      await native.close();
+    }
+  });
+
+  test("conserva lo elegido sin JavaScript si falta un dato", async ({
+    page,
+    browser,
+  }) => {
+    await openBooking(page);
+    const native = await browser.newPage({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const submit = native.getByRole("button", { name: "Reservar turno" });
+      const phone = native.getByLabel("Por teléfono");
+
+      await native.goto(page.url());
+      await firstAt(native, /08:00/).check();
+      await submit.click();
+      await expect(native.locator(".field-error")).toHaveText([
+        "Elegí cómo lo pidió.",
+      ]);
+      await expect(firstAt(native, /08:00/)).toBeChecked();
+
+      await native.goto(page.url());
+      await phone.check();
+      await submit.click();
+      await expect(native.locator(".field-error")).toHaveText([
+        "Elegí un horario.",
+      ]);
+      await expect(phone).toBeChecked();
+    } finally {
+      await native.close();
+    }
+  });
+
+  test("reserva un turno para el paciente identificado", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/reception/patients/100/book");
+    await expect(
+      page.getByRole("heading", { name: "Falta confirmar la identidad" }),
+    ).toBeVisible();
+
+    await page.goto("/reception/patients/identify");
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    await page.getByLabel(/^Nombre/).fill("Marta");
+    await page.getByLabel(/Apellido/).fill("Gómez 1");
+    await page.getByLabel(/DNI/).fill("30000000");
+    await page.getByLabel(/Email/).fill("marta0@example.com");
+    await page.getByRole("button", { name: "Confirmar identidad" }).click();
+    await page.getByRole("link", { name: "Ver próximos turnos" }).click();
+    await page.getByRole("link", { name: "Reservar turno" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Reservar turno",
+    );
+    await checkLayout(page, "book-search");
+
+    await page.getByLabel("Prestación").selectOption({ index: 1 });
+    await page.getByLabel("Franja").selectOption("AFTERNOON");
+    await page.getByLabel("Desde el día").fill("2099-01-05");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await expect(page.getByText("13:00–13:45")).toBeVisible();
+    await expect(page.getByLabel("Franja")).toHaveValue("AFTERNOON");
+    await page.getByLabel("Franja").selectOption("MORNING");
+    await expect(
+      page.getByRole("form", { name: "Confirmar el turno" }),
+    ).toHaveCount(0);
+    await page.getByLabel("Franja").selectOption("AFTERNOON");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await page.getByRole("link", { name: "Ver más horarios" }).click();
+    await expect(page.getByText("13:45–14:30")).toBeVisible();
+    await expect(page.getByText("13:00–13:45")).toHaveCount(0);
+
+    // Nothing chosen: every missing choice is marked and the first has focus.
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(page.locator(".field-error")).toHaveText([
+      "Elegí un horario.",
+      "Elegí cómo lo pidió.",
+    ]);
+    await expect(page.locator('input[name="slot"]').first()).toBeFocused();
+    await checkLayout(page, "book-empty");
+
+    // A time taken meanwhile: explained, and nothing is booked.
+    await page.getByLabel("Franja").selectOption("");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await page
+      .getByRole("group", { name: /08:30/ })
+      .getByLabel("Dr/a. Carlos Pérez")
+      .check();
+    await page.getByLabel("Por teléfono").check();
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    const firstTime = page.locator('input[name="slot"]').first();
+    await expect(firstTime).toBeFocused();
+    await expect(firstTime).toHaveAccessibleDescription(
+      "No se reservó lunes 5 de enero, 08:30, con Dr/a. Carlos Pérez: El odontólogo ya tiene un turno en esa fecha y hora. Elegí otro horario.",
+    );
+    await expect(page.getByLabel("Por teléfono")).toBeChecked();
+    await checkLayout(page, "book-taken");
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(firstTime).toBeFocused();
+    await expect(page.locator(".field-error")).toHaveText([
+      "No se reservó lunes 5 de enero, 08:30, con Dr/a. Carlos Pérez: El odontólogo ya tiene un turno en esa fecha y hora. Elegí otro horario.",
+    ]);
+
+    // Under an hour away: the notice must be confirmed first.
+    await page.getByLabel("Prestación").selectOption("2");
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await expect(page.getByText("08:00–08:30")).toBeVisible();
+    await page.getByRole("group", { name: /08:00/ }).getByRole("radio").check();
+    await page.getByLabel("En el mostrador").check();
+    const notice = page.getByLabel("Ya se lo avisé al paciente");
+    await expect(notice).toBeVisible();
+    await checkLayout(page, "book-notice");
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await expect(notice).toBeFocused();
+    await expect(notice).toHaveAccessibleDescription(/marcá la casilla/);
+    await checkLayout(page, "book-unconfirmed");
+    await notice.check();
+    await expect(page.locator(".field-error")).toHaveCount(0);
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+
+    await expect(page).toHaveURL(/\/reception\/patients\/100\?booked=\d+$/);
+    await expect(page.getByRole("status")).toContainText(
+      "Turno reservado: lunes 5 de enero, 08:00–08:30. Evaluación general, con Dr/a. María González.",
+    );
+    await expect(page.getByRole("status")).toBeFocused();
+    await checkLayout(page, "booked");
+  });
+
+  for (const date of ["2099-01-06", "2099-01-07"]) {
+    test(`conserva el rechazo si no hay alternativas tras actualizar ${date}`, async ({
+      page,
+    }) => {
+      await signIn(page);
+      await page.goto("/reception/patients/identify");
+      await page.getByLabel(/^Nombre/).fill("Marta");
+      await page.getByLabel(/Apellido/).fill("Gómez 1");
+      await page.getByLabel(/DNI/).fill("30000000");
+      await page.getByLabel(/Email/).fill("marta0@example.com");
+      await page.getByRole("button", { name: "Confirmar identidad" }).click();
+      await page.getByRole("link", { name: "Ver próximos turnos" }).click();
+      await page.getByRole("link", { name: "Reservar turno" }).click();
+      await page.getByLabel("Prestación").selectOption({ index: 1 });
+      await page.getByLabel("Desde el día").fill(date);
+      await page.getByRole("button", { name: "Buscar horarios" }).click();
+      await page
+        .getByRole("group", { name: /08:30/ })
+        .getByRole("radio")
+        .first()
+        .check();
+      await page.getByLabel("Por teléfono").check();
+      await page.getByRole("button", { name: "Reservar turno" }).click();
+      const rejection = page
+        .getByRole("alert")
+        .filter({ hasText: "No se reservó" });
+      await expect(rejection).toBeVisible();
+      await expect(rejection).toBeFocused();
+      await expect(rejection).not.toContainText("Elegí otro horario");
+      await expect(
+        page.getByRole("form", { name: "Confirmar el turno" }),
+      ).toHaveCount(0);
+      const original = page.url();
+      await page.getByRole("button", { name: "Buscar horarios" }).click();
+      await expect(page.getByRole("group", { name: /08:30/ })).toBeVisible();
+      await expect(page).toHaveURL(original);
+      await expect(rejection).toHaveCount(0);
+    });
+  }
+
+  test("avisa si se pierde la respuesta y no deja buscar mientras espera", async ({
+    page,
+  }) => {
+    await openBooking(page);
+    await firstAt(page, /08:00/).check();
+    await page.getByLabel("Por teléfono").check();
+    const held = await holdBooking(page, (route) => route.abort("failed"));
+    const original = page.url();
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await held.arrived;
+    for (const name of ["Prestación", "Profesional", "Franja"]) {
+      await expect(page.getByLabel(name, { exact: true })).toBeDisabled();
+    }
+    await expect(page.getByLabel("Desde el día")).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Buscar horarios" }),
+    ).toBeDisabled();
+    await page
+      .getByRole("link", { name: "Ver más horarios" })
+      .click({ force: true });
+    await expect(page).toHaveURL(original);
+    held.release();
+    await expect(
+      page.getByText("No sabemos si el turno se guardó"),
+    ).toBeVisible();
+    await expect(page.getByLabel("Franja")).toBeEnabled();
+  });
+
+  test("conserva lo elegido mientras espera un rechazo", async ({ page }) => {
+    await openBooking(page);
+    await firstAt(page, /08:30/).check();
+    await page.getByLabel("Por teléfono").check();
+    const held = await holdBooking(page, (route) => route.fallback());
+    await page.getByRole("button", { name: "Reservar turno" }).click();
+    await held.arrived;
+    await page.getByLabel("En el mostrador").check();
+    await firstAt(page, /08:00/).check();
+    held.release();
+    await expect(page.locator(".field-error")).toHaveText(
+      /^No se reservó lunes 5 de enero, 08:30.*fecha y hora\.$/,
+    );
+    await expect(page.getByLabel("En el mostrador")).toBeChecked();
+    await expect(firstAt(page, /08:00/)).toBeChecked();
+  });
+
+  test("muestra los horarios al reintentar una carga fallida", async ({
+    page,
+  }) => {
+    await openBooking(page);
+    let failures = 0;
+    await page.route("**/__data.json**", async (route) => {
+      failures += 1;
+      if (failures > 1) return route.fallback();
+      const response = await route.fetch();
+      const [first, ...rest] = (await response.text()).split("\n");
+      const answer = JSON.parse(first);
+      answer.nodes.at(-1).data = [{ outcome: 1 }, "failed"];
+      await route.fulfill({
+        response,
+        body: [JSON.stringify(answer), ...rest].join("\n"),
+      });
+    });
+    await page.getByRole("button", { name: "Buscar horarios" }).click();
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(firstAt(page, /08:00/)).toBeVisible();
   });
 
   test("registra un paciente y ve la clave temporal una sola vez", async ({

@@ -6,12 +6,14 @@ import com.dh.dentalClinicMVC.dto.AppointmentDTO;
 import com.dh.dentalClinicMVC.dto.AppointmentResponseMapper;
 import com.dh.dentalClinicMVC.entity.Appointment;
 import com.dh.dentalClinicMVC.entity.AppointmentEvent.Action;
+import com.dh.dentalClinicMVC.entity.AppointmentEvent.Channel;
 import com.dh.dentalClinicMVC.entity.AppointmentSnapshot;
 import com.dh.dentalClinicMVC.entity.AppointmentStatus;
 import com.dh.dentalClinicMVC.entity.Dentist;
 import com.dh.dentalClinicMVC.entity.Patient;
 import com.dh.dentalClinicMVC.entity.Role;
 import com.dh.dentalClinicMVC.entity.Treatment;
+import com.dh.dentalClinicMVC.exception.IdentificationRequiredException;
 import com.dh.dentalClinicMVC.exception.InvalidPrincipalRoleException;
 import com.dh.dentalClinicMVC.exception.InvalidStatusTransitionException;
 import com.dh.dentalClinicMVC.exception.ResourceNotFoundException;
@@ -26,6 +28,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
@@ -78,10 +83,28 @@ public class AppointmentServiceImpl implements IAppointmentService {
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
   public AppointmentDTO save(AppointmentDTO appointmentDTO) throws ResourceNotFoundException {
+    return create(appointmentDTO, AppointmentServiceImpl::currentBookingRole, null, null);
+  }
+
+  @Override
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  @CacheEvict(cacheNames = "dashboardSnapshot", allEntries = true)
+  public AppointmentDTO saveRequestedByPatient(
+      AppointmentDTO appointmentDTO, Channel channel, Consumer<LocalDateTime> confirm)
+      throws ResourceNotFoundException {
+    return create(appointmentDTO, () -> Role.RECEPTIONIST, channel, confirm);
+  }
+
+  private AppointmentDTO create(
+      AppointmentDTO appointmentDTO,
+      Supplier<Role> bookingRole,
+      @Nullable Channel channel,
+      @Nullable Consumer<LocalDateTime> confirm)
+      throws ResourceNotFoundException {
     if (appointmentDTO.getTreatmentId() == null) {
       throw new IllegalArgumentException("Elegí una prestación para reservar el turno.");
     }
-    Role role = currentBookingRole();
+    Role role = bookingRole.get();
     demoModePolicy.requireAllowedAppointmentReason(appointmentDTO.getDescription(), null);
 
     Patient patient =
@@ -89,8 +112,10 @@ public class AppointmentServiceImpl implements IAppointmentService {
             .findById(appointmentDTO.getPatientId())
             .orElseThrow(
                 () ->
-                    new IllegalArgumentException(
-                        "Paciente no encontrado con ID: " + appointmentDTO.getPatientId()));
+                    confirm != null
+                        ? new IdentificationRequiredException()
+                        : new IllegalArgumentException(
+                            "Paciente no encontrado con ID: " + appointmentDTO.getPatientId()));
 
     Dentist dentist =
         dentistRepository
@@ -140,13 +165,17 @@ public class AppointmentServiceImpl implements IAppointmentService {
       scheduleGuard.ensureSingleInProgress(dentist.getId(), null);
     }
 
+    if (confirm != null) {
+      confirm.accept(schedule.date().atTime(schedule.time()));
+    }
     Appointment savedAppointment = appointmentRepository.save(appointment);
     eventRecorder.record(
         savedAppointment.getId(),
         Action.CREATED,
         null,
         AppointmentSnapshot.from(savedAppointment),
-        false);
+        false,
+        channel);
     return AppointmentResponseMapper.toDTO(savedAppointment);
   }
 

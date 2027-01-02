@@ -92,6 +92,10 @@ class ReceptionistAccessTest {
                 + "\"email\":\"ana@test.com\"}",
             404),
         Arguments.of("GET", "/reception/agenda", "", 200),
+        Arguments.of("GET", "/reception/treatments", "", 200),
+        // 400: reception passes the role check and then misses the parameters.
+        Arguments.of("GET", "/reception/patients/{patientId}/slots", "", 400),
+        Arguments.of("POST", "/reception/patients/{patientId}/appointments", "{}", 400),
         // Also 403 for reception until it identifies the patient; see
         // ReceptionAgendaControllerTest.
         Arguments.of("GET", "/reception/patients/{patientId}/appointments", "", 403));
