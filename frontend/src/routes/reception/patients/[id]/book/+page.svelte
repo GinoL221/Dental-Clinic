@@ -2,7 +2,9 @@
   import { tick, untrack } from "svelte";
   import { enhance } from "$app/forms";
   import { beforeNavigate, invalidateAll } from "$app/navigation";
+  import ChoiceGroup from "#lib/components/ChoiceGroup.svelte";
   import EmptyState from "#lib/components/EmptyState.svelte";
+  import FieldError from "#lib/components/FieldError.svelte";
   import FrontDeskNote from "#lib/components/FrontDeskNote.svelte";
   import IdentityNeeded from "#lib/components/IdentityNeeded.svelte";
   import { formatTimeRange, groupBySpecialty } from "#lib/utils/booking.js";
@@ -82,6 +84,11 @@
   // What to correct, by field. Choosing something clears its mark.
   let errors = $derived(
     /** @type {Record<string, string>} */ (answer?.fieldErrors ?? {}),
+  );
+  const slotError = $derived(
+    errors.slot && errors.slot === rejectionMessage && !chosen
+      ? `${errors.slot} Elegí otro horario.`
+      : errors.slot,
   );
   /** @type {HTMLFormElement | undefined} */
   let bookingEl = $state();
@@ -411,102 +418,93 @@
             name="treatmentId"
             value={shown.search.treatmentId}
           />
-          <fieldset class="admin-choice-group" class:wrong={errors.slot}>
-            <legend><h2>Primeros horarios libres</h2></legend>
-            {#if errors.slot}
-              <p id="slot-error" class="field-error">
-                {errors.slot}{errors.slot === rejectionMessage && !chosen
-                  ? " Elegí otro horario."
-                  : ""}
-              </p>
-            {/if}
-            <ul class="options">
-              {#each options as option (`${option.date}|${option.time}`)}
-                <li>
-                  <p id="at-{option.date}-{option.time}">
-                    <strong>{formatClinicDateLong(option.date)}</strong>
-                    <span class="range"
-                      >{formatTimeRange(
-                        option.time,
-                        shown.slots.durationMinutes,
-                      )}</span
+          <ChoiceGroup name="slot" error={slotError}>
+            {#snippet legend()}<h2>Primeros horarios libres</h2>{/snippet}
+            {#snippet children(describedBy)}
+              <ul class="options">
+                {#each options as option (`${option.date}|${option.time}`)}
+                  <li>
+                    <p id="at-{option.date}-{option.time}">
+                      <strong>{formatClinicDateLong(option.date)}</strong>
+                      <span class="range"
+                        >{formatTimeRange(
+                          option.time,
+                          shown.slots.durationMinutes,
+                        )}</span
+                      >
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby="at-{option.date}-{option.time}"
                     >
-                  </p>
-                  <div
-                    role="group"
-                    aria-labelledby="at-{option.date}-{option.time}"
-                  >
-                    {#each option.dentists as dentist (dentist.id)}
-                      <label class="admin-choice">
-                        <input
-                          type="radio"
-                          class="form-check-input"
-                          name="slot"
-                          class:is-invalid={Boolean(errors.slot)}
-                          aria-describedby={errors.slot
-                            ? "slot-error"
-                            : undefined}
-                          onchange={() => {
-                            corrected("slot");
-                            rejectionMessage = "";
-                          }}
-                          value="{option.date}|{option.time}|{dentist.id}"
-                          bind:group={slot}
-                          required
-                        />
-                        {formatDentistDisplayName(dentist)}
-                      </label>
-                    {/each}
-                  </div>
-                </li>
-              {/each}
-            </ul>
-            <a
-              href={moreHref}
-              aria-disabled={pending ? "true" : undefined}
-              class="btn btn-outline-primary"
-              data-sveltekit-noscroll
-              data-sveltekit-preload-data="off">Ver más horarios</a
-            >
-          </fieldset>
+                      {#each option.dentists as dentist (dentist.id)}
+                        <label class="admin-choice">
+                          <input
+                            type="radio"
+                            class="form-check-input"
+                            name="slot"
+                            class:is-invalid={Boolean(errors.slot)}
+                            aria-describedby={describedBy}
+                            onchange={() => {
+                              corrected("slot");
+                              rejectionMessage = "";
+                            }}
+                            value="{option.date}|{option.time}|{dentist.id}"
+                            bind:group={slot}
+                            required
+                          />
+                          {formatDentistDisplayName(dentist)}
+                        </label>
+                      {/each}
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+              <a
+                href={moreHref}
+                aria-disabled={pending ? "true" : undefined}
+                class="btn btn-outline-primary more"
+                data-sveltekit-noscroll
+                data-sveltekit-preload-data="off">Ver más horarios</a
+              >
+            {/snippet}
+          </ChoiceGroup>
 
-          <fieldset
-            class="admin-choice-group channel"
-            class:wrong={errors.channel}
-          >
-            <legend>¿Cómo lo pidió el paciente?</legend>
-            {#if errors.channel}
-              <p id="channel-error" class="field-error">{errors.channel}</p>
-            {/if}
-            <label class="admin-choice">
-              <input
-                type="radio"
-                class="form-check-input"
-                name="channel"
-                value="PHONE"
-                bind:group={channel}
-                class:is-invalid={Boolean(errors.channel)}
-                aria-describedby={errors.channel ? "channel-error" : undefined}
-                onchange={() => corrected("channel")}
-                required
-              />
-              Por teléfono
-            </label>
-            <label class="admin-choice">
-              <input
-                type="radio"
-                class="form-check-input"
-                name="channel"
-                value="COUNTER"
-                bind:group={channel}
-                class:is-invalid={Boolean(errors.channel)}
-                aria-describedby={errors.channel ? "channel-error" : undefined}
-                onchange={() => corrected("channel")}
-                required
-              />
-              En el mostrador
-            </label>
-          </fieldset>
+          <div class="channel">
+            <ChoiceGroup name="channel" error={errors.channel} inline>
+              {#snippet legend()}¿Cómo lo pidió el paciente?{/snippet}
+              {#snippet children(describedBy)}
+                <label class="admin-choice">
+                  <input
+                    type="radio"
+                    class="form-check-input"
+                    name="channel"
+                    value="PHONE"
+                    bind:group={channel}
+                    class:is-invalid={Boolean(errors.channel)}
+                    aria-describedby={describedBy}
+                    onchange={() => corrected("channel")}
+                    required
+                  />
+                  Por teléfono
+                </label>
+                <label class="admin-choice">
+                  <input
+                    type="radio"
+                    class="form-check-input"
+                    name="channel"
+                    value="COUNTER"
+                    bind:group={channel}
+                    class:is-invalid={Boolean(errors.channel)}
+                    aria-describedby={describedBy}
+                    onchange={() => corrected("channel")}
+                    required
+                  />
+                  En el mostrador
+                </label>
+              {/snippet}
+            </ChoiceGroup>
+          </div>
 
           {#if needsNotice}
             <div class="alert alert-warning" class:wrong={errors.lateNotice}>
@@ -514,11 +512,7 @@
                 Faltan menos de 60 minutos para ese turno. Después de
                 reservarlo, solo administración podrá cambiarlo o cancelarlo.
               </p>
-              {#if errors.lateNotice}
-                <p id="lateNotice-error" class="field-error">
-                  {errors.lateNotice}
-                </p>
-              {/if}
+              <FieldError name="lateNotice" error={errors.lateNotice} />
               <label class="admin-choice">
                 <input
                   type="checkbox"
@@ -571,7 +565,7 @@
     border-width: var(--b-1);
   }
 
-  fieldset .btn {
+  .more {
     display: inline-flex;
     align-items: center;
   }
@@ -612,8 +606,7 @@
     white-space: nowrap;
   }
 
-  .options [role="group"],
-  .channel {
+  .options [role="group"] {
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--s-5);
@@ -628,29 +621,8 @@
     margin-top: var(--s-5);
   }
 
-  .channel .field-error {
-    flex-basis: 100%;
-    margin-top: 0;
-  }
-
-  /* The frame shows which group to correct; the message says how. */
-  fieldset.wrong {
-    padding: var(--s-4);
-    border: var(--b-3) solid var(--danger);
-    border-radius: var(--r-2);
-  }
-
   .alert.wrong {
     border-color: var(--danger);
-  }
-
-  .admin-choice .form-check-input.is-invalid {
-    border-color: var(--danger);
-  }
-
-  .channel legend {
-    color: var(--ink);
-    font-weight: 800;
   }
 
   @media (max-width: 48rem) {
