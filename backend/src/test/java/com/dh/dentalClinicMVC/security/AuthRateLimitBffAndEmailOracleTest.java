@@ -2,14 +2,11 @@ package com.dh.dentalClinicMVC.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.dh.dentalClinicMVC.entity.Role;
-import com.dh.dentalClinicMVC.support.WithMockAppUser;
 import java.io.InputStream;
 import java.util.Properties;
 import org.junit.jupiter.api.DisplayName;
@@ -221,44 +218,6 @@ class AuthRateLimitBffAndEmailOracleTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"nobody@example.com\",\"password\":\"wrongpass\"}"))
         .andExpect(status().isUnauthorized());
-  }
-
-  @Test
-  @DisplayName("Unauthenticated GET /auth/check-email is rejected with 401")
-  void unauthenticatedCheckEmailReturns401() throws Exception {
-    mockMvc
-        .perform(
-            get("/auth/check-email")
-                .param("email", "any@example.com")
-                .with(fromIp("198.51.100.91")))
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.status").value(401));
-  }
-
-  @Test
-  @WithMockAppUser(username = "patient@example.com", role = Role.PATIENT)
-  @DisplayName("PATIENT calling GET /auth/check-email is rejected with 403")
-  void patientCheckEmailReturns403() throws Exception {
-    mockMvc
-        .perform(
-            get("/auth/check-email")
-                .param("email", "any@example.com")
-                .with(fromIp("198.51.100.92")))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.status").value(403));
-  }
-
-  @Test
-  @WithMockAppUser(username = "dentist@example.com", role = Role.DENTIST)
-  @DisplayName("DENTIST calling GET /auth/check-email is rejected with 403")
-  void dentistCheckEmailReturns403() throws Exception {
-    mockMvc
-        .perform(
-            get("/auth/check-email")
-                .param("email", "any@example.com")
-                .with(fromIp("198.51.100.93")))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.status").value(403));
   }
 
   @Test

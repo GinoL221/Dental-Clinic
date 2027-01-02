@@ -22,15 +22,15 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Fixed-window per-client-IP and per-endpoint rate limiter for authentication endpoints ({@code
  * POST /auth/login}, {@code POST /auth/register}, {@code POST /auth/register/demo}, {@code POST
- * /auth/change-password}, and {@code GET/HEAD /auth/check-email}) backed by Caffeine.
+ * /auth/change-password}) backed by Caffeine.
  *
  * <p>Buckets are keyed by {@code clientKey + ":" + bucketScope}, where {@code POST /auth/login} and
- * {@code POST /auth/register} share the {@code "auth"} scope, {@code POST /auth/change-password}
- * uses {@code "change-password"}, and {@code GET/HEAD /auth/check-email} uses {@code
- * "check-email"}. When {@code app.rate-limit.bff-shared-secret} is configured (non-blank), requests
- * presenting a matching {@code X-BFF-Auth} header (constant-time comparison) and a validated {@code
- * X-Client-IP} header are keyed by {@code "bff:<clientIp>"}; otherwise keying falls back
- * fail-closed to {@code request.getRemoteAddr()}.
+ * {@code POST /auth/register} share the {@code "auth"} scope, and {@code POST
+ * /auth/change-password} uses {@code "change-password"}. When {@code
+ * app.rate-limit.bff-shared-secret} is configured (non-blank), requests presenting a matching
+ * {@code X-BFF-Auth} header (constant-time comparison) and a validated {@code X-Client-IP} header
+ * are keyed by {@code "bff:<clientIp>"}; otherwise keying falls back fail-closed to {@code
+ * request.getRemoteAddr()}.
  *
  * <p>Intentionally instantiated inside {@code SecurityConfiguration} (not registered as a servlet
  * {@code @Bean}) so it executes exactly once per request inside {@code SecurityFilterChain}.
@@ -41,7 +41,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
   private static final String CHANGE_PASSWORD_PATH = "/auth/change-password";
   private static final Set<String> PROTECTED_POST_PATHS =
       Set.of("/auth/login", "/auth/register", "/auth/register/demo", CHANGE_PASSWORD_PATH);
-  private static final String PROTECTED_GET_PATH = "/auth/check-email";
   private static final String BFF_AUTH_HEADER = "X-BFF-Auth";
   private static final String BFF_CLIENT_IP_HEADER = "X-Client-IP";
   private static final int MAX_CLIENT_IP_LENGTH = 64;
@@ -96,15 +95,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     if (!enabled) {
       return true;
     }
-    String path = resolvePathWithoutContext(request);
-    if (HttpMethod.POST.matches(request.getMethod())) {
-      return !PROTECTED_POST_PATHS.contains(path);
-    }
-    if (HttpMethod.GET.matches(request.getMethod())
-        || HttpMethod.HEAD.matches(request.getMethod())) {
-      return !PROTECTED_GET_PATH.equals(path);
-    }
-    return true;
+    return !HttpMethod.POST.matches(request.getMethod())
+        || !PROTECTED_POST_PATHS.contains(resolvePathWithoutContext(request));
   }
 
   @Override
@@ -133,9 +125,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
   }
 
   private static String resolveBucketScope(String path) {
-    if (PROTECTED_GET_PATH.equals(path)) {
-      return "check-email";
-    }
     if (CHANGE_PASSWORD_PATH.equals(path)) {
       return "change-password";
     }

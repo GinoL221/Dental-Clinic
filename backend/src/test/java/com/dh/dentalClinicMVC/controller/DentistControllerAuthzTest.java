@@ -393,22 +393,6 @@ class DentistControllerAuthzTest {
         .andExpect(jsonPath("$.message").value("Odontólogo no encontrado con ID: 999999"));
   }
 
-  // S1: 404 for a missing dentist by registration number must carry the
-  // ErrorResponse body (previously an empty body from the Optional fallback).
-  @Test
-  public void whenRequestingNonExistentDentistByRegistrationNumber_then404WithErrorBody()
-      throws Exception {
-    mockMvc
-        .perform(
-            get("/dentists/registration/999999")
-                .with(authAs("admin-404-reg@test.com", "ADMIN"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.error").value("Recurso no encontrado"))
-        .andExpect(jsonPath("$.status").value(404))
-        .andExpect(jsonPath("$.message").value("Odontólogo no encontrado con matrícula: 999999"));
-  }
-
   @Test
   public void whenAdminRequestsAnyDentistById_thenSucceeds() throws Exception {
     Dentist target = seedDentist("admin-read-target@test.com", 80023, "Target", "Doctor");
@@ -420,103 +404,5 @@ class DentistControllerAuthzTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(target.getId()));
-  }
-
-  @Test
-  public void whenNonAdminOrOtherDentistRequestsByRegistrationNumber_thenForbidden()
-      throws Exception {
-    Dentist target = seedDentist("reg-target@test.com", 80024, "Target", "Reg");
-    seedDentist("reg-other@test.com", 80025, "Other", "Reg");
-
-    mockMvc
-        .perform(
-            get("/dentists/registration/{reg}", target.getRegistrationNumber())
-                .with(authAs("patient-reg@test.com", "PATIENT"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isForbidden());
-
-    mockMvc
-        .perform(
-            get("/dentists/registration/{reg}", target.getRegistrationNumber())
-                .with(authAs("reg-other@test.com", "DENTIST"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isForbidden());
-
-    mockMvc
-        .perform(
-            get("/dentists/registration/{reg}", target.getRegistrationNumber())
-                .with(authAs("reg-target@test.com", "DENTIST"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(target.getId()));
-
-    mockMvc
-        .perform(
-            get("/dentists/registration/{reg}", target.getRegistrationNumber())
-                .with(authAs("admin-reg@test.com", "ADMIN"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(target.getId()));
-
-    mockMvc
-        .perform(
-            get("/dentists/registration/{reg}", target.getRegistrationNumber())
-                .with(authAs("stale-dentist-reg@test.com", "DENTIST"))
-                .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isUnauthorized());
-  }
-
-  // --- check-email & check-registration (ADMIN only) ---
-
-  @Test
-  public void whenNonAdminChecksEmailOrRegistration_thenForbidden() throws Exception {
-    mockMvc
-        .perform(
-            get("/dentists/check-email")
-                .param("email", "nobody@test.com")
-                .with(authAs("patient-check@test.com", "PATIENT")))
-        .andExpect(status().isForbidden());
-
-    mockMvc
-        .perform(
-            get("/dentists/check-email")
-                .param("email", "nobody@test.com")
-                .with(authAs("dentist-check@test.com", "DENTIST")))
-        .andExpect(status().isForbidden());
-
-    mockMvc
-        .perform(
-            get("/dentists/check-registration")
-                .param("registrationNumber", "99999")
-                .with(authAs("patient-check@test.com", "PATIENT")))
-        .andExpect(status().isForbidden());
-
-    mockMvc
-        .perform(
-            get("/dentists/check-registration")
-                .param("registrationNumber", "99999")
-                .with(authAs("dentist-check@test.com", "DENTIST")))
-        .andExpect(status().isForbidden());
-  }
-
-  @Test
-  public void whenAdminChecksEmailAndRegistration_thenOk() throws Exception {
-    seedDentist("admin-check-dentist@test.com", 80099, "Check", "Dentist");
-
-    mockMvc
-        .perform(
-            get("/dentists/check-email")
-                .param("email", "admin-check-dentist@test.com")
-                .with(authAs("admin-check@test.com", "ADMIN")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").value(true));
-
-    mockMvc
-        .perform(
-            get("/dentists/check-registration")
-                .param("registrationNumber", "80099")
-                .with(authAs("admin-check@test.com", "ADMIN")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").value(true));
   }
 }

@@ -170,15 +170,4 @@ public class SpecialtyServiceImpl implements ISpecialtyService {
     dentist.getSpecialties().remove(specialty);
     dentistRepository.save(dentist);
   }
-
-  @Override
-  public List<SpecialtyDTO> findByDentistId(Long dentistId) throws ResourceNotFoundException {
-    Dentist dentist =
-        dentistRepository
-            .findById(dentistId)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("Dentista no encontrado con id: " + dentistId));
-
-    return dentist.getSpecialties().stream().map(this::toDTO).collect(Collectors.toList());
-  }
 }

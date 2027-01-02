@@ -112,22 +112,6 @@ public class AuthenticationController {
     return ResponseEntity.ok(authenticationService.login(request));
   }
 
-  // Verifica si el email ya está registrado
-  @Operation(summary = "Verifica si un email ya está registrado")
-  @ApiResponse(
-      responseCode = "429",
-      description = "Demasiadas solicitudes desde la misma IP",
-      content =
-          @Content(
-              mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = ErrorResponse.class)))
-  @ApiResponse(responseCode = "200", description = "true si el email ya está registrado")
-  @GetMapping("/check-email")
-  @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
-    return ResponseEntity.ok(authenticationService.emailExists(email));
-  }
-
   @Operation(summary = "Devuelve el perfil de la sesión autenticada")
   @GetMapping("/me")
   @PreAuthorize("isAuthenticated()")

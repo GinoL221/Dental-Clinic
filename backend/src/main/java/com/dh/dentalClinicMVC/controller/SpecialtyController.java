@@ -169,20 +169,4 @@ public class SpecialtyController {
     specialtyService.removeSpecialtyFromDentist(dentistId, specialtyId);
     return ResponseEntity.noContent().build();
   }
-
-  @Operation(summary = "Lista las especialidades de un odontólogo")
-  @ApiResponse(
-      responseCode = "404",
-      description = "Odontólogo no encontrado",
-      content =
-          @Content(
-              mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = ErrorResponse.class)))
-  @ApiResponse(responseCode = "200", description = "Datos del registro")
-  @GetMapping("/dentists/{dentistId}/specialties")
-  @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
-  public ResponseEntity<List<SpecialtyDTO>> findByDentistId(@PathVariable Long dentistId)
-      throws ResourceNotFoundException {
-    return ResponseEntity.ok(specialtyService.findByDentistId(dentistId));
-  }
 }

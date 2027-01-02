@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -177,62 +176,6 @@ public class DentistController {
   @PreAuthorize("hasAnyRole('ADMIN','DENTIST','PATIENT')")
   public List<DentistResponseDTO> findAll() {
     return dentistService.findAllAsDTO();
-  }
-
-  // Endpoint que nos permite buscar un dentista por matrícula
-  @Operation(
-      summary = "Obtiene un odontólogo por matrícula (un odontólogo solo puede verse a sí mismo)")
-  @ApiResponse(
-      responseCode = "404",
-      description = "Odontólogo no encontrado",
-      content =
-          @Content(
-              mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = ErrorResponse.class)))
-  @ApiResponse(responseCode = "200", description = "Datos del registro")
-  @GetMapping("/registration/{registrationNumber}")
-  @PreAuthorize("hasAnyRole('ADMIN','DENTIST')")
-  public ResponseEntity<DentistResponseDTO> findByRegistrationNumber(
-      @PathVariable Integer registrationNumber, Authentication auth)
-      throws ResourceNotFoundException {
-    if (auth == null) {
-      throw new StalePrincipalException();
-    }
-    boolean isAdmin = AuthorizationUtils.hasRole(auth, "ROLE_ADMIN");
-    if (!isAdmin) {
-      DentistResponseDTO own =
-          dentistService.findByEmailAsDTO(auth.getName()).orElseThrow(StalePrincipalException::new);
-      if (!Objects.equals(own.getRegistrationNumber(), registrationNumber)) {
-        log.warn(
-            "IDOR attempt: dentist {} requested record of registration {}",
-            own.getId(),
-            registrationNumber);
-        throw new AccessDeniedException("No tienes permisos para realizar esta acción");
-      }
-    }
-    return dentistService
-        .findByRegistrationNumberAsDTO(registrationNumber)
-        .map(ResponseEntity::ok)
-        .orElseThrow(
-            () ->
-                new ResourceNotFoundException(
-                    "Odontólogo no encontrado con matrícula: " + registrationNumber));
-  }
-
-  @Operation(summary = "Verifica si un email de odontólogo ya está registrado")
-  @GetMapping("/check-email")
-  @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
-    boolean exists = dentistService.existsByEmail(email);
-    return ResponseEntity.ok(exists);
-  }
-
-  @Operation(summary = "Verifica si una matrícula ya está registrada")
-  @GetMapping("/check-registration")
-  @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<Boolean> checkRegistrationExists(@RequestParam Integer registrationNumber) {
-    boolean exists = dentistService.existsByRegistrationNumber(registrationNumber);
-    return ResponseEntity.ok(exists);
   }
 
   private boolean isBlank(String s) {

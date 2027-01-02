@@ -34,8 +34,6 @@ public interface IDentistService {
 
   Optional<DentistResponseDTO> findByEmailAsDTO(String email);
 
-  Optional<DentistResponseDTO> findByRegistrationNumberAsDTO(Integer registrationNumber);
-
   boolean existsByEmail(String email);
 
   boolean existsByRegistrationNumber(Integer registrationNumber);

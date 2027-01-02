@@ -267,12 +267,6 @@ public class DentistServiceImpl implements IDentistService {
 
   @Override
   @Transactional(readOnly = true)
-  public Optional<DentistResponseDTO> findByRegistrationNumberAsDTO(Integer registrationNumber) {
-    return dentistRepository.findByRegistrationNumber(registrationNumber).map(this::convertToDTO);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
   public boolean existsByEmail(String email) {
     return dentistRepository.findByEmail(email).isPresent();
   }
