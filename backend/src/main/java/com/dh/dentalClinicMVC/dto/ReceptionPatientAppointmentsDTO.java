@@ -1,6 +1,7 @@
 package com.dh.dentalClinicMVC.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -20,6 +21,8 @@ public record ReceptionPatientAppointmentsDTO(
     return "ReceptionPatientAppointmentsDTO[appointments=" + appointments.size() + "]";
   }
 
+  // Two records are called Item: without a name one replaces the other in the API document.
+  @Schema(name = "ReceptionPatientAppointmentItem")
   public record Item(
       Long id,
       LocalDate date,
