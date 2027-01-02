@@ -21,6 +21,4 @@ public interface ISpecialtyService {
 
   void removeSpecialtyFromDentist(Long dentistId, Long specialtyId)
       throws ResourceNotFoundException;
-
-  List<SpecialtyDTO> findByDentistId(Long dentistId) throws ResourceNotFoundException;
 }

@@ -2,7 +2,6 @@ package com.dh.dentalClinicMVC.authentication;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -127,30 +126,6 @@ class AuthenticationControllerTest {
         .andExpect(
             jsonPath("$.message")
                 .value("El registro público solo permite crear cuentas de pacientes"));
-  }
-
-  @Test
-  @org.springframework.security.test.context.support.WithMockUser(
-      username = "admin@test.com",
-      roles = "ADMIN")
-  public void whenCheckEmailWithExistingAccount_thenReturnsTrue() throws Exception {
-    registerPatient("Check", "Exists", "check-email-existing@test.com", "secret123", 90011003);
-
-    mockMvc
-        .perform(get("/auth/check-email").param("email", "check-email-existing@test.com"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").value(true));
-  }
-
-  @Test
-  @org.springframework.security.test.context.support.WithMockUser(
-      username = "admin@test.com",
-      roles = "ADMIN")
-  public void whenCheckEmailWithMissingAccount_thenReturnsFalse() throws Exception {
-    mockMvc
-        .perform(get("/auth/check-email").param("email", "check-email-missing@test.com"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").value(false));
   }
 
   @Test

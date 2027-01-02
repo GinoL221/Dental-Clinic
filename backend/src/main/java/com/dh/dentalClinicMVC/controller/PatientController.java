@@ -238,24 +238,6 @@ public class PatientController {
     return dto;
   }
 
-  // Endpoint para verificar si un email ya está registrado
-  @Operation(summary = "Verifica si un email de paciente ya está registrado")
-  @GetMapping("/check-email")
-  @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
-    boolean exists = patientService.existsByEmail(email);
-    return ResponseEntity.ok(exists);
-  }
-
-  // Endpoint para verificar que un cardIdentity ya esté registrado
-  @Operation(summary = "Verifica si un número de documento ya está registrado")
-  @GetMapping("/check-card-identity")
-  @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<Boolean> checkCardIdentityExists(@RequestParam Integer cardIdentity) {
-    boolean exists = patientService.findByCardIdentity(cardIdentity).isPresent();
-    return ResponseEntity.ok(exists);
-  }
-
   private boolean isBlank(String s) {
     return s == null || s.trim().isEmpty();
   }

@@ -77,7 +77,6 @@ El CORS del backend (`CorsConfig.java`) es configurable vía la variable de ento
 | GET    | `/api/auth/me`              | Devuelve el perfil de la sesión autenticada (`SessionProfileResponse`)                                    |
 | POST   | `/api/auth/change-password` | Cambia la contraseña del usuario autenticado e incrementa `tokenVersion`                                  |
 | POST   | `/api/auth/logout`          | Revoca los JWT previos incrementando `tokenVersion` (omitido para cuentas demo compartidas)               |
-| GET    | `/api/auth/check-email`     | Verifica disponibilidad de email (`ADMIN`, con rate limiting)                                             |
 
 El cierre de sesión del frontend (`POST /users/logout` en `frontend/src/routes/users/logout/+page.server.js`) llama a `POST /api/auth/logout` en el backend (salvo cuentas demo protegidas por `DemoModePolicy`, donde se evita invalidar la sesión de otros evaluadores) y limpia las cookies `authToken`, `userRole` y `userEmail` antes de redirigir a `/`.
 
@@ -137,7 +136,7 @@ Para detalles de payloads y respuestas, ver Swagger UI en dev (`/api/swagger-ui/
 ## Seguridad
 
 - En los endpoints cubiertos de pacientes, dentistas (incluyendo búsqueda por ID y por matrícula) y citas, el backend aplica controles de rol y pertenencia basados en el principal autenticado (no en campos del body); esta cobertura no implica que todos los posibles casos de IDOR o escalación de privilegios estén cerrados.
-- `AuthRateLimitFilter` aplica rate limiting por IP (o por IP de cliente autenticada vía `X-BFF-Auth`/`X-Client-IP`) sobre rutas normalizadas de `/auth/login`, `/auth/register`, `/auth/register/demo`, `/auth/change-password` y `/auth/check-email`.
+- `AuthRateLimitFilter` aplica rate limiting por IP (o por IP de cliente autenticada vía `X-BFF-Auth`/`X-Client-IP`) sobre rutas normalizadas de `/auth/login`, `/auth/register`, `/auth/register/demo` y `/auth/change-password`.
 - La búsqueda e identificación de pacientes desde recepción tienen un límite por cuenta (100 por hora; `app.rate-limit.reception-patients.*` en `application.properties`).
 - Renderizado seguro en Svelte (escape por defecto sin `{@html}` sobre datos de usuario) y cabeceras de seguridad HTTP aplicadas desde `hooks.server.js` (incluyendo CSP, `X-Frame-Options` y `X-Content-Type-Options`).
 - JWT fuera de `localStorage` — viaja en cookie `httpOnly` emitida por el servidor SvelteKit tras `POST /api/auth/login`, nunca serializado en `event.locals.user`/PageData, y solo reenviado server-side vía `event.locals.authToken` tras `GET /api/auth/me` en `hooks.server.js` (que además impone el flujo `mustChangePassword` y sanitiza `redirectTo`).

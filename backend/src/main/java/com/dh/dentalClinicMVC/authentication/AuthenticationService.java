@@ -221,10 +221,6 @@ public class AuthenticationService {
     return patientRepository.save(patient);
   }
 
-  public boolean emailExists(String email) {
-    return userRepository.findByEmail(email).isPresent();
-  }
-
   public SessionProfileResponse getSessionProfile(String email) {
     User user = userRepository.findByEmail(email).orElseThrow(StalePrincipalException::new);
     return new SessionProfileResponse(
