@@ -20,10 +20,6 @@ const PENDING = [
   "/src/lib/components/TreatmentFields.svelte",
   "/src/routes/appointments/add/+page.svelte",
   "/src/routes/appointments/edit/[id]/+page.svelte",
-  "/src/routes/dentists/add/+page.svelte",
-  "/src/routes/dentists/edit/[id]/+page.svelte",
-  "/src/routes/patients/add/+page.svelte",
-  "/src/routes/patients/edit/[id]/+page.svelte",
   "/src/routes/reception/patients/identify/+page.svelte",
   "/src/routes/receptionists/add/+page.svelte",
   "/src/routes/users/register/+page.svelte",
@@ -47,6 +43,32 @@ describe("form fields", () => {
     expect(input).toBeInvalid();
     expect(input).toHaveClass("is-invalid");
     expect(input).toHaveAccessibleDescription("Falta.");
+  });
+
+  it("starts empty without a value", () => {
+    render(Field, { props: { name: "street", label: "Calle" } });
+    expect(screen.getByLabelText("Calle")).toHaveValue("");
+  });
+
+  it("shows a locked field and still sends its value", () => {
+    const { container } = render(Field, {
+      props: {
+        name: "dni",
+        label: "DNI",
+        value: 7,
+        lockedNote: "Lo cambia administración.",
+      },
+    });
+    const input = screen.getByLabelText("DNI");
+    expect(input).toBeDisabled();
+    expect(input).toHaveValue("7");
+    expect(input).not.toHaveAttribute("name");
+    expect(input).toHaveAccessibleDescription("Lo cambia administración.");
+    expect(container.querySelector('input[type="hidden"]')).toHaveAttribute(
+      "name",
+      "dni",
+    );
+    expect(container.querySelector('input[type="hidden"]')).toHaveValue("7");
   });
 
   it("leaves a correct field without marks", () => {

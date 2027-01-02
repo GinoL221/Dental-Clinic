@@ -1695,6 +1695,17 @@ const server = http.createServer((req, res) => {
       }
       try {
         const payload = JSON.parse(body);
+        // A last name "Falla" is rejected, as an invalid one would be.
+        if (payload.lastName === "Falla") {
+          res.writeHead(400);
+          res.end(
+            JSON.stringify({
+              message: "Datos inválidos",
+              fieldErrors: { lastName: "El apellido no es válido" },
+            }),
+          );
+          return;
+        }
         const updated = {
           ...existing,
           firstName: payload.firstName ?? existing.firstName,

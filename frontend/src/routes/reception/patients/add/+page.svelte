@@ -69,8 +69,6 @@
     : problem && "error" in problem
       ? String(problem.error)
       : undefined;
-  // Bound without a `?? ""` fallback: after server rendering, Svelte would take
-  // the empty string as a change and overwrite what has been typed.
   $: typed = /** @type {Record<string, string>} */ (
     (form && "oldData" in form && form.oldData) || {}
   );
@@ -117,6 +115,7 @@
           name="cardIdentity"
           label="DNI"
           inputmode="numeric"
+          autocomplete="off"
           value={typed.cardIdentity}
           error={fieldErrorFor(fieldErrors, "cardIdentity")}
           required
@@ -128,6 +127,7 @@
             name="firstName"
             label="Nombre"
             maxlength={255}
+            autocomplete="off"
             value={typed.firstName}
             error={fieldErrorFor(fieldErrors, "firstName")}
             required
@@ -138,6 +138,7 @@
             name="lastName"
             label="Apellido"
             maxlength={255}
+            autocomplete="off"
             value={typed.lastName}
             error={fieldErrorFor(fieldErrors, "lastName")}
             required
@@ -150,6 +151,7 @@
           label="Email"
           type="email"
           maxlength={255}
+          autocomplete="off"
           value={typed.email}
           error={fieldErrorFor(fieldErrors, "email")}
           required
@@ -160,6 +162,7 @@
           name="phone"
           label="Teléfono"
           type="tel"
+          autocomplete="off"
           value={typed.phone}
           error={fieldErrorFor(fieldErrors, "phone")}
           required
@@ -176,6 +179,7 @@
               name="street"
               label="Calle"
               maxlength={255}
+              autocomplete="off"
               value={typed.street}
               error={fieldErrorFor(fieldErrors, "address.street")}
             />
@@ -185,6 +189,7 @@
               name="number"
               label="Número"
               inputmode="numeric"
+              autocomplete="off"
               value={typed.number}
               error={fieldErrorFor(fieldErrors, "address.number")}
             />
@@ -194,6 +199,7 @@
               name="location"
               label="Localidad"
               maxlength={255}
+              autocomplete="off"
               value={typed.location}
               error={fieldErrorFor(fieldErrors, "address.location")}
             />
@@ -203,6 +209,7 @@
               name="province"
               label="Provincia"
               maxlength={255}
+              autocomplete="off"
               value={typed.province}
               error={fieldErrorFor(fieldErrors, "address.province")}
             />
