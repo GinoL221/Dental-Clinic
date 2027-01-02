@@ -831,6 +831,29 @@
   margin-bottom: var(--s-1);
 }
 
+/* The frame shows which group to correct; the message says how. */
+.admin-choice-group.wrong {
+  padding: var(--s-4);
+  border: var(--b-3) solid var(--danger);
+  border-radius: var(--r-2);
+}
+
+.admin-choice-group.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+}
+
+.admin-choice-group.inline legend {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.admin-choice-group.inline .field-error {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
 /* Four in a row or two by two, never three and an orphan. */
 .admin-duration-options {
   display: grid;
@@ -864,6 +887,10 @@
 .admin-choice .form-check-input:checked {
   background-color: var(--blue-dark);
   border-color: var(--blue-dark);
+}
+
+.admin-choice .form-check-input.is-invalid {
+  border-color: var(--danger);
 }
 
 .admin-choice .form-check-input:focus-visible {

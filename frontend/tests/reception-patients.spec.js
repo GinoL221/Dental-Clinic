@@ -568,6 +568,25 @@ test.describe("Recepción: pacientes", () => {
     await expect(firstAt(page, /08:00/)).toBeVisible();
   });
 
+  test("conserva lo escrito en el alta antes de cargar JavaScript", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const gate = Promise.withResolvers();
+    await page.route("**/_app/**/*.js", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto("/reception/patients/add", { waitUntil: "commit" });
+    await page.getByLabel(/DNI/).fill("30111222");
+    await page.getByLabel("Calle").fill("Corrientes");
+    await expect(page.locator("html")).not.toHaveAttribute("data-hydrated");
+    gate.resolve(undefined);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    await expect(page.getByLabel(/DNI/)).toHaveValue("30111222");
+    await expect(page.getByLabel("Calle")).toHaveValue("Corrientes");
+  });
+
   test("registra un paciente y ve la clave temporal una sola vez", async ({
     page,
   }) => {

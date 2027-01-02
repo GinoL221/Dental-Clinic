@@ -2,6 +2,7 @@
   import { onDestroy, tick } from "svelte";
   import { enhance } from "$app/forms";
   import { beforeNavigate } from "$app/navigation";
+  import Field from "#lib/components/Field.svelte";
   import FormCard from "#lib/components/FormCard.svelte";
   import FrontDeskNote from "#lib/components/FrontDeskNote.svelte";
   import TemporaryPasswordPanel from "#lib/components/TemporaryPasswordPanel.svelte";
@@ -112,142 +113,57 @@
         Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
       </p>
       <div class="mb-3">
-        <label for="cardIdentity" class="form-label"
-          >DNI <span aria-hidden="true">*</span></label
-        >
-        <input
-          id="cardIdentity"
+        <Field
           name="cardIdentity"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "cardIdentity"))}
-          type="text"
+          label="DNI"
           inputmode="numeric"
-          autocomplete="off"
           value={typed.cardIdentity}
-          aria-invalid={fieldErrorFor(fieldErrors, "cardIdentity")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "cardIdentity")
-            ? "cardIdentity-error"
-            : undefined}
+          error={fieldErrorFor(fieldErrors, "cardIdentity")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "cardIdentity")}
-          <p id="cardIdentity-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "cardIdentity")}
-          </p>
-        {/if}
       </div>
       <div class="row">
         <div class="col-sm-6 mb-3">
-          <label for="firstName" class="form-label"
-            >Nombre <span aria-hidden="true">*</span></label
-          >
-          <input
-            id="firstName"
+          <Field
             name="firstName"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "firstName"))}
-            type="text"
-            maxlength="255"
-            autocomplete="off"
+            label="Nombre"
+            maxlength={255}
             value={typed.firstName}
-            aria-invalid={fieldErrorFor(fieldErrors, "firstName")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "firstName")
-              ? "firstName-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "firstName")}
             required
           />
-          {#if fieldErrorFor(fieldErrors, "firstName")}
-            <p id="firstName-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "firstName")}
-            </p>
-          {/if}
         </div>
         <div class="col-sm-6 mb-3">
-          <label for="lastName" class="form-label"
-            >Apellido <span aria-hidden="true">*</span></label
-          >
-          <input
-            id="lastName"
+          <Field
             name="lastName"
-            class="form-control auth-input"
-            class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "lastName"))}
-            type="text"
-            maxlength="255"
-            autocomplete="off"
+            label="Apellido"
+            maxlength={255}
             value={typed.lastName}
-            aria-invalid={fieldErrorFor(fieldErrors, "lastName")
-              ? "true"
-              : undefined}
-            aria-describedby={fieldErrorFor(fieldErrors, "lastName")
-              ? "lastName-error"
-              : undefined}
+            error={fieldErrorFor(fieldErrors, "lastName")}
             required
           />
-          {#if fieldErrorFor(fieldErrors, "lastName")}
-            <p id="lastName-error" class="field-error">
-              {fieldErrorFor(fieldErrors, "lastName")}
-            </p>
-          {/if}
         </div>
       </div>
       <div class="mb-3">
-        <label for="email" class="form-label"
-          >Email <span aria-hidden="true">*</span></label
-        >
-        <input
-          id="email"
+        <Field
           name="email"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "email"))}
+          label="Email"
           type="email"
-          autocapitalize="none"
-          spellcheck="false"
-          maxlength="255"
-          autocomplete="off"
+          maxlength={255}
           value={typed.email}
-          aria-invalid={fieldErrorFor(fieldErrors, "email")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "email")
-            ? "email-error"
-            : undefined}
+          error={fieldErrorFor(fieldErrors, "email")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "email")}
-          <p id="email-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "email")}
-          </p>
-        {/if}
       </div>
       <div class="mb-3">
-        <label for="phone" class="form-label"
-          >Teléfono <span aria-hidden="true">*</span></label
-        >
-        <input
-          id="phone"
+        <Field
           name="phone"
-          class="form-control auth-input"
-          class:is-invalid={Boolean(fieldErrorFor(fieldErrors, "phone"))}
+          label="Teléfono"
           type="tel"
-          autocomplete="off"
           value={typed.phone}
-          aria-invalid={fieldErrorFor(fieldErrors, "phone")
-            ? "true"
-            : undefined}
-          aria-describedby={fieldErrorFor(fieldErrors, "phone")
-            ? "phone-error"
-            : undefined}
+          error={fieldErrorFor(fieldErrors, "phone")}
           required
         />
-        {#if fieldErrorFor(fieldErrors, "phone")}
-          <p id="phone-error" class="field-error">
-            {fieldErrorFor(fieldErrors, "phone")}
-          </p>
-        {/if}
       </div>
       <fieldset>
         <legend class="auth-section-heading">Dirección (opcional)</legend>
@@ -256,108 +172,40 @@
         </p>
         <div class="row">
           <div class="col-sm-8 mb-3">
-            <label for="street" class="form-label">Calle</label>
-            <input
-              id="street"
+            <Field
               name="street"
-              class="form-control auth-input"
-              class:is-invalid={Boolean(
-                fieldErrorFor(fieldErrors, "address.street"),
-              )}
-              type="text"
-              maxlength="255"
-              autocomplete="off"
+              label="Calle"
+              maxlength={255}
               value={typed.street}
-              aria-invalid={fieldErrorFor(fieldErrors, "address.street")
-                ? "true"
-                : undefined}
-              aria-describedby={fieldErrorFor(fieldErrors, "address.street")
-                ? "street-error"
-                : undefined}
+              error={fieldErrorFor(fieldErrors, "address.street")}
             />
-            {#if fieldErrorFor(fieldErrors, "address.street")}
-              <p id="street-error" class="field-error">
-                {fieldErrorFor(fieldErrors, "address.street")}
-              </p>
-            {/if}
           </div>
           <div class="col-sm-4 mb-3">
-            <label for="number" class="form-label">Número</label>
-            <input
-              id="number"
+            <Field
               name="number"
-              class="form-control auth-input"
-              class:is-invalid={Boolean(
-                fieldErrorFor(fieldErrors, "address.number"),
-              )}
-              type="text"
+              label="Número"
               inputmode="numeric"
-              autocomplete="off"
               value={typed.number}
-              aria-invalid={fieldErrorFor(fieldErrors, "address.number")
-                ? "true"
-                : undefined}
-              aria-describedby={fieldErrorFor(fieldErrors, "address.number")
-                ? "number-error"
-                : undefined}
+              error={fieldErrorFor(fieldErrors, "address.number")}
             />
-            {#if fieldErrorFor(fieldErrors, "address.number")}
-              <p id="number-error" class="field-error">
-                {fieldErrorFor(fieldErrors, "address.number")}
-              </p>
-            {/if}
           </div>
           <div class="col-sm-6 mb-3">
-            <label for="location" class="form-label">Localidad</label>
-            <input
-              id="location"
+            <Field
               name="location"
-              class="form-control auth-input"
-              class:is-invalid={Boolean(
-                fieldErrorFor(fieldErrors, "address.location"),
-              )}
-              type="text"
-              maxlength="255"
-              autocomplete="off"
+              label="Localidad"
+              maxlength={255}
               value={typed.location}
-              aria-invalid={fieldErrorFor(fieldErrors, "address.location")
-                ? "true"
-                : undefined}
-              aria-describedby={fieldErrorFor(fieldErrors, "address.location")
-                ? "location-error"
-                : undefined}
+              error={fieldErrorFor(fieldErrors, "address.location")}
             />
-            {#if fieldErrorFor(fieldErrors, "address.location")}
-              <p id="location-error" class="field-error">
-                {fieldErrorFor(fieldErrors, "address.location")}
-              </p>
-            {/if}
           </div>
           <div class="col-sm-6 mb-3">
-            <label for="province" class="form-label">Provincia</label>
-            <input
-              id="province"
+            <Field
               name="province"
-              class="form-control auth-input"
-              class:is-invalid={Boolean(
-                fieldErrorFor(fieldErrors, "address.province"),
-              )}
-              type="text"
-              maxlength="255"
-              autocomplete="off"
+              label="Provincia"
+              maxlength={255}
               value={typed.province}
-              aria-invalid={fieldErrorFor(fieldErrors, "address.province")
-                ? "true"
-                : undefined}
-              aria-describedby={fieldErrorFor(fieldErrors, "address.province")
-                ? "province-error"
-                : undefined}
+              error={fieldErrorFor(fieldErrors, "address.province")}
             />
-            {#if fieldErrorFor(fieldErrors, "address.province")}
-              <p id="province-error" class="field-error">
-                {fieldErrorFor(fieldErrors, "address.province")}
-              </p>
-            {/if}
           </div>
         </div>
       </fieldset>
