@@ -209,3 +209,5 @@ Después de un cambio intencional, desde `backend/`:
 ```
 
 Revisá la diferencia antes de commitearla: es lo que van a notar quienes usan la API. La prueba compara la documentación, no cada respuesta en ejecución: un código que la API devuelve y nadie anotó no se detecta.
+
+El backend simulado de Playwright (`frontend/tests/mock-backend.js`) también se compara con este archivo. Cada respuesta que da durante `npm run test:e2e` tiene que existir en el contrato: ruta, código, campos y tipos. Si alguna difiere, la corrida termina con error y las enumera. No controla lo que ninguna prueba pide, ni los cuerpos que envía el frontend, ni si un campo admite `null`, porque el contrato no lo indica.

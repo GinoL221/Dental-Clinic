@@ -1,4 +1,5 @@
 import http from "http";
+import { contractDifferences } from "./contract.js";
 
 const PORT = Number(process.env.E2E_BACKEND_PORT || 8080);
 
@@ -88,7 +89,7 @@ let tempMustChangePassword = true;
 let tempPassword = "Temp123!";
 let dentist2State = {
   id: 2,
-  registrationNumber: "MAT-2002",
+  registrationNumber: 2002,
   firstName: "María",
   lastName: "González",
   email: "dentist@dentalclinic.com",
@@ -115,6 +116,7 @@ function createInitialPatients() {
       phone: "11 5555-0001",
       admissionDate: "2026-01-10",
       address: {
+        id: 1,
         street: "Av. Corrientes",
         number: 1234,
         location: "CABA",
@@ -130,6 +132,7 @@ function createInitialPatients() {
       phone: "11 5555-0002",
       admissionDate: "2026-02-15",
       address: {
+        id: 2,
         street: "Av. Santa Fe",
         number: 2450,
         location: "CABA",
@@ -144,6 +147,7 @@ function createInitialPatients() {
       cardIdentity: 33445566,
       admissionDate: "2026-03-01",
       address: {
+        id: 3,
         street: "Calle Falsa",
         number: 123,
         location: "CABA",
@@ -159,6 +163,7 @@ function createInitialPatients() {
       phone: "11 5555-0004",
       admissionDate: "2026-03-10",
       address: {
+        id: 4,
         street: "Av. Rivadavia",
         number: 4520,
         location: "CABA",
@@ -344,7 +349,13 @@ function createInitialAppointments() {
       description: "Revisión",
       status: "CANCELLED",
     },
-  ];
+  ].map((appointment) => ({
+    // Booked before treatments existed, unless it says otherwise.
+    treatmentId: null,
+    treatmentName: null,
+    durationMinutes: 30,
+    ...appointment,
+  }));
 }
 
 /**
@@ -386,28 +397,48 @@ function createMixedDurationAppointments() {
   ]);
 }
 
-/** The dashboard is only served for the mixed-duration data. */
-let mixedDurations = false;
-
 function dashboardSnapshot() {
-  /** @type {Array<Record<string, any>>} */
   const active = appointmentsState
     .filter((a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS")
-    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
-    .map((a) => ({
-      ...a,
-      patientName: "Lucía Demo",
-      dentistName: "María González",
-    }));
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const shared = (/** @type {Record<string, any>} */ a) => ({
+    dentistId: a.dentistId,
+    patientName: "Lucía Demo",
+    date: a.date,
+    time: a.time,
+    treatmentName: a.treatmentName,
+    durationMinutes: a.durationMinutes,
+  });
+  const count = (/** @type {string} */ status) =>
+    appointmentsState.filter((a) => a.status === status).length;
   return {
     totalAppointments: appointmentsState.length,
     totalDentists: 2,
     totalPatients: 4,
     todayAppointments: 2,
-    upcomingAppointments: active,
+    todayCancelledAppointments: 0,
+    monthlyStats: [],
+    upcomingAppointments: active.map((a) => ({
+      ...shared(a),
+      id: a.id,
+      status: a.status,
+      dentistName: "María González",
+    })),
+    statusBreakdown: ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map(
+      (status) => ({ status, count: count(status) }),
+    ),
+    dentistBreakdown: [
+      {
+        dentistId: 2,
+        dentistName: "María González",
+        count: appointmentsState.length,
+      },
+    ],
+    dailyLoad: [],
+    dailyLoadCapped: false,
     inProgressByDentist: active
       .filter((a) => a.status === "IN_PROGRESS")
-      .map((a) => ({ ...a, appointmentId: a.id })),
+      .map((a) => ({ ...shared(a), appointmentId: a.id })),
   };
 }
 
@@ -417,7 +448,7 @@ function dashboardSnapshot() {
 function resetTestState() {
   dentist2State = {
     id: 2,
-    registrationNumber: "MAT-2002",
+    registrationNumber: 2002,
     firstName: "María",
     lastName: "González",
     email: "dentist@dentalclinic.com",
@@ -428,7 +459,6 @@ function resetTestState() {
   nextAppointmentId = 100;
   emptyCatalogue = false;
   rejectNextSave = false;
-  mixedDurations = false;
   lastDentistUpdate = null;
   lastAppointmentUpdate = null;
 }
@@ -763,6 +793,7 @@ function resolveUserByAuthHeader(authHeader) {
       lastName: "User",
       email: "admin@dentalclinic.com",
       role: "ADMIN",
+      mustChangePassword: false,
     };
   }
   // An administrator whose dentists and specialties serve the catalogue specs.
@@ -773,6 +804,7 @@ function resolveUserByAuthHeader(authHeader) {
       lastName: "Catálogo",
       email: "catalogue@dentalclinic.com",
       role: "ADMIN",
+      mustChangePassword: false,
     };
   }
   if (authHeader === "Bearer mock-dentist-token") {
@@ -782,6 +814,7 @@ function resolveUserByAuthHeader(authHeader) {
       lastName: dentist2State.lastName,
       email: dentist2State.email,
       role: "DENTIST",
+      mustChangePassword: false,
     };
   }
   if (authHeader === "Bearer mock-reception-token") {
@@ -829,9 +862,9 @@ function resolveUserByAuthHeader(authHeader) {
 }
 
 const catalogueSpecialties = [
-  { id: 1, name: "Cirugía Oral" },
-  { id: 3, name: "Ortodoncia" },
-  { id: 4, name: "Periodoncia" },
+  { id: 1, name: "Cirugía Oral", description: null },
+  { id: 3, name: "Ortodoncia", description: null },
+  { id: 4, name: "Periodoncia", description: null },
 ];
 const catalogueDentists = [
   {
@@ -877,9 +910,10 @@ function seededTreatments() {
 
 /** @param {any} treatment */
 function treatmentResponse({ specialtyId, dentistIds, ...treatment }) {
+  const specialty = catalogueSpecialties.find((s) => s.id === specialtyId);
   return {
     ...treatment,
-    specialty: catalogueSpecialties.find((s) => s.id === specialtyId),
+    specialty: specialty && { id: specialty.id, name: specialty.name },
     dentists: catalogueDentists
       .filter((d) => dentistIds.includes(d.id))
       .map(({ id, firstName, lastName }) => ({ id, firstName, lastName })),
@@ -976,6 +1010,56 @@ function catalogueApi(res, method, path, body) {
   return send(201, treatmentResponse(created));
 }
 
+/** @type {Set<string>} */
+const contractProblems = new Set();
+
+const ERROR_NAMES = /** @type {Record<number, string>} */ ({
+  400: "Datos inválidos",
+  401: "No autenticado",
+  403: "Acceso denegado",
+  404: "Recurso no encontrado",
+  409: "Recurso en uso",
+  429: "Demasiadas solicitudes",
+  500: "Error interno del servidor",
+});
+
+/**
+ * Gives an error the fields every API error has, and notes each answer that the
+ * API contract does not allow. The suite fails when there is one.
+ *
+ * @param {import('http').IncomingMessage} req
+ * @param {import('http').ServerResponse} res
+ */
+function answerLikeTheApi(req, res) {
+  const path = new URL(req.url || "", "http://localhost").pathname;
+  if (!path.startsWith("/api/") || path.startsWith("/api/__test/")) return;
+  const end = res.end.bind(res);
+  res.end = /** @type {any} */ (
+    (/** @type {string} */ text = "") => {
+      const status = res.statusCode;
+      const body =
+        status < 400
+          ? text
+          : JSON.stringify({
+              error: ERROR_NAMES[status],
+              path,
+              status,
+              timestamp: new Date().toISOString(),
+              ...JSON.parse(text),
+            });
+      for (const problem of contractDifferences(
+        req.method ?? "GET",
+        path,
+        status,
+        body,
+      )) {
+        contractProblems.add(problem);
+      }
+      return end(body);
+    }
+  );
+}
+
 const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (chunk) => {
@@ -984,12 +1068,19 @@ const server = http.createServer((req, res) => {
 
   req.on("end", () => {
     res.setHeader("Content-Type", "application/json");
+    answerLikeTheApi(req, res);
 
     // Route matching
     const url = new URL(
       req.url || "",
       `http://${req.headers.host || "localhost"}`,
     );
+
+    if (url.pathname === "/api/__test/contract-problems") {
+      res.writeHead(200);
+      res.end(JSON.stringify([...contractProblems].sort()));
+      return;
+    }
 
     if (req.method === "POST" && url.pathname === "/api/__test/reset") {
       resetTestState();
@@ -1035,7 +1126,6 @@ const server = http.createServer((req, res) => {
       emptyCatalogue = url.searchParams.has("empty");
       rejectNextSave = url.searchParams.has("reject");
       if (url.searchParams.has("mixed")) {
-        mixedDurations = true;
         appointmentsState = createMixedDurationAppointments();
       }
       res.writeHead(200);
@@ -1095,6 +1185,7 @@ const server = http.createServer((req, res) => {
               firstName: "Admin",
               lastName: "User",
               id: 1,
+              mustChangePassword: false,
             }),
           );
         } else if (
@@ -1110,6 +1201,7 @@ const server = http.createServer((req, res) => {
               firstName: dentist2State.firstName,
               lastName: dentist2State.lastName,
               id: 2,
+              mustChangePassword: false,
             }),
           );
         } else if (
@@ -1257,8 +1349,15 @@ const server = http.createServer((req, res) => {
           bookableTreatments.map((t) => ({
             id: t.id,
             name: t.name,
+            specialty: bookingSpecialties.find((s) => s.id === t.specialty),
             durations: t.durations,
-            dentists: t.dentists.map((id) => ({ id })),
+            directBooking: t.durations.length === 1,
+            active: true,
+            dentists: t.dentists.map((id) => ({
+              id,
+              firstName: id === 2 ? dentist2State.firstName : "Carlos",
+              lastName: id === 2 ? dentist2State.lastName : "Pérez",
+            })),
           })),
         ),
       );
@@ -1417,7 +1516,7 @@ const server = http.createServer((req, res) => {
         res.end(
           JSON.stringify({
             id: 99,
-            registrationNumber: payload.registrationNumber,
+            registrationNumber: Number(payload.registrationNumber),
             firstName: payload.firstName,
             lastName: payload.lastName,
             email: payload.email,
@@ -1440,7 +1539,7 @@ const server = http.createServer((req, res) => {
         JSON.stringify([
           {
             id: 1,
-            registrationNumber: "MAT-1001",
+            registrationNumber: 1001,
             firstName: "Carlos",
             lastName: "Pérez",
             email: "carlos@dentalclinic.com",
@@ -1455,15 +1554,6 @@ const server = http.createServer((req, res) => {
     if (req.method === "GET" && url.pathname === "/api/dentists/2") {
       res.writeHead(200);
       res.end(JSON.stringify(dentist2State));
-      return;
-    }
-
-    if (
-      req.method === "GET" &&
-      url.pathname === "/api/dentists/2/specialties"
-    ) {
-      res.writeHead(200);
-      res.end(JSON.stringify([]));
       return;
     }
 
@@ -1496,7 +1586,7 @@ const server = http.createServer((req, res) => {
           firstName: payload.firstName ?? dentist2State.firstName,
           lastName: payload.lastName ?? dentist2State.lastName,
           email: payload.email,
-          registrationNumber: payload.registrationNumber,
+          registrationNumber: Number(payload.registrationNumber),
         };
         res.writeHead(200);
         res.end(JSON.stringify(dentist2State));
@@ -1620,8 +1710,10 @@ const server = http.createServer((req, res) => {
           admissionDate: payload.admissionDate ?? existing.admissionDate,
           // A blank phone keeps the stored one, as the API does.
           phone: payload.phone?.trim() || existing.phone,
-          address:
-            payload.address !== undefined ? payload.address : existing.address,
+          address: {
+            .../** @type {any} */ (existing.address),
+            ...payload.address,
+          },
         };
         patientsState[targetId] = updated;
         res.writeHead(200);
@@ -1634,7 +1726,6 @@ const server = http.createServer((req, res) => {
     }
 
     if (
-      mixedDurations &&
       user?.role === "ADMIN" &&
       req.method === "GET" &&
       url.pathname === "/api/dashboard/snapshot"
@@ -1995,12 +2086,6 @@ const server = http.createServer((req, res) => {
         res.writeHead(400);
         res.end(JSON.stringify({ message: "Bad Request" }));
       }
-      return;
-    }
-
-    if (req.method === "GET" && url.pathname === "/api/appointments/search") {
-      res.writeHead(200);
-      res.end(JSON.stringify([]));
       return;
     }
 
